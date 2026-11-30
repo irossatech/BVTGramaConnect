@@ -228,7 +228,13 @@ export function settingsView(h: ConsoleHost) {
     }};
   });
   const CH: Readonly<Record<string, string>> = {push: 'Push'};
-  const templates = s.settings.templates.map((tp) => ({name: tp.name || tp.key, channel: CH[tp.channel] || tp.channel, te: tp.text_te, en: tp.text_en, edit: () => {
+  // Who gets each text, in the backend's own words (apps/notifications/models.py Recipient; BVTGC-205).
+  const TO: Readonly<Record<string, string>> = {
+    author: 'Author of the post', citizens: 'Citizens of the area', reviewers: 'Reviewers of the area',
+    higher_admin: 'Admins one level up', citizen: 'The citizen who sent it', super_admins: 'The other Super Admins',
+    assignee: 'The official it is assigned to', wallet: "The citizen's wallet account",
+  };
+  const templates = s.settings.templates.map((tp) => ({name: tp.name || tp.key, channel: [CH[tp.channel] || tp.channel, TO[tp.recipient || '']].filter(Boolean).join(' · '), te: tp.text_te, en: tp.text_en, edit: () => {
     if (tp.editable === false) {
       h.toast('This notification text cannot be edited', '#E9791E');
       return;

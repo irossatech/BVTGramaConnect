@@ -346,6 +346,9 @@ export interface NotificationTemplate {
   key: string;
   name?: string;
   channel: string;
+  /** Who gets it (BackEnd contract section 3, BVTGC-205): author, citizens, reviewers, higher_admin, citizen,
+   *  assignee, super_admins or wallet. */
+  recipient?: string;
   text_te: string;
   text_en: string;
   variables?: string[];
