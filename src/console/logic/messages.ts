@@ -1,7 +1,7 @@
 // Contact messages page (sidebar "Contact messages") and its View panel: the website's contact form messages.
 // Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls GET/PATCH /admin/contact-messages/ (.claude/api.md).
 import type { ContactMessage, Paged } from "../types";
-import { maskMobile, mobileDigits } from "../mask";
+import { maskLast4, maskMobile, mobileDigits } from "../mask";
 import { orEmpty, pageCount, pager, PAGE_SIZE, type FieldChange, type State } from "../model";
 import type { ConsoleHost } from "./host";
 
@@ -53,7 +53,7 @@ export function contactsView(h: ConsoleHost) {
     contactRows: s.contacts.map((c) => {
       const done = isHandled(c);
       // Mobile masked in the table (audit WEB-DP-001); View shows it in full. The message is shown whole.
-      const mobile = c.mobile_last4 ? '+91 ******' + c.mobile_last4 : maskMobile(c.mobile);
+      const mobile = c.mobile_last4 ? '+91 ' + maskLast4(c.mobile_last4) : maskMobile(c.mobile);
       return {rowKey: String(c.id), time: h.fmt(c.created_at, false), name: c.name, mobile: mobile || '', village: c.village_text || '', message: c.message || '',
         handled: done, showHandled: done && s.contactFilter === 'all', toggleLabel: done ? 'Mark new' : 'Mark handled', toggleColor: done ? '#3b4a5c' : '#1d7a33', toggle: () => toggleContact(h, c), view: () => openContact(h, c)};
     }),

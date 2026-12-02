@@ -17,6 +17,7 @@ import { ApiError } from "../api";
 import type { CitizenAccountRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
 import { orEmpty, pageCount, pager, PAGE_SIZE, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
 import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
+import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
 
 const ACCOUNTS = '/admin/citizen-accounts/';
@@ -299,7 +300,7 @@ export function dialogReady(d: WalletDialog): boolean {
 // The words of each dialog. The citizen's own name is shown, never their number or email in full.
 function dialogText(d: WalletDialog): {title: string; warn: string; info: string; reasonLabel: string; confirm: string; bg: string} {
   const name = d.account?.name || '';
-  const last4 = d.account?.mobile_last4 ? '••••' + d.account.mobile_last4 : 'the number the caller gives';
+  const last4 = d.account?.mobile_last4 ? maskLast4(d.account.mobile_last4) : 'the number the caller gives';
   const audit = 'Reason (saved in the audit log)';
   switch (d.kind) {
     case 'email': return {title: 'Set a new email for ' + name, info: '', reasonLabel: audit, confirm: 'Set new email', bg: NAVY,
@@ -323,7 +324,7 @@ function dialogText(d: WalletDialog): {title: string; warn: string; info: string
     case 'confirm':
     case 'reject': {
       const r = d.referral;
-      const who = r ? r.referrer.name + ' ••' + r.referrer.mobile_last4 + ' invited ' + r.referee.name + ' ••' + r.referee.mobile_last4 + '.' : '';
+      const who = r ? r.referrer.name + ' ' + maskLast4(r.referrer.mobile_last4) + ' invited ' + r.referee.name + ' ' + maskLast4(r.referee.mobile_last4) + '.' : '';
       return d.kind === 'confirm'
         ? {title: 'Confirm this referral?', reasonLabel: 'Comment', confirm: 'Confirm', bg: GREEN, warn: '',
           info: who + ' Their points on hold are confirmed now, before the hold ends.'}
@@ -350,7 +351,7 @@ export function walletDialogView(h: ConsoleHost) {
       called: d.called, email: d.email, reason: d.reason, find: d.find, cannot: !ready, opacity: ready ? 1 : .5,
       errEmail: err.email || '', errReason: err.reason || err.comment || '', errCalled: err.called_back || '', errFind: err.mobile || err.email || '', errPoints: err.points || '',
       errForm: err.form && !fieldErr ? err.form : '', foundNone: !!d.found && !d.found.length} : null),
-    wdFound: (d?.found || []).map((a) => ({rowKey: a.id, name: a.name, village: a.village?.name || '—', mobile: a.mobile_missing ? 'No number' : '••' + a.mobile_last4, status: accountTone(a.status).label,
+    wdFound: (d?.found || []).map((a) => ({rowKey: a.id, name: a.name, village: a.village?.name || '—', mobile: a.mobile_missing ? 'No number' : maskLast4(a.mobile_last4), status: accountTone(a.status).label,
       open: () => {
         h.setState({waDlg: null});
         openAccount(h, a);
@@ -408,8 +409,8 @@ function referralsAndEntries(h: ConsoleHost) {
     waRefRows: s.waRefs.map((r) => {
       const tone = referralTone(r.status), why = reasonWords(r.reason_key);
       const can = (x: string) => canDecide && (r.allowed_actions || []).includes(x);
-      return {rowKey: r.id, referrer: r.referrer.name, referrerLast4: r.referrer.mobile_last4 ? '••' + r.referrer.mobile_last4 : 'No number', referrerCode: r.referrer.referral_code,
-        referee: r.referee.name, refereeLast4: r.referee.mobile_last4 ? '••' + r.referee.mobile_last4 : 'No number',
+      return {rowKey: r.id, referrer: r.referrer.name, referrerLast4: r.referrer.mobile_last4 ? maskLast4(r.referrer.mobile_last4) : 'No number', referrerCode: r.referrer.referral_code,
+        referee: r.referee.name, refereeLast4: r.referee.mobile_last4 ? maskLast4(r.referee.mobile_last4) : 'No number',
         joined: h.fmt(r.pending_at, false), decideAfter: h.fmt(r.confirm_after, false),
         statusLabel: tone.label + (r.status === 'REJECTED' && why ? ': ' + why : ''), sbg: tone.bg, scolor: tone.color,
         decidedBy: r.decided_at ? (r.decided_by ? 'by ' + r.decided_by.name : 'by the hourly job') + ' · ' + h.fmt(r.decided_at, false) : '',
@@ -429,7 +430,7 @@ function referralsAndEntries(h: ConsoleHost) {
     waEntTo: s.waEntTo, onWaEntTo: (e: FieldChange) => h.setState({waEntTo: e.target.value}, () => loadEntries(h, 1)),
     waEntRows: s.waEntries.map((e) => {
       const tone = entryTone(e.status);
-      return {rowKey: e.id, when: h.fmt(e.created_at, false), citizen: e.citizen ? e.citizen.name : '—', last4: e.citizen?.mobile_last4 ? '••' + e.citizen.mobile_last4 : '',
+      return {rowKey: e.id, when: h.fmt(e.created_at, false), citizen: e.citizen ? e.citizen.name : '—', last4: e.citizen?.mobile_last4 ? maskLast4(e.citizen.mobile_last4) : '',
         kind: entryKind(e.kind), points: signed(e.points), pointsColor: e.status === 'CANCELLED' ? '#9aa6b2' : e.points < 0 ? RED : '#0A2550',
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, reason: e.reason || reasonWords(e.reason_key), by: e.kind === 'ADJUSTMENT' && e.created_by ? e.created_by.name : ''};
     }),
@@ -468,7 +469,7 @@ export function walletView(h: ConsoleHost) {
     openFind: () => openDialog(h, 'find'),
     waRows: s.waAccounts.map((a) => {
       const tone = accountTone(a.status);
-      return {rowKey: a.id, name: a.name, village: a.village?.name || '—', mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? '' : '••' + a.mobile_last4, noNumber: a.status !== 'deleted' && a.mobile_missing,
+      return {rowKey: a.id, name: a.name, village: a.village?.name || '—', mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? '' : maskLast4(a.mobile_last4), noNumber: a.status !== 'deleted' && a.mobile_missing,
         email: a.email_hint || '—', points: a.status === 'deleted' ? '—' : String(a.confirmed_points), held: a.held_points > 0 ? '+' + a.held_points : '',
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, on: !!s.waOpen && s.waOpen.id === a.id, open: () => openAccount(h, a)};
     }),
@@ -505,7 +506,7 @@ export function walletPanelView(h: ConsoleHost) {
       confirmed: String(bal ? bal.confirmed_points : a.confirmed_points), held: String(bal ? bal.held_points : a.held_points),
       releaseNote: bal?.next_release_at ? 'Next points decided ' + h.fmt(bal.next_release_at, false) : '',
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),
-      mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : '••••' + a.mobile_last4,
+      mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : maskLast4(a.mobile_last4),
       mobileVerified: a.mobile_verified ? 'confirmed' : 'not confirmed yet', mobileOk: a.mobile_verified, email: a.email_hint || '—', emailVerified: a.email_verified ? 'confirmed' : 'not confirmed yet', emailOk: a.email_verified,
       code: a.referral_code, joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at), deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),
     waActs: acts,

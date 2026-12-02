@@ -12,12 +12,18 @@ export function mobileDigits(raw: string | null | undefined): string {
   return d;
 }
 
-/** A mobile number for a table: "+91 ******4644". Empty when there are no digits, so the caller can fall back.
+/** A mobile number for a table: "+91 XXXXXX4644" (the first six digits as X, as the app shows it). Empty when there are no digits, so the caller can fall back.
  *  A number that is not 10 digits after the prefix is removed (unexpected, old data) still shows only its last 4
  *  digits, without "+91"; one of 4 digits or fewer shows none. */
 export function maskMobile(raw: string | null | undefined): string {
   const d = mobileDigits(raw);
   if (!d) return "";
-  if (d.length === 10) return "+91 ******" + d.slice(-4);
-  return d.length <= 4 ? "****" : "*".repeat(d.length - 4) + d.slice(-4);
+  if (d.length === 10) return "+91 " + maskLast4(d.slice(-4));
+  return d.length <= 4 ? "XXXX" : "X".repeat(d.length - 4) + d.slice(-4);
+}
+
+/** The last 4 digits the server sends, shown as the app shows them: "XXXXXX3210". Empty when there are none. */
+export function maskLast4(last4: string | null | undefined): string {
+  const d = String(last4 ?? "");
+  return d ? "XXXXXX" + d : "";
 }

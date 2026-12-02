@@ -90,8 +90,8 @@ export function mandalPickLabel(name: string, te: string, district: string): str
   return (telugu && telugu !== name ? name + " (" + telugu + ")" : name) + " · " + district;
 }
 
-/** "l***@gmail.com · ••3210": how a row names its contact details, or "No number" when the Super Admin removed it. */
+/** "l***@gmail.com · XXXXXX3210": how a row names its contact details, or "No number" when the Super Admin removed it. */
 export function contactLine(emailHint: string, last4: string, missing: boolean): string {
-  const mobile = missing ? "No number" : last4 ? "••" + last4 : "—";
+  const mobile = missing ? "No number" : last4 ? "XXXXXX" + last4 : "—";
   return [emailHint || "—", mobile].join(" · ");
 }

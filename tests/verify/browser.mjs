@@ -146,7 +146,7 @@ export function consoleE2E(c) {
     // 1b. BVTGC-75: the Users list asks without full contact details and shows the last 4 digits; View reads the
     // official in full (GET /users/{id}/) and shows the whole mobile and email.
     await nav(p.page).filter({ hasText: "Users" }).first().click();
-    const masked = await p.page.getByText("+91 ******3210").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    const masked = await p.page.getByText("+91 XXXXXX3210").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
     const listCall = server.log.filter((x) => x.path === "/users/").at(-1);
     check("Users list: asked with contact=0, the row shows '+91 ******3210'", masked && listCall?.query.contact === "0", `query: ${JSON.stringify(listCall?.query)}`);
     await p.page.getByRole("button", { name: "View Ravi Kumar" }).click();

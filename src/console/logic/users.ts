@@ -5,7 +5,7 @@
 import type React from "react";
 import type { Area, AreaLevel, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
 import { EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option } from "../model";
-import { mobileDigits } from "../mask";
+import { maskLast4, mobileDigits } from "../mask";
 import type { ConsoleHost } from "./host";
 import { adaptPost, postRow } from "./posts";
 
@@ -332,7 +332,7 @@ export function userPanelView(h: ConsoleHost) {
     // Until GET /users/{id}/ answers, the row's masked mobile and email show, without links (BVTGC-75).
     contact: pu.full
       ? [{k: 'Username', v: pu.username || 'Not given', href: '', none: !pu.username}, {k: 'Mobile', v: pu.mobile ? '+91 ' + pu.mobile : 'Not given', href: pu.mobile ? 'tel:+91' + pu.mobile : '', none: !pu.mobile}, {k: 'Email', v: pu.email || 'Not given', href: pu.email ? 'mailto:' + pu.email : '', none: !pu.email}]
-      : [{k: 'Username', v: pu.username || 'Not given', href: '', none: !pu.username}, {k: 'Mobile', v: pu.mobileLast4 ? '+91 ******' + pu.mobileLast4 : 'Not given', href: '', none: !pu.mobileLast4}, {k: 'Email', v: pu.emailMasked || 'Not given', href: '', none: !pu.emailMasked}],
+      : [{k: 'Username', v: pu.username || 'Not given', href: '', none: !pu.username}, {k: 'Mobile', v: pu.mobileLast4 ? '+91 ' + maskLast4(pu.mobileLast4) : 'Not given', href: '', none: !pu.mobileLast4}, {k: 'Email', v: pu.emailMasked || 'Not given', href: '', none: !pu.emailMasked}],
     // The account: password state, sign-ins, when and by whom it was added, the app language.
     account: [
       {k: 'Password', v: pu.mustChange ? 'Temporary: must choose their own at the next sign-in' : 'Their own', warn: pu.mustChange},
@@ -365,7 +365,7 @@ export function usersView(h: ConsoleHost) {
   // Second line under the name: the Telugu name, else the login username (never the English name twice).
   // Mobile column: the last 4 digits only (audit WEB-DP-001; the server sends no more since BVTGC-75); the user panel
   // ("View") shows it, or the email, in full.
-  const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ******' + u.mobileLast4 : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: u.name[0], area: h.an(u.area),
+  const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ' + maskLast4(u.mobileLast4) : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: u.name[0], area: h.an(u.area),
     blocked: !u.active, lastLogin: u.last, toggleLabel: u.active ? 'Block' : 'Unblock', tcolor: u.active ? '#b3261e' : '#1d7a33',
     // Reassign area is in the user panel (View); the table keeps View and Block / Unblock.
     canToggle: userCan(u, u.active ? 'block' : 'unblock'), view: () => openUser(h, u), toggle: () => toggleUser(h, u),

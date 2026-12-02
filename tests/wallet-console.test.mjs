@@ -33,7 +33,7 @@ test("Find sends an email when it holds an @, else a mobile number, and nothing 
 });
 
 test("a row names the masked email and the last 4 digits, never more", () => {
-  assert.equal(contactLine("l***@gmail.com", "3210", false), "l***@gmail.com · ••3210");
+  assert.equal(contactLine("l***@gmail.com", "3210", false), "l***@gmail.com · XXXXXX3210");
   assert.equal(contactLine("l***@gmail.com", "", true), "l***@gmail.com · No number");
   assert.equal(contactLine("", "", false), "— · —");
 });
