@@ -14,8 +14,8 @@
 //   GET  /admin/wallet/export/?type=referrals|entries&format=csv with the tab's filters  (BVTGC-140)
 // Nothing here shows a full email or number: the server sends the last 4 digits and a masked email only.
 import { ApiError } from "../api";
-import type { CitizenAccountRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
-import { orEmpty, pageCount, pager, PAGE_SIZE, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
+import type { CitizenAccountRow, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
+import { orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
 import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
@@ -25,10 +25,11 @@ const NAVY = '#0D3B7A', RED = '#b3261e', GREEN = '#1F8A3B';
 
 type Tab = State['waTab'];
 
-/** The tabs this Super Admin may open, in order: Accounts, Referrals, Wallet entries. */
+/** The tabs this Super Admin may open, in order: Accounts, Officials' wallets, Referrals, Wallet entries. */
 function tabs(h: ConsoleHost): Tab[] {
   return [
     ...(h.can('accounts.manage_citizen_accounts') ? ['accounts' as const] : []),
+    ...(h.can('wallet.view_wallets') ? ['officials' as const] : []),
     ...(h.can('wallet.review_referrals') ? ['referrals' as const] : []),
     ...(h.can('wallet.view_wallets') ? ['entries' as const] : []),
   ];
@@ -48,8 +49,40 @@ export function loadWallet(h: ConsoleHost) {
 
 function loadTab(h: ConsoleHost, tab: Tab) {
   if (tab === 'accounts') loadAccounts(h, 1);
+  if (tab === 'officials') loadOfficials(h, 1);
   if (tab === 'referrals') loadReferrals(h, 1);
   if (tab === 'entries') loadEntries(h, 1);
+}
+
+// ---- Officials' wallets tab (official wallet; contract section 21, "Officials' wallets") ----
+
+export function loadOfficials(h: ConsoleHost, page: number) {
+  const s = h.state;
+  const latest = h.ticket('waOff');
+  // A full number or email is never sent in a request address (BVTGC-161).
+  if (tooPersonalToSearch(s.waOffQ)) {
+    h.setState({waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false});
+    return;
+  }
+  h.setState({waOffLoading: true});
+  h.api.get<Paged<OfficialWalletRow>>('/admin/official-wallets/', {q: s.waOffQ.trim(), page, page_size: PAGE_SIZE})
+    .then((d) => latest() && h.setState({waOff: d.results || [], waOffCount: d.count || 0, waOffPage: page, waOffPages: pageCount(d.count), waOffLoading: false}))
+    .catch((e: unknown) => {
+      if (!latest()) return;
+      h.setState({waOffLoading: false, waOff: [], waOffCount: 0});
+      h.fail(e);
+    });
+}
+
+/** An official's roles in words: "Village Admin, Panchayat Member". */
+const roleWords = (roles: string[]) => roles.map((r) => (ROLE[RK[r] || ''] || {label: r}).label).join(', ') || 'No role';
+
+/** An official's row in the account panel's shape, so the panel, its history and Adjust points serve both. */
+function officialAsAccount(o: OfficialWalletRow): CitizenAccountRow {
+  return {id: o.id, name: o.name, village: null, mobile_last4: o.mobile_last4, mobile_missing: !o.mobile_last4, email_hint: o.email_hint, email_verified: o.email_verified,
+    mobile_verified: false, referral_code: o.referral_code || '', confirmed_points: o.confirmed_points, held_points: o.held_points,
+    status: String(o.status).toUpperCase() === 'BLOCKED' ? 'blocked' : 'active', created_at: '', last_active_at: null, deleted_at: null,
+    allowed_actions: o.allowed_actions || [], official: {roles: o.roles || []}};
 }
 
 // ---- Referrals tab (BVTGC-140) ----
@@ -63,7 +96,7 @@ export function loadReferrals(h: ConsoleHost, page: number) {
     return;
   }
   h.setState({waRefLoading: true});
-  h.api.get<Paged<ReferralRow> & {status_counts?: Record<string, number>}>('/admin/referrals/', {status: s.waRefStatus, q: s.waRefQ.trim(), page, page_size: PAGE_SIZE})
+  h.api.get<Paged<ReferralRow> & {status_counts?: Record<string, number>}>('/admin/referrals/', {status: s.waRefStatus, referrer_type: s.waRefType, q: s.waRefQ.trim(), page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({waRefs: d.results || [], waRefCount: d.count || 0, waRefCounts: d.status_counts || {}, waRefPage: page, waRefPages: pageCount(d.count), waRefLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
@@ -121,7 +154,7 @@ function exportWallet(h: ConsoleHost, type: 'referrals' | 'entries') {
   }
   const stamp = new Date().toISOString().slice(0, 10);
   const query = type === 'referrals'
-    ? {type, format: 'csv', status: s.waRefStatus, q: s.waRefQ.trim()}
+    ? {type, format: 'csv', status: s.waRefStatus, referrer_type: s.waRefType, q: s.waRefQ.trim()}
     : {type, format: 'csv', kind: s.waEntKind, status: s.waEntStatus, from: s.waEntFrom, to: s.waEntTo};
   h.setState({exporting: 'wallet-' + type});
   h.api.download('/admin/wallet/export/', query, 'grama-wallet-' + type + '-' + stamp + '.csv')
@@ -205,7 +238,9 @@ export function loadHistory(h: ConsoleHost, id: string) {
 
 /** An action answered with the account's row: put it in the list and the open panel. */
 export function putAccount(h: ConsoleHost, row: CitizenAccountRow) {
-  h.setState((s) => ({waAccounts: s.waAccounts.map((a) => (a.id === row.id ? row : a)), waOpen: s.waOpen && s.waOpen.id === row.id ? row : s.waOpen}));
+  h.setState((s) => ({waAccounts: s.waAccounts.map((a) => (a.id === row.id ? row : a)), waOpen: s.waOpen && s.waOpen.id === row.id ? row : s.waOpen,
+    // An official's wallet (Adjust points): the new balance in the Officials' wallets list too.
+    waOff: s.waOff.map((o) => (o.id === row.id ? {...o, confirmed_points: row.confirmed_points, held_points: row.held_points} : o))}));
 }
 
 // ---- the dialogs: help after a call-back, block, unblock, delete, find ----
@@ -319,7 +354,7 @@ function dialogText(d: WalletDialog): {title: string; warn: string; info: string
       return {title: 'Adjust points for ' + name, reasonLabel: 'Reason', bg: d.sign === '-' ? RED : GREEN,
         confirm: n === null ? sign.trim() + ' points' : sign + n + (n === 1 ? ' point' : ' points'),
         info: 'Confirmed now: ' + (d.account?.confirmed_points ?? 0) + ' · on hold: ' + (d.account?.held_points ?? 0) + '. Only confirmed points change, at most 100,000 at a time; the balance never goes below zero.',
-        warn: 'The citizen sees this reason in their wallet.'};
+        warn: (d.account?.official ? 'The official' : 'The citizen') + ' sees this reason in their wallet.'};
     }
     case 'confirm':
     case 'reject': {
@@ -389,7 +424,8 @@ function villageOptions(h: ConsoleHost) {
   return out.sort((a, b) => a.label.localeCompare(b.label));
 }
 
-const TAB_LABEL: Readonly<Record<Tab, string>> = {accounts: 'Accounts', referrals: 'Referrals', entries: 'Wallet entries'};
+const TAB_LABEL: Readonly<Record<Tab, string>> = {accounts: 'Accounts', officials: "Officials' wallets", referrals: 'Referrals', entries: 'Wallet entries'};
+const REF_TYPE_OPTS = [{id: '', label: 'Referred by: Anyone'}, {id: 'official', label: 'Referred by: Officials'}, {id: 'citizen', label: 'Referred by: Citizens'}] as const;
 const REF_TABS = [{id: 'PENDING', label: 'Pending'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'REJECTED', label: 'Not confirmed'}] as const;
 const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
 const ENTRY_STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'HELD', label: 'On hold'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'CANCELLED', label: 'Cancelled'}] as const;
@@ -401,6 +437,8 @@ function referralsAndEntries(h: ConsoleHost) {
   return {
     waIsReferrals: s.waTab === 'referrals',
     waRefTabs: REF_TABS.map((t) => ({label: t.label, count: s.waRefCounts[t.id], on: s.waRefStatus === t.id, go: () => h.setState({waRefStatus: t.id}, () => loadReferrals(h, 1))})),
+    waRefType: s.waRefType, waRefTypeOpts: REF_TYPE_OPTS,
+    onWaRefType: (e: FieldChange) => h.setState({waRefType: e.target.value}, () => loadReferrals(h, 1)),
     waRefQ: s.waRefQ,
     onWaRefQ: (e: FieldChange) => {
       h.setState({waRefQ: e.target.value});
@@ -409,7 +447,7 @@ function referralsAndEntries(h: ConsoleHost) {
     waRefRows: s.waRefs.map((r) => {
       const tone = referralTone(r.status), why = reasonWords(r.reason_key);
       const can = (x: string) => canDecide && (r.allowed_actions || []).includes(x);
-      return {rowKey: r.id, referrer: r.referrer.name, referrerLast4: r.referrer.mobile_last4 ? maskLast4(r.referrer.mobile_last4) : 'No number', referrerCode: r.referrer.referral_code,
+      return {rowKey: r.id, referrer: r.referrer.name, referrerOfficial: !!r.referrer.is_official, multiplier: (r.reward_multiplier || 1) > 1 ? '× ' + r.reward_multiplier : '', referrerLast4: r.referrer.mobile_last4 ? maskLast4(r.referrer.mobile_last4) : 'No number', referrerCode: r.referrer.referral_code,
         referee: r.referee.name, refereeLast4: r.referee.mobile_last4 ? maskLast4(r.referee.mobile_last4) : 'No number',
         joined: h.fmt(r.pending_at, false), decideAfter: h.fmt(r.confirm_after, false),
         statusLabel: tone.label + (r.status === 'REJECTED' && why ? ': ' + why : ''), sbg: tone.bg, scolor: tone.color,
@@ -430,7 +468,7 @@ function referralsAndEntries(h: ConsoleHost) {
     waEntTo: s.waEntTo, onWaEntTo: (e: FieldChange) => h.setState({waEntTo: e.target.value}, () => loadEntries(h, 1)),
     waEntRows: s.waEntries.map((e) => {
       const tone = entryTone(e.status);
-      return {rowKey: e.id, when: h.fmt(e.created_at, false), citizen: e.citizen ? e.citizen.name : '—', last4: e.citizen?.mobile_last4 ? maskLast4(e.citizen.mobile_last4) : '',
+      return {rowKey: e.id, when: h.fmt(e.created_at, false), citizen: e.citizen ? e.citizen.name : '—', official: !!e.citizen?.is_official, last4: e.citizen?.mobile_last4 ? maskLast4(e.citizen.mobile_last4) : '',
         kind: entryKind(e.kind), points: signed(e.points), pointsColor: e.status === 'CANCELLED' ? '#9aa6b2' : e.points < 0 ? RED : '#0A2550',
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, reason: e.reason || reasonWords(e.reason_key), by: e.kind === 'ADJUSTMENT' && e.created_by ? e.created_by.name : ''};
     }),
@@ -477,6 +515,24 @@ export function walletView(h: ConsoleHost) {
     waEmptyText: s.waLoading ? 'Loading…' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_TEXT : s.waQ.trim() ? 'No accounts match “' + s.waQ.trim() + '”' : s.waStatus || s.waVillage ? 'No accounts with these filters' : 'No wallet accounts yet',
     waEmptyHint: s.waLoading ? '' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_HINT : s.waQ.trim() ? '' : 'Citizens who open a wallet account in the app are listed here. Use “Find by mobile or email” for a caller.',
     waPager: pager(s.waPage, s.waPages, (p) => loadAccounts(h, p)),
+    // Officials' wallets (official wallet): each official's points; a row opens the same panel as a citizen's.
+    waIsOfficials: s.waTab === 'officials',
+    waOffQ: s.waOffQ,
+    onWaOffQ: (e: FieldChange) => {
+      h.setState({waOffQ: e.target.value});
+      h.later('waOff', () => loadOfficials(h, 1), 300);
+    },
+    waOffRows: s.waOff.map((o) => {
+      const blocked = String(o.status).toUpperCase() === 'BLOCKED';
+      const tone = accountTone(blocked ? 'blocked' : 'active');
+      return {rowKey: o.id, name: o.name, roles: roleWords(o.roles || []), mobile: o.mobile_last4 ? maskLast4(o.mobile_last4) : '—', email: o.email_hint || '—',
+        unconfirmed: !o.email_verified, code: o.referral_code || '—', points: String(o.confirmed_points), held: o.held_points > 0 ? '+' + o.held_points : '',
+        statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, on: !!s.waOpen && s.waOpen.id === o.id, open: () => openAccount(h, officialAsAccount(o))};
+    }),
+    waOffEmpty: !s.waOff.length,
+    waOffEmptyText: s.waOffLoading ? 'Loading…' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_TEXT : s.waOffQ.trim() ? 'No officials match “' + s.waOffQ.trim() + '”' : 'No officials yet',
+    waOffEmptyHint: s.waOffLoading ? '' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_HINT : s.waOffQ.trim() ? '' : 'An official’s wallet opens once they confirm their email. They earn twice the referral reward.',
+    waOffPager: pager(s.waOffPage, s.waOffPages, (p) => loadOfficials(h, p)),
   };
 }
 
@@ -503,6 +559,8 @@ export function walletPanelView(h: ConsoleHost) {
     waShow: !!a,
     closeWa: () => h.setState({waOpen: null, waDlg: null}),
     wa: orEmpty(a ? {name: a.name, statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, deleted: a.status === 'deleted',
+      // An official's wallet (official wallet): their roles instead of a village; no account dates.
+      official: !!a.official, roles: a.official ? roleWords(a.official.roles) : '',
       confirmed: String(bal ? bal.confirmed_points : a.confirmed_points), held: String(bal ? bal.held_points : a.held_points),
       releaseNote: bal?.next_release_at ? 'Next points decided ' + h.fmt(bal.next_release_at, false) : '',
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),

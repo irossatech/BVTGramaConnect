@@ -23,7 +23,7 @@ export default function CitizenAccountPanel({ v }: { v: View }) {
               <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "17px", fontWeight: "700", color: "#0A2550"}}>{I(v.wa?.name)}</span>
               <span style={css(`padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background: ${v.wa?.sbg ?? ""};color: ${v.wa?.scolor ?? ""}`)}>{I(v.wa?.statusLabel)}</span>
             </div>
-            <div style={{fontSize: "12px", color: "#647182"}}>{"Joined "}{I(v.wa?.joined)}{" · last active "}{I(v.wa?.lastActive)}</div>
+            {v.wa?.official ? <div style={{fontSize: "12px", color: "#647182"}}>{"Official · "}{I(v.wa?.roles)}</div> : <div style={{fontSize: "12px", color: "#647182"}}>{"Joined "}{I(v.wa?.joined)}{" · last active "}{I(v.wa?.lastActive)}</div>}
           </div>
           <button onClick={v.closeWa} aria-label="Close" style={{width: "36px", height: "36px", border: "0", borderRadius: "50%", background: "#f7f9fb", cursor: "pointer", color: "#3b4a5c", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0"}}>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -37,10 +37,10 @@ export default function CitizenAccountPanel({ v }: { v: View }) {
           {v.wa?.releaseNote ? <div style={{fontSize: "12px", color: "#647182", marginTop: "-4px"}}>{I(v.wa?.releaseNote)}</div> : null}
           {v.wa?.deleted ? <div style={{background: "#eef2f6", color: "#3b4a5c", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", lineHeight: "1.45"}}>{"Deleted on "}{I(v.wa?.deletedOn)}{". The name, email and number were removed; the wallet history stays."}</div> : null}
           <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
-            <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "10px 14px"}}><span style={field}>Village</span><span style={value}>{I(v.wa?.village)}</span></div>
+            {v.wa?.official ? <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "10px 14px"}}><span style={field}>Role</span><span style={value}>{I(v.wa?.roles)}</span></div> : <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "10px 14px"}}><span style={field}>Village</span><span style={value}>{I(v.wa?.village)}</span></div>}
             <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "10px 14px", borderTop: "1px solid #f3f5f8"}}>
               <span style={field}>Mobile</span>
-              <span style={value}>{I(v.wa?.mobile)}{v.wa?.deleted ? null : <span style={tag(v.wa?.mobileOk)}>{I(v.wa?.mobileVerified)}</span>}</span>
+              <span style={value}>{I(v.wa?.mobile)}{v.wa?.deleted || v.wa?.official ? null : <span style={tag(v.wa?.mobileOk)}>{I(v.wa?.mobileVerified)}</span>}</span>
             </div>
             <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "10px 14px", borderTop: "1px solid #f3f5f8"}}>
               <span style={field}>Email</span>

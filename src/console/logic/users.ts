@@ -6,6 +6,7 @@ import type React from "react";
 import type { Area, AreaLevel, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
 import { EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option } from "../model";
 import { maskLast4, mobileDigits } from "../mask";
+import { ApiError } from "../api";
 import type { ConsoleHost } from "./host";
 import { adaptPost, postRow } from "./posts";
 
@@ -254,21 +255,38 @@ export function unlockUser(h: ConsoleHost, u: AdminUser) {
 }
 
 function nuValid(f: NewUserForm) {
-  return !!(f.name.trim() && f.username.trim() && (!f.email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) && (!f.mobile || f.mobile.length === 10));
+  // Official wallet: every official has an email and a mobile number (POST /users/ requires both; PATCH cannot empty them).
+  return !!(f.name.trim() && f.username.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim()) && f.mobile.length === 10);
 }
 
 export function editUser(h: ConsoleHost, u: AdminUser) {
-  h.setState({drawerOpen: true, nu: {id: u.id, name: u.name, te: u.nameTe, email: u.email, username: u.username, mobile: u.mobile, password: '', role: u.role, area: ''}});
+  h.setState({drawerOpen: true, nu: {id: u.id, name: u.name, te: u.nameTe, email: u.email, username: u.username, mobile: u.mobile, password: '', role: u.role, area: '', origEmail: u.email}});
+}
+
+/** A 409 duplicate or 400 validation_error about a form field: shown under it. False when it names none of them. */
+function nuFieldErrs(h: ConsoleHost, e: unknown): boolean {
+  if (!(e instanceof ApiError) || (e.code !== 'duplicate' && e.code !== 'validation_error')) return false;
+  const errs: Record<string, string> = {};
+  for (const k of ['email', 'mobile', 'username'] as const) {
+    const v = e.body.fields?.[k];
+    if (v !== undefined) errs[k] = String(Array.isArray(v) ? v[0] : v) || e.message;
+  }
+  if (!Object.keys(errs).length) return false;
+  h.setState((st) => ({nu: {...st.nu, errs}}));
+  return true;
 }
 
 function saveUserEdit(h: ConsoleHost, f: NewUserForm) {
   // The username too (owner 2026-11-17): the server trims, lower-cases and collapses spaces, answers 409 when it
   // is taken and audits it only when it really changed (backend contract, PATCH /users/{id}/).
-  h.api.patch('/users/' + f.id + '/', {username: f.username.trim(), name: f.name.trim(), name_te: f.te.trim(), email: f.email.trim() || null, mobile: f.mobile || null}).then(() => {
+  // Official wallet: the email and the mobile can be changed but never emptied; a new email is unconfirmed until the
+  // official confirms it at their next request.
+  const emailChanged = f.email.trim() !== (f.origEmail || '');
+  h.api.patch('/users/' + f.id + '/', {username: f.username.trim(), name: f.name.trim(), name_te: f.te.trim(), email: f.email.trim(), mobile: f.mobile}).then(() => {
     h.setState({drawerOpen: false, nu: {...EMPTY_NU}});
-    h.toast('Details saved · ' + f.name.trim());
+    h.toast('Details saved · ' + f.name.trim() + (emailChanged ? ' · they will be asked to confirm the new email' : ''));
     if (f.id) refreshUser(h, f.id);
-  }).catch((e: unknown) => h.fail(e));
+  }).catch((e: unknown) => { if (!nuFieldErrs(h, e)) h.fail(e); });
 }
 
 function saveNU(h: ConsoleHost) {
@@ -284,9 +302,8 @@ function saveNU(h: ConsoleHost) {
     h.toast(opts.length ? 'Choose the area.' : 'Add areas in Geography first.', '#E9791E');
     return;
   }
-  const body: {username: string; name: string; name_te: string; role?: string; area: {level: AreaLevel; id: number}; email?: string; mobile?: string; password?: string} = {username: f.username.trim(), name: f.name.trim(), name_te: f.te.trim(), role: RAPI[f.role], area: {level: o.level, id: Number(o.id)}};
-  if (f.email.trim()) body.email = f.email.trim();
-  if (f.mobile) body.mobile = f.mobile;
+  // Official wallet: email and mobile are required; the official confirms the email at first login.
+  const body: {username: string; name: string; name_te: string; role?: string; area: {level: AreaLevel; id: number}; email: string; mobile: string; password?: string} = {username: f.username.trim(), name: f.name.trim(), name_te: f.te.trim(), role: RAPI[f.role], area: {level: o.level, id: Number(o.id)}, email: f.email.trim(), mobile: f.mobile};
   const pw = f.password.trim();
   if (pw) body.password = pw;
   const gen = h.nuGen;
@@ -297,7 +314,7 @@ function saveNU(h: ConsoleHost) {
     if (temp) showSecret(h, body.name, temp);
     else h.toast('User created · ' + body.username);
     loadUsers(h, 1);
-  }).catch((e: unknown) => h.fail(e));
+  }).catch((e: unknown) => { if (!nuFieldErrs(h, e)) h.fail(e); });
   if (f.role !== 'super') {
     send();
     return;
@@ -403,7 +420,7 @@ export function usersView(h: ConsoleHost) {
     userEmptyText: s.usersLoading ? 'Loading…' : uf.q.trim() || uf.role || uf.district ? 'No users match these filters' : uf.status === 'blocked' ? 'No blocked users' : 'No users yet',
     userEmptyHint: s.usersLoading ? '' : uf.q.trim() || uf.role || uf.district ? 'Try another search or filter.' : uf.status === 'blocked' ? '' : 'Add District, Mandal and Village Admins and Panchayat members with Add user.', usersPager: pager(s.userPage, s.userPages, (p) => loadUsers(h, p)),
     nuEdit: !!nu.id, nuTitle: nu.id ? 'Edit user' : 'Add User', nuSaveLabel: nu.id ? 'Save changes' : 'Create user',
-    openAddUser: () => h.setState((st) => ({drawerOpen: true, nu: {...(st.nu.id ? {id: null, name: '', te: '', email: '', username: '', mobile: '', password: '', area: '', nuD: '', nuM: ''} : st.nu), role: nuRoles.some((r) => r.id === st.nu.role) ? st.nu.role : (nuRoles[0] ? nuRoles[0].id : st.nu.role)}})),
+    openAddUser: () => h.setState((st) => ({drawerOpen: true, nu: {...(st.nu.id ? {id: null, name: '', te: '', email: '', username: '', mobile: '', password: '', area: '', nuD: '', nuM: ''} : st.nu), errs: {}, origEmail: undefined, role: nuRoles.some((r) => r.id === st.nu.role) ? st.nu.role : (nuRoles[0] ? nuRoles[0].id : st.nu.role)}})),
     canAddUser: nuRoles.length > 0, nuRoles,
     // The role filter offers Super Admin to those who manage them (GET /users/?role=SUPER_ADMIN), as the app does.
     ufSuper: h.can('accounts.manage_super_admin'),
@@ -419,11 +436,19 @@ export function usersView(h: ConsoleHost) {
       if (name === 'name') h.suggestTe('nu', value);
       if (name === 'nuM' && value) void h.loadVillages(value); // the Village step lists this mandal's villages
       h.setState((st) => {
-        const n = {...st.nu, [name]: name === 'mobile' ? value.replace(/\D/g, '').slice(0, 10) : value};
+        const errs = {...st.nu.errs};
+        delete errs[name];
+        const n = {...st.nu, errs, [name]: name === 'mobile' ? value.replace(/\D/g, '').slice(0, 10) : value};
         if (name === 'role' || name === 'nuD' || name === 'nuM') return {nu: areaPick(h, st.nu, name, value)};
         return {nu: n};
       });
     },
+    // Under the fields: the server's words first, then the console's own check once something is typed.
+    // Edit details of an official saved without them: say they are needed now, or Save stays grey with no reason.
+    nuEmailErr: nu.errs?.email || (nu.email.trim() ? (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nu.email.trim()) ? '' : 'Enter a valid email address.') : nu.id ? 'Email is required now: every official needs one.' : ''),
+    nuMobileErr: nu.errs?.mobile || (nu.mobile ? (nu.mobile.length !== 10 ? 'A mobile number has 10 digits.' : '') : nu.id ? 'Mobile number is required now: every official needs one.' : ''),
+    nuUsernameErr: nu.errs?.username || '',
+    nuEmailNote: nu.id && nu.email.trim() !== (nu.origEmail || '') ? 'They will be asked to confirm the new email.' : '',
     cannotSaveNU: !(canNU && (nu.id || nu.area)), saveNUOpacity: canNU && (nu.id || nu.area) ? 1 : .5, nuSteps, nuPlace, nuSuper: !nu.id && nu.role === 'super', nuRoleLabel: (ROLE[nu.role] || {label: ''}).label, saveNU: () => saveNU(h),
   };
 }

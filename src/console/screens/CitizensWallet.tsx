@@ -22,6 +22,7 @@ export default function CitizensWallet({ v }: { v: View }) {
     <>
       {list(v.waTabs).length > 1 ? <SegmentTabs items={v.waTabs} label="Citizens & wallet" /> : null}
       {v.waIsAccounts ? <Accounts v={v} /> : null}
+      {v.waIsOfficials ? <Officials v={v} /> : null}
       {v.waIsReferrals ? <Referrals v={v} /> : null}
       {v.waIsEntries ? <Entries v={v} /> : null}
     </>
@@ -33,6 +34,13 @@ function Referrals({ v }: { v: View }) {
     <>
       <div className="sa-bar" style={{display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap"}}>
         <StatusPills items={v.waRefTabs} label="Referral status" />
+        <select name="referrer_type" aria-label="Referred by" value={val(v.waRefType, "")} onChange={v.onWaRefType} style={select}>
+          {list(v.waRefTypeOpts).map((_o, _i1) => (
+            <React.Fragment key={_i1}>
+              <option value={_o.id}>{_o.label}</option>
+            </React.Fragment>
+          ))}
+        </select>
         <label style={{position: "relative", flex: "1 0 200px", maxWidth: "280px", minWidth: "200px", marginLeft: "auto"}}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#647182" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)"}}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="search" aria-label="Search referrals" value={val(v.waRefQ, "")} onChange={v.onWaRefQ} placeholder="Name, last 4 digits or code" style={{width: "100%", boxSizing: "border-box", height: "38px", padding: "0 12px 0 34px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "13.5px", background: "#fff"}} />
@@ -56,8 +64,8 @@ function Referrals({ v }: { v: View }) {
               <React.Fragment key={_r?.rowKey ?? _i1}>
                 <tr style={{borderTop: "1px solid #f3f5f8", verticalAlign: "top"}}>
                   <td style={td}>
-                    <div style={{fontWeight: "700", color: "#0A2550"}}>{I(_r?.referrer)}</div>
-                    <div style={{fontSize: "12px", color: "#647182", marginTop: "2px"}}>{I(_r?.referrerLast4)}{" · "}{I(_r?.referrerCode)}</div>
+                    <div style={{fontWeight: "700", color: "#0A2550"}}>{I(_r?.referrer)}{_r?.referrerOfficial ? <span style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", background: "#e3f0fb", color: "#0D3B7A"}}>Official</span> : null}</div>
+                    <div style={{fontSize: "12px", color: "#647182", marginTop: "2px"}}>{I(_r?.referrerLast4)}{" · "}{I(_r?.referrerCode)}{_r?.multiplier ? <b style={{color: "#1d7a33"}}>{" · "}{I(_r?.multiplier)}</b> : null}</div>
                   </td>
                   <td style={td}>
                     <div style={{fontWeight: "700", color: "#0A2550"}}>{I(_r?.referee)}</div>
@@ -119,7 +127,7 @@ function Entries({ v }: { v: View }) {
           <thead>
             <tr style={{background: "#f7f9fb", color: "#647182", textAlign: "left", fontSize: "12px"}}>
               <th style={{...th, width: "130px"}}>When</th>
-              <th style={th}>Citizen</th>
+              <th style={th}>Whose wallet</th>
               <th style={{...th, width: "140px"}}>Kind</th>
               <th style={{...th, width: "80px", textAlign: "right"}}>Points</th>
               <th style={{...th, width: "110px"}}>Status</th>
@@ -131,7 +139,7 @@ function Entries({ v }: { v: View }) {
               <React.Fragment key={_e?.rowKey ?? _i1}>
                 <tr style={{borderTop: "1px solid #f3f5f8", verticalAlign: "top"}}>
                   <td style={{...td, color: "#3b4a5c", whiteSpace: "nowrap"}}>{I(_e?.when)}</td>
-                  <td style={td}><span style={{fontWeight: "700", color: "#0A2550"}}>{I(_e?.citizen)}</span>{_e?.last4 ? <span style={{color: "#647182", fontSize: "12px"}}>{" "}{I(_e?.last4)}</span> : null}</td>
+                  <td style={td}><span style={{fontWeight: "700", color: "#0A2550"}}>{I(_e?.citizen)}</span>{_e?.last4 ? <span style={{color: "#647182", fontSize: "12px"}}>{" "}{I(_e?.last4)}</span> : null}{_e?.official ? <span style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", background: "#e3f0fb", color: "#0D3B7A"}}>Official</span> : null}</td>
                   <td style={{...td, color: "#3b4a5c"}}>{I(_e?.kind)}</td>
                   <td style={css(`padding:13px 16px;text-align:right;font-family:'Rubik',sans-serif;font-weight:700;color: ${_e?.pointsColor ?? ""}`)}>{I(_e?.points)}</td>
                   <td style={td}><span style={css(`padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background: ${_e?.sbg ?? ""};color: ${_e?.scolor ?? ""}`)}>{I(_e?.statusLabel)}</span></td>
@@ -211,6 +219,62 @@ function Accounts({ v }: { v: View }) {
         </table>
       </div>}
       {v.waPager?.show ? <Pager p={v.waPager} /> : null}
+    </>
+  );
+}
+
+// Officials' wallets (official wallet): every official's points and referral code; Open shows the history and, for
+// holders of wallet.adjust_points, Adjust points. Built from the Accounts tab.
+function Officials({ v }: { v: View }) {
+  return (
+    <>
+      <div className="sa-bar" style={{display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap"}}>
+        <label style={{position: "relative", flex: "1 0 220px", maxWidth: "300px", minWidth: "200px"}}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#647182" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)"}}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input type="search" aria-label="Search officials' wallets" value={val(v.waOffQ, "")} onChange={v.onWaOffQ} placeholder="Name, username, last 4 digits or code" style={{width: "100%", boxSizing: "border-box", height: "38px", padding: "0 12px 0 34px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "13.5px", background: "#fff"}} />
+        </label>
+      </div>
+      {v.waOffEmpty ? <EmptyState title={v.waOffEmptyText} hint={v.waOffEmptyHint} icon={WALLET} /> : <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "auto"}}>
+        <table style={{width: "100%", fontSize: "13px", minWidth: "820px"}}>
+          <thead>
+            <tr style={{background: "#f7f9fb", color: "#647182", textAlign: "left", fontSize: "12px"}}>
+              <th style={th}>Name</th>
+              <th style={th}>Role</th>
+              <th style={{...th, width: "110px"}}>Mobile</th>
+              <th style={th}>Email</th>
+              <th style={{...th, width: "110px"}}>Code</th>
+              <th style={{...th, width: "120px", textAlign: "right"}}>Points</th>
+              <th style={{...th, width: "100px"}}>Status</th>
+              <th style={{...th, width: "90px"}}><span className="sa-sr" style={{position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)"}}>Open</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {list(v.waOffRows).map((_r, _i1) => (
+              <React.Fragment key={_r?.rowKey ?? _i1}>
+                <tr style={{borderTop: "1px solid #f3f5f8", background: _r?.on ? "#f3f8fd" : "transparent"}}>
+                  <td style={{...td, fontWeight: "700", color: "#0A2550"}}>{I(_r?.name)}</td>
+                  <td style={{...td, color: "#3b4a5c"}}>{I(_r?.roles)}</td>
+                  <td style={{...td, color: "#3b4a5c", fontVariantNumeric: "tabular-nums"}}>{I(_r?.mobile)}</td>
+                  <td style={{...td, color: "#3b4a5c"}}>
+                    {I(_r?.email)}
+                    {_r?.unconfirmed ? <span style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", background: "#fff0dc", color: "#b35a0e"}}>Not confirmed</span> : null}
+                  </td>
+                  <td style={{...td, color: "#3b4a5c", letterSpacing: ".04em"}}>{I(_r?.code)}</td>
+                  <td style={{...td, textAlign: "right", fontFamily: "'Rubik',sans-serif", fontWeight: "700", color: "#0A2550"}}>
+                    {I(_r?.points)}
+                    {_r?.held ? <span style={{marginLeft: "6px", padding: "1px 7px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", background: "#fff0dc", color: "#b35a0e"}} title="Points on hold">{I(_r?.held)}</span> : null}
+                  </td>
+                  <td style={td}><span style={css(`padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background: ${_r?.sbg ?? ""};color: ${_r?.scolor ?? ""}`)}>{I(_r?.statusLabel)}</span></td>
+                  <td style={{...td, textAlign: "right"}}>
+                    <button onClick={_r?.open} aria-label={"Open the wallet of " + (_r?.name || "")} style={{height: "30px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "12px", whiteSpace: "nowrap"}}>Open</button>
+                  </td>
+                </tr>
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>}
+      {v.waOffPager?.show ? <Pager p={v.waOffPager} /> : null}
     </>
   );
 }

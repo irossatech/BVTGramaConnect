@@ -29,14 +29,17 @@ export default function UserDrawer({ v }: { v: View }) {
           <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>
             <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>Username</span>
             <input name="username" type="text" value={val(v.nu?.username, "")} onChange={v.onNU} placeholder="e.g. ravi.kumar" style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
+            {v.nuUsernameErr ? <span role="alert" style={{fontSize: "12px", color: "#b3261e", fontWeight: "600", lineHeight: "1.45"}}>{I(v.nuUsernameErr)}</span> : null}
           </label>
           <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>
-            <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>Email (optional)</span>
-            <input name="email" type="email" value={val(v.nu?.email, "")} onChange={v.onNU} placeholder="name@example.com" style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
+            <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>Email</span>
+            <input name="email" type="email" value={val(v.nu?.email, "")} onChange={v.onNU} placeholder="name@example.com" required aria-invalid={!!v.nuEmailErr} style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
+            {v.nuEmailErr ? <span role="alert" style={{fontSize: "12px", color: "#b3261e", fontWeight: "600", lineHeight: "1.45"}}>{I(v.nuEmailErr)}</span> : v.nuEmailNote ? <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.5"}}>{I(v.nuEmailNote)}</span> : null}
           </label>
           <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>
-            <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>Mobile (optional)</span>
-            <input name="mobile" value={val(v.nu?.mobile, "")} onChange={v.onNU} maxLength={10} placeholder="10 digits" style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
+            <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>Mobile</span>
+            <input name="mobile" value={val(v.nu?.mobile, "")} onChange={v.onNU} maxLength={10} placeholder="10 digits" inputMode="numeric" required aria-invalid={!!v.nuMobileErr} style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
+            {v.nuMobileErr ? <span role="alert" style={{fontSize: "12px", color: "#b3261e", fontWeight: "600", lineHeight: "1.45"}}>{I(v.nuMobileErr)}</span> : null}
           </label>
           {v.nuEdit ? <div style={{fontSize: "12px", color: "#647182", lineHeight: "1.5"}}>
               A new username works from their next sign-in; tell them in person. Use Reassign area, Add role or Reset password in the user panel for the rest.

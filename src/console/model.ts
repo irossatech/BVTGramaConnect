@@ -6,11 +6,30 @@ import type {
   Actor, Ad, AdminContact, AdminContactType, Area, AreaLevel, AuditEntry, CatalogItem, Category, ContactImportError, ContactMessage, ContactTypeRef, Dashboard, GeoState,
   ConsoleNotification, ListOrPage, Me, Media, NotificationTemplate, Post, PostCitizen, PostEvent,
   ReportActivity, ReportDistrict, ReportReviewTime, ReportSummary, ReviewAction, RoleAssignment, ServiceRequest, BlockedCitizenRow, CitizenBlock,
-  CitizenAccountRow, ReferralRow, WalletEntryRow, WalletSummary } from "./types";
+  CitizenAccountRow, OfficialWalletRow, ReferralRow, WalletEntryRow, WalletSummary } from "./types";
 // ---- the console's own shapes (API data mapped for the markup) ----
 
 export type Props = Record<string, never>;
-export type Screen = "checking" | "login" | "change_password" | "app";
+export type Screen = "checking" | "login" | "change_password" | "contact" | "app";
+
+/** "Add your email and mobile number" (official wallet): the details, then the emailed 6-digit code. */
+export interface ContactForm {
+  email: string;
+  mobile: string;
+  /** The code step is open: a code went to `hint`. */
+  codeStep: boolean;
+  code: string;
+  hint: string;
+  /** The server's words under a field (email, mobile, code), and a message for the whole step. */
+  errs: Record<string, string>;
+  err: string;
+  /** When Send again opens (ms since epoch); `now` redraws the countdown once a second. */
+  resendAt: number;
+  now: number;
+  busy: boolean;
+}
+
+export const EMPTY_CONTACT: ContactForm = {email: '', mobile: '', codeStep: false, code: '', hint: '', errs: {}, err: '', resendAt: 0, now: 0, busy: false};
 export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet";
 /** A page, or the services list (a view of the requests page with its own permissions). */
 export type NavKey = PageKey | "services";
@@ -255,6 +274,10 @@ export interface NewUserForm {
   area: string;
   nuD?: string;
   nuM?: string;
+  /** The server's words under a field (email, mobile, username): 409 duplicate or 400 validation_error. */
+  errs?: Record<string, string>;
+  /** Edit details: the email when the form opened, to say a new one must be confirmed (official wallet). */
+  origEmail?: string;
 }
 
 /** A post from GET /posts/, in the prototype's shape. */
@@ -451,6 +474,8 @@ export interface State {
   cpCurrent: string;
   cpNext: string;
   cpVoluntary: boolean;
+  /** Add your email and mobile number (official wallet). */
+  ct: ContactForm;
   showPw: Record<string, boolean>;
   menuOpen: boolean;
   /** The bell's dropdown: this official's own notifications (newest first). */
@@ -565,7 +590,16 @@ export interface State {
   /** The pills' numbers from GET /admin/contact-messages/ status_counts (search applied, pill not). */
   contactCounts: Partial<Record<"new" | "handled" | "all", number>>;
   /** Citizens & wallet (BVTGC-139/140): the tab open. */
-  waTab: "accounts" | "referrals" | "entries";
+  waTab: "accounts" | "officials" | "referrals" | "entries";
+  /** Officials' wallets tab (official wallet): GET /admin/official-wallets/ (search, 20 a page). */
+  waOff: OfficialWalletRow[];
+  waOffCount: number;
+  waOffPage: number;
+  waOffPages: number;
+  waOffLoading: boolean;
+  waOffQ: string;
+  /** Referrals tab: '' (anyone), official or citizen (referrer_type). */
+  waRefType: string;
   /** Accounts tab: GET /admin/citizen-accounts/ (search, status and village filters, 20 a page). */
   waAccounts: CitizenAccountRow[];
   waCount: number;

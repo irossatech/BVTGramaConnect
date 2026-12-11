@@ -2,6 +2,7 @@
 import type { View } from "../Console";
 import Login from "../screens/Login";
 import ChangePassword from "../screens/ChangePassword";
+import ContactDetails from "../screens/ContactDetails";
 
 export default function AuthLayout({ v }: { v: View }) {
   return (
@@ -30,6 +31,7 @@ export default function AuthLayout({ v }: { v: View }) {
           <img src="/assets/logo-mark-192.webp" alt="" style={{width: "72px", height: "72px", borderRadius: "18.5%", boxShadow: "0 6px 20px rgba(0,64,126,.18)", marginBottom: "24px"}} />
           {v.is?.login ? <Login v={v} /> : null}
           {v.is?.changePassword ? <ChangePassword v={v} /> : null}
+          {v.is?.contact ? <ContactDetails v={v} /> : null}
         </div>
       </div>
       {" "}

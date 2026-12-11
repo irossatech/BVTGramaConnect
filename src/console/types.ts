@@ -53,7 +53,14 @@ export interface Me {
   /** Telugu name (PATCH /me/ also takes it, as in the app's profile). */
   name_te?: string;
   email: string | null;
+  mobile?: string | null;
   must_change_password?: boolean;
+  /** Official wallet (contract section 3, "Contact details"): the email is confirmed; true while the email or the
+   *  mobile is missing or unconfirmed, and then every other call answers 403 contact_details_required. */
+  email_verified?: boolean;
+  contact_required?: boolean;
+  /** The official's referral code and invite link, once the email is confirmed and while the wallet is on. */
+  wallet?: { referral_code: string; invite_url: string } | null;
   /** "app_label.codename" strings. */
   permissions?: string[];
   groups?: MeGroup[];
@@ -543,6 +550,27 @@ export interface CitizenAccountRow {
   deleted_at: string | null;
   /** set_email, release_mobile, block or unblock, delete, and adjust for holders of wallet.adjust_points. */
   allowed_actions: string[];
+  /** Set by the console for an official's wallet opened from Officials' wallets (official wallet): their roles. */
+  official?: { roles: string[] };
+}
+
+/** A row of GET /admin/official-wallets/ (official wallet; contract section 21, "Officials' wallets"). */
+export interface OfficialWalletRow {
+  /** The user id, for GET /admin/wallets/{id}/ and POST /admin/wallets/{id}/adjust/. */
+  id: string;
+  name: string;
+  /** Group keys, such as VILLAGE_ADMIN. */
+  roles: string[];
+  mobile_last4: string;
+  email_hint: string;
+  email_verified: boolean;
+  /** null until the email is confirmed. */
+  referral_code: string | null;
+  confirmed_points: number;
+  held_points: number;
+  status: "ACTIVE" | "BLOCKED" | string;
+  /** adjust for holders of wallet.adjust_points; empty until the official has a wallet. */
+  allowed_actions: string[];
 }
 
 /** One side of a referral (ReferralRow.referrer / referee). */
@@ -551,6 +579,8 @@ export interface ReferralParty {
   name: string;
   mobile_last4: string;
   referral_code: string;
+  /** The referrer is an official (official wallet). */
+  is_official?: boolean;
 }
 
 /** A referral in GET /admin/referrals/ (ReferralRow). */
@@ -566,6 +596,8 @@ export interface ReferralRow {
   decided_at: string | null;
   /** null when the hourly job decided. */
   decided_by: { id: string; name: string } | null;
+  /** 2 when the referrer is an official, else 1 (official wallet). */
+  reward_multiplier?: number;
   allowed_actions: string[];
 }
 
@@ -583,7 +615,8 @@ export interface WalletEntryRow {
   created_by: { id: string; name: string } | null;
   referral_id: string | null;
   /** Only in GET /admin/wallet/entries/: whose wallet. */
-  citizen?: { id: string; name: string; mobile_last4: string };
+  /** Whose wallet: a citizen's, or an official's (`is_official`, official wallet); the key keeps its name. */
+  citizen?: { id: string; name: string; mobile_last4: string; is_official?: boolean };
 }
 
 /** The balance part of a wallet page, and the answer to an adjustment. */

@@ -28,7 +28,7 @@ import type { Area, GeoState, GeoVillage,
   LoginResponse, Me,
 } from "./types";
 
-import { FORMS, LEVEL_OF_ROLE, one, isStatus, blobPreviews, historyPage, EMPTY_NU, pickFile } from "./model";
+import { FORMS, LEVEL_OF_ROLE, one, isStatus, blobPreviews, historyPage, EMPTY_NU, EMPTY_CONTACT, pickFile } from "./model";
 import type { Props, PageKey, NavKey, FieldChange, Timer, AreaOption, ModalSpec, GeoDistrictRow, GeoVillageRow, SelKey, SelId, BulkOptions, SelView, State, TeForm } from "./model";
 export type { SelView } from "./model";
 
@@ -60,7 +60,7 @@ export default class Component extends React.Component<Props, State> {
 
   // Everything the console shows starts from here, and goes back here on sign-out (nothing of the last session stays).
   private static readonly INITIAL: State = {
-    screen: 'checking', page: 'dashboard', username: '', password: '', cpCurrent: '', cpNext: '', cpVoluntary: false, showPw: {}, menuOpen: false, navOpen: false, exporting: null, notifOpen: false, notifs: [], notifUnread: 0, notifNext: null, notifLoading: false, notifError: false, gsearch: '', me: null,
+    screen: 'checking', page: 'dashboard', username: '', password: '', cpCurrent: '', cpNext: '', cpVoluntary: false, ct: EMPTY_CONTACT, showPw: {}, menuOpen: false, navOpen: false, exporting: null, notifOpen: false, notifs: [], notifUnread: 0, notifNext: null, notifLoading: false, notifError: false, gsearch: '', me: null,
     geo: [], geoAll: false, geoAllLoading: false, stateRow: null, expanded: {}, geoQ: '', geoForm: null,
     users: [], userCount: 0, userCounts: null, userPage: 1, userPages: 1, usersLoading: false,
     reqs: [], reqCount: 0, reqPage: 1, reqPages: 1, reqLoading: false, reqFilter: 'NEW', svcView: 'requests', ads: [], adsLoading: false, adsUnavailable: false, af: null,
@@ -73,6 +73,7 @@ export default class Component extends React.Component<Props, State> {
     contacts: [], contactCount: 0, contactCounts: {}, contactPage: 1, contactPages: 1, contactQ: '', contactFilter: 'new', contactLoading: false,
     waTab: 'accounts', waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false, waQ: '', waStatus: '', waVillage: '', waPilot: [],
     waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waBalance: null, waDlg: null,
+    waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false, waOffQ: '', waRefType: '',
     waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false, waRefQ: '', waRefStatus: 'PENDING', waRefCounts: {},
     waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
@@ -101,6 +102,8 @@ export default class Component extends React.Component<Props, State> {
   private timers: Record<string, Timer> = {};
   /** Refreshes the bell every minute while the console is open. */
   private notifTimer: ReturnType<typeof setInterval> | undefined;
+  /** Add your email and mobile number: redraws the Send again countdown once a second. */
+  private ctTimer: ReturnType<typeof setInterval> | undefined;
   private teTimer: Timer | undefined;
   /** The next page change comes from Back/Forward, so it is not pushed to history again. */
   private fromPop = false;
@@ -275,6 +278,8 @@ export default class Component extends React.Component<Props, State> {
     clearTimeout(this.teTimer);
     clearInterval(this.notifTimer);
     this.notifTimer = undefined;
+    clearInterval(this.ctTimer);
+    this.ctTimer = undefined;
   }
 
   // Back to the login screen with nothing of the last session left: every list, panel, form and timer goes, and
@@ -301,7 +306,7 @@ export default class Component extends React.Component<Props, State> {
   // No key press, click, scroll or pointer move for IDLE_MS while signed in: end the session on the server too.
   private checkIdle() {
     const s = this.state;
-    if (s.screen !== 'app' && s.screen !== 'change_password') return false;
+    if (s.screen !== 'app' && s.screen !== 'change_password' && s.screen !== 'contact') return false;
     if (Date.now() - this.lastActive < this.idleMs()) return false;
     this.api.logout();
     this.resetSession(true);
@@ -320,6 +325,24 @@ export default class Component extends React.Component<Props, State> {
     if (err?.code === 'password_change_required') {
       this.setState({screen: 'change_password', cpVoluntary: false, cpCurrent: '', cpNext: '', menuOpen: false, panel: null, drawerOpen: false});
       this.toast('Choose a new password first.', '#E9791E');
+      return;
+    }
+    // Official wallet: the email or mobile is missing or unconfirmed (also mid-session, after another Super Admin
+    // changed this one's email). Every other call is refused until the details are confirmed.
+    if (err?.code === 'contact_details_required') {
+      if (this.state.screen === 'contact') return;
+      const me = this.state.me;
+      if (me) this.openContact({...me, contact_required: true, email_verified: false, wallet: null});
+      this.toast('Confirm your email and mobile number first.', '#E9791E');
+      // The cached details may be old (another Super Admin changed the email): fill in the server's current ones,
+      // unless typing has started; otherwise Send code would put the old email back.
+      const was = {email: me?.email || '', mobile: me?.mobile || ''};
+      this.api.get<Me>('/me/').then((fresh) => {
+        const ct = this.state.ct;
+        if (this.state.screen !== 'contact' || ct.codeStep) return;
+        const untouched = ct.email === was.email && ct.mobile === was.mobile;
+        this.setState({me: fresh, ct: untouched ? {...ct, email: fresh.email || '', mobile: fresh.mobile || ''} : ct});
+      }).catch(() => {});
       return;
     }
     // Console access taken away mid-session: every call now answers 403 not_console_user, so sign out with the same
@@ -504,8 +527,148 @@ export default class Component extends React.Component<Props, State> {
       this.setState({me, screen: 'change_password', cpVoluntary: false, password: '', cpCurrent: '', cpNext: ''});
       return false;
     }
+    // Official wallet: after any password change, the email and mobile number come next (contract section 3).
+    if (me.contact_required) {
+      this.openContact(me);
+      return false;
+    }
     this.enter(me);
     return true;
+  }
+
+  // ---- Add your email and mobile number (official wallet; contract section 3, "Contact details")
+
+  /** The card, with the Super Admin's own details filled in. Nothing else opens until the email is confirmed. */
+  private openContact(me: Me) {
+    clearInterval(this.notifTimer);
+    this.notifTimer = undefined;
+    this.setState({me, screen: 'contact', password: '', cpCurrent: '', cpNext: '', cpVoluntary: false, menuOpen: false, notifOpen: false, panel: null, drawerOpen: false,
+      ct: {...EMPTY_CONTACT, email: me.email || '', mobile: me.mobile || ''}});
+  }
+
+  private ctSet(patch: Partial<State['ct']>) {
+    this.setState((s) => ({ct: {...s.ct, ...patch}}));
+  }
+
+  /** Why Send code is still unavailable, by field (the server checks everything again). */
+  private ctIssues(ct: State['ct']): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct.email.trim())) out.email = 'Enter a valid email address.';
+    if (!/^[6-9]\d{9}$/.test(ct.mobile.replace(/[\s-]/g, '').replace(/^\+91/, ''))) out.mobile = 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9.';
+    return out;
+  }
+
+  /** The server's first words for each field of an error (`fields`). */
+  private static fieldErrs(e: ApiError): Record<string, string> {
+    const out: Record<string, string> = {};
+    const f = e.body.fields;
+    if (f) for (const [k, v] of Object.entries(f)) out[k] = String(Array.isArray(v) ? v[0] : v);
+    return out;
+  }
+
+  /** Send code, and Send again (the same call and body): `POST /me/contact/`. The console sends no android_id. */
+  private contactSend() {
+    const ct = this.state.ct;
+    if (ct.busy || Object.keys(this.ctIssues(ct)).length || (ct.codeStep && Date.now() < ct.resendAt)) return;
+    this.ctSet({busy: true, err: '', errs: {}});
+    this.api.post<{expires_in: number; resend_after: number; email_hint: string}>('/me/contact/', {email: ct.email.trim(), mobile: ct.mobile.trim()}).then((r) => {
+      const again = this.state.ct.codeStep;
+      this.ctSet({busy: false, codeStep: true, code: '', hint: r.email_hint || ct.email.trim(), resendAt: Date.now() + (Number(r.resend_after) || 60) * 1000, now: Date.now()});
+      this.ctTick();
+      if (again) this.toast('We sent a new code.');
+    }).catch((e: unknown) => {
+      const err = e instanceof ApiError ? e : null;
+      if (err && (err.code === 'validation_error' || err.code === 'duplicate') && err.body.fields) {
+        // Under its field, on the details step (another official or a citizen account has it).
+        this.ctSet({busy: false, codeStep: false, errs: Component.fieldErrs(err)});
+      } else if (err?.code === 'invalid_transition') {
+        // Already confirmed (in the app, or in another tab): on to the console.
+        this.api.get<Me>('/me/').then((me) => this.contactDone(me)).catch((x: unknown) => this.fail(x));
+      } else if (err?.code === 'code_cooldown') {
+        this.ctSet({busy: false, resendAt: Date.now() + (Number(err.body.retry_after_s) || 60) * 1000, now: Date.now()});
+        this.ctTick();
+      } else if (err && err.code !== 'password_change_required' && err.status !== 401 && err.code !== 'not_console_user') {
+        // code_limit, email_unavailable and the rest come with the server's own words.
+        const text = err.message || 'Something went wrong. Try again.';
+        this.ctSet(this.state.ct.codeStep ? {busy: false, errs: {code: text}} : {busy: false, err: text});
+      } else {
+        this.ctSet({busy: false});
+        this.fail(e);
+      }
+    });
+  }
+
+  /** Confirm: `POST /me/contact/verify/` answers the new `Me`, and the console opens. */
+  private contactVerify() {
+    const ct = this.state.ct;
+    if (ct.busy || !/^\d{6}$/.test(ct.code)) return;
+    this.ctSet({busy: true, errs: {}});
+    this.api.post<Me>('/me/contact/verify/', {code: ct.code}).then((me) => {
+      this.contactDone(me);
+      this.toast('Email confirmed');
+    }).catch((e: unknown) => {
+      const err = e instanceof ApiError ? e : null;
+      if (err?.code === 'code_wrong') {
+        const left = Number(err.body.attempts_left);
+        this.ctSet({busy: false, errs: {code: 'Wrong code.' + (Number.isFinite(left) ? ' ' + left + (left === 1 ? ' try' : ' tries') + ' left.' : '')}});
+      } else if (err?.code === 'code_expired') {
+        this.ctSet({busy: false, errs: {code: 'This code has expired. Send a new one.'}});
+      } else {
+        this.ctSet({busy: false});
+        this.fail(e);
+      }
+    });
+  }
+
+  private contactDone(me: Me) {
+    clearInterval(this.ctTimer);
+    this.ctTimer = undefined;
+    this.setState({ct: EMPTY_CONTACT});
+    this.enter(me);
+  }
+
+  /** The Send again countdown: one redraw a second until it opens. */
+  private ctTick() {
+    clearInterval(this.ctTimer);
+    this.ctTimer = setInterval(() => {
+      const ct = this.state.ct;
+      if (this.state.screen !== 'contact' || Date.now() > ct.resendAt + 1000) {
+        clearInterval(this.ctTimer);
+        this.ctTimer = undefined;
+      }
+      this.ctSet({now: Date.now()});
+    }, 1000);
+  }
+
+  /** What the "Add your email and mobile number" card shows. */
+  private contactView() {
+    const ct = this.state.ct;
+    const issues = this.ctIssues(ct);
+    // The console's own check shows once something is typed; the server's words always.
+    const errOf = (k: 'email' | 'mobile') => ct.errs[k] || (ct[k].trim() ? issues[k] || '' : '');
+    const left = Math.max(0, Math.ceil((ct.resendAt - (ct.now || Date.now())) / 1000));
+    const canSend = !ct.busy && !Object.keys(issues).length, canVerify = !ct.busy && /^\d{6}$/.test(ct.code);
+    return {
+      ctCode: ct.codeStep, ctEmail: ct.email, ctMobile: ct.mobile, ctCodeVal: ct.code, ctHint: ct.hint,
+      ctEmailErr: errOf('email'), ctMobileErr: errOf('mobile'), ctCodeErr: ct.errs.code || '', ctErr: ct.err,
+      ctEmailBorder: errOf('email') ? '#b3261e' : '#cfd8e3', ctMobileBorder: errOf('mobile') ? '#b3261e' : '#cfd8e3', ctCodeBorder: ct.errs.code ? '#b3261e' : '#cfd8e3',
+      onCt: (e: FieldChange) => {
+        const {name, value} = e.target;
+        if (name === 'ct-email' || name === 'ct-mobile') {
+          const k = name === 'ct-email' ? 'email' : 'mobile';
+          const errs = {...this.state.ct.errs};
+          delete errs[k];
+          this.ctSet({[k]: value, errs, err: ''});
+        } else if (name === 'ct-code') this.ctSet({code: value.replace(/\D/g, '').slice(0, 6), errs: {}});
+      },
+      onCtKey: (e: React.KeyboardEvent) => { if (e.key === 'Enter') { if (this.state.ct.codeStep) this.contactVerify(); else this.contactSend(); } },
+      ctSend: () => this.contactSend(), ctCannotSend: !canSend, ctSendOpacity: canSend ? 1 : .5, ctSendLabel: ct.busy && !ct.codeStep ? 'Sending…' : 'Send code',
+      ctVerify: () => this.contactVerify(), ctCannotVerify: !canVerify, ctVerifyOpacity: canVerify ? 1 : .5, ctVerifyLabel: ct.busy && ct.codeStep ? 'Checking…' : 'Confirm and continue',
+      ctAgain: () => this.contactSend(), ctCannotAgain: left > 0 || ct.busy, ctAgainLabel: left > 0 ? 'Send again in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Send again',
+      ctAgainColor: left > 0 ? '#647182' : '#0D3B7A',
+      ctChange: () => this.ctSet({codeStep: false, code: '', errs: {}}),
+      ctSignOut: () => this.logout(),
+    };
   }
 
   private signIn() {
@@ -546,6 +709,7 @@ export default class Component extends React.Component<Props, State> {
     const vol = s.cpVoluntary;
     this.api.post('/auth/password/change/', {current_password: s.cpCurrent, new_password: s.cpNext}).then(() => this.api.get<Me>('/me/')).then((me) => {
       if (vol) this.setState({me, screen: 'app', cpCurrent: '', cpNext: '', cpVoluntary: false});
+      else if (me.contact_required) this.openContact(me);
       else this.enter(me);
       this.toast(vol ? 'Password changed · your other sessions are signed out' : 'Password changed');
     }).catch((e: unknown) => {
@@ -789,7 +953,7 @@ export default class Component extends React.Component<Props, State> {
 
   renderVals() {
     const s = this.state, C = Component;
-    const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password', login: s.screen === 'login', changePassword: s.screen === 'change_password', app: s.screen === 'app'};
+    const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password' || s.screen === 'contact', login: s.screen === 'login', changePassword: s.screen === 'change_password', contact: s.screen === 'contact', app: s.screen === 'app'};
     const pg: Partial<Record<PageKey, boolean>> = {};
     pg[s.page] = true;
     const titles: Readonly<Record<NavKey, string>> = {bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography · Master Data', users: 'Users', posts: 'Posts', reports: 'Reports', audit: 'Audit Log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
@@ -841,6 +1005,7 @@ export default class Component extends React.Component<Props, State> {
         if (s.cpVoluntary) this.setState({screen: 'app', cpVoluntary: false, cpCurrent: '', cpNext: ''});
         else this.logout();
       },
+      ...this.contactView(),
       ...dashboardView(this.host),
       ...geographyView(this.host),
       ...usersView(this.host), districtOpts,
