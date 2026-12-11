@@ -10,7 +10,7 @@ import ImportProgressPanel from "./panels/ImportProgress";
 import Toasts from "./panels/Toasts";
 import type { ConsoleHost } from "./logic/host";
 import { contactPanelView, contactsView, loadContacts } from "./logic/messages";
-import { loadWallet, walletDialogView, walletPanelView, walletView } from "./logic/wallet";
+import { loadWallet, myWalletView, walletDialogView, walletPanelView, walletView } from "./logic/wallet";
 import { loadRequests, requestPanelView, requestsView } from "./logic/requests";
 import { adFormView, adsView, loadAds } from "./logic/ads";
 import { auditView, loadAudit } from "./logic/audit";
@@ -72,7 +72,7 @@ export default class Component extends React.Component<Props, State> {
     audit: [], auditCount: 0, auditOpen: null, auditPage: 1, auditPages: 1, auditQ: '', auditType: '', auditFrom: '', auditTo: '', distQ: '', auditLoading: false,
     contacts: [], contactCount: 0, contactCounts: {}, contactPage: 1, contactPages: 1, contactQ: '', contactFilter: 'new', contactLoading: false,
     waTab: 'accounts', waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false, waQ: '', waStatus: '', waVillage: '', waPilot: [],
-    waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waBalance: null, waDlg: null,
+    waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waBalance: null, waDlg: null, myWa: null,
     waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false, waOffQ: '', waRefType: '',
     waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false, waRefQ: '', waRefStatus: 'PENDING', waRefCounts: {},
     waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
@@ -158,6 +158,7 @@ export default class Component extends React.Component<Props, State> {
     loadAllVillages: () => c.loadAllVillages(),
     toggleSel: (key, id) => c.toggleSel(key, id),
     selView: (key, ids, options) => c.selView(key, ids, options),
+    copy: (text, failText) => c.copyText(text, failText),
   }))(this);
 
   private readonly onPop = (e: PopStateEvent): void => this.onBack(e);
@@ -432,7 +433,11 @@ export default class Component extends React.Component<Props, State> {
 
   private copySecret() {
     const v = this.state.modal && this.state.modal.secret;
-    if (!v) return;
+    if (v) this.copyText(v, 'Select the password and copy it');
+  }
+
+  /** Puts text on the clipboard, with a fallback for browsers without the clipboard API. */
+  private copyText(v: string, failText: string) {
     const ok = () => this.toast('Copied');
     (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(v) : Promise.reject()).then(ok).catch(() => {
       const t = document.createElement('textarea');
@@ -445,7 +450,7 @@ export default class Component extends React.Component<Props, State> {
         document.execCommand('copy');
         ok();
       } catch {
-        this.toast('Select the password and copy it', '#E9791E');
+        this.toast(failText, '#E9791E');
       }
       t.remove();
     });
@@ -1012,7 +1017,7 @@ export default class Component extends React.Component<Props, State> {
       ...postsView(this.host),
       ...reportsView(this.host), ...auditView(this.host),
       ...contactsView(this.host),
-      ...walletView(this.host), ...walletPanelView(this.host), ...walletDialogView(this.host),
+      ...walletView(this.host), ...walletPanelView(this.host), ...walletDialogView(this.host), ...myWalletView(this.host),
       ...requestsView(this.host),
       ...adsView(this.host), ...adFormView(this.host),
       ...composeView(this.host),

@@ -12,6 +12,7 @@
 //        /reject/ {comment}; 409 already_decided carries the row as it is now  (BVTGC-140)
 //   GET  /admin/wallet/entries/?account_id=&kind=&status=&from=&to=&page=&page_size=20  (BVTGC-140, BVTGC-151)
 //   GET  /admin/wallet/export/?type=referrals|entries&format=csv with the tab's filters  (BVTGC-140)
+//   GET  /wallet/ and GET /app-config/  (My wallet in the profile menu: the Super Admin's own wallet, official wallet)
 // Nothing here shows a full email or number: the server sends the last 4 digits and a masked email only.
 import { ApiError } from "../api";
 import type { CitizenAccountRow, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
@@ -569,14 +570,59 @@ export function walletPanelView(h: ConsoleHost) {
       code: a.referral_code, joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at), deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),
     waActs: acts,
     waCanHistory: h.can('wallet.view_wallets'),
-    waHist: s.waHistory.map((e) => {
-      const et = entryTone(e.status);
-      const who = e.kind === 'ADJUSTMENT' && e.created_by ? ' · by ' + e.created_by.name : '';
-      return {rowKey: e.id, label: entryKind(e.kind) + who, sub: [et.label, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
-        points: signed(e.points), color: e.status === 'CANCELLED' ? '#9aa6b2' : e.status === 'HELD' ? '#b35a0e' : e.points < 0 ? RED : GREEN};
-    }),
+    waHist: s.waHistory.map((e) => entryLine(h, e)),
     waHistEmpty: !s.waHistory.length,
     waHistText: s.waHistoryLoading ? 'Loading…' : 'No points yet',
     waHistMore: s.waHistoryCount > s.waHistory.length ? 'The newest ' + s.waHistory.length + ' of ' + s.waHistoryCount + ' entries. Every entry is in Export CSV (Wallet entries).' : '',
+  };
+}
+
+/** One wallet history line, as the account panel and My wallet show it. */
+function entryLine(h: ConsoleHost, e: WalletEntryRow) {
+  const et = entryTone(e.status);
+  const who = e.kind === 'ADJUSTMENT' && e.created_by ? ' · by ' + e.created_by.name : '';
+  return {rowKey: e.id, label: entryKind(e.kind) + who, sub: [et.label, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
+    points: signed(e.points), color: e.status === 'CANCELLED' ? '#9aa6b2' : e.status === 'HELD' ? '#b35a0e' : e.points < 0 ? RED : GREEN};
+}
+
+// ---- My wallet (profile menu, official wallet): the signed-in Super Admin's own code, invite link and points ----
+
+interface RewardConfig { referral_reward_points?: number; welcome_bonus_points?: number; official_referral_multiplier?: number | null }
+
+function openMyWallet(h: ConsoleHost) {
+  h.setState({menuOpen: false, myWa: {loading: true, balance: null, entries: [], mine: null, friend: null}});
+  const latest = h.ticket('myWa');
+  const put = (x: Partial<NonNullable<State['myWa']>>) => latest() && h.setState((s) => (s.myWa ? {myWa: {...s.myWa, ...x}} : null));
+  h.api.get<RewardConfig>('/app-config/')
+    .then((c) => put({mine: c.referral_reward_points == null ? null : c.referral_reward_points * (c.official_referral_multiplier || 2), friend: c.welcome_bonus_points ?? null}))
+    .catch(() => undefined); // only the reward words: the panel still works without them
+  h.api.get<{results?: WalletEntryRow[]} & WalletSummary>('/wallet/')
+    .then((d) => put({loading: false, entries: d.results || [], balance: {confirmed_points: d.confirmed_points, held_points: d.held_points, next_release_at: d.next_release_at}}))
+    .catch((e: unknown) => {
+      put({loading: false});
+      h.fail(e);
+    });
+}
+
+export function myWalletView(h: ConsoleHost) {
+  const s = h.state, w = s.myWa, link = s.me?.wallet || null, bal = w?.balance;
+  return {
+    // Shown once the email is confirmed and while the wallet is on (Me.wallet), like the app's Wallet row.
+    hasMyWallet: !!link,
+    menuMyWallet: () => openMyWallet(h),
+    myWaShow: !!w && !!link,
+    closeMyWa: () => h.setState({myWa: null}),
+    myWaCode: link?.referral_code || '',
+    myWaUrl: link?.invite_url || '',
+    myWaCopyCode: () => link && h.copy(link.referral_code, 'Select the code and copy it'),
+    myWaCopyUrl: () => link && h.copy(link.invite_url, 'Select the link and copy it'),
+    myWaReward: w?.mine != null && w.friend != null ? w.mine + ' points for you, ' + w.friend + ' for your friend, when a citizen joins with your code.'
+      : 'You get points when a citizen joins with your code.',
+    myWaConfirmed: bal ? String(bal.confirmed_points) : '—',
+    myWaHeld: bal ? String(bal.held_points) : '—',
+    myWaRelease: bal?.next_release_at ? 'Next points decided ' + h.fmt(bal.next_release_at, false) : '',
+    myWaHist: (w?.entries || []).map((e) => entryLine(h, e)),
+    myWaHistEmpty: !w?.entries.length,
+    myWaHistText: w?.loading ? 'Loading…' : 'No points yet',
   };
 }

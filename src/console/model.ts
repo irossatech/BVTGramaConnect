@@ -620,6 +620,9 @@ export interface State {
   waHistoryLoading: boolean;
   waBalance: WalletSummary | null;
   waDlg: WalletDialog | null;
+  /** My wallet (profile menu, official wallet): the signed-in Super Admin's own wallet from GET /wallet/ and the
+   *  reward words from GET /app-config/; null while closed. */
+  myWa: MyWallet | null;
   /** Referrals tab (BVTGC-140): GET /admin/referrals/ with status_counts. */
   waRefs: ReferralRow[];
   waRefCount: number;
@@ -679,7 +682,7 @@ export interface State {
 }
 
 /** The forms Escape closes, top first. */
-export const FORMS = ["waDlg", "tf", "nf", "sf", "af", "rq", "cm", "cf", "waOpen"] as const;
+export const FORMS = ["myWa", "waDlg", "tf", "nf", "sf", "af", "rq", "cm", "cf", "waOpen"] as const;
 /** The forms whose Telugu name is suggested from the English one. */
 export type TeForm = "geoForm" | "nu" | "sf" | "tf" | "nf" | "modal";
 
@@ -790,3 +793,13 @@ export const pager = (page: number, pages: number, load: (p: number) => void) =>
 
 /** The area level a role key is given (super: the whole state … panchayat: a village). */
 export const LEVEL_OF_ROLE: Readonly<Partial<Record<string, AreaLevel>>> = {super:'STATE',district:'DISTRICT',mandal:'MANDAL',village:'VILLAGE',panchayat:'VILLAGE'};
+
+/** My wallet (official wallet): what GET /wallet/ and GET /app-config/ answered. */
+export interface MyWallet {
+  loading: boolean;
+  balance: WalletSummary | null;
+  entries: WalletEntryRow[];
+  /** referral_reward_points × official_referral_multiplier, and welcome_bonus_points; null until app-config answers. */
+  mine: number | null;
+  friend: number | null;
+}

@@ -20,6 +20,7 @@ import Numbers from "./screens/Numbers";
 import SettingsScreen from "./screens/Settings";
 import CitizensWallet from "./screens/CitizensWallet";
 import CitizenAccountPanel from "./panels/CitizenAccountPanel";
+import MyWalletPanel from "./panels/MyWalletPanel";
 import WalletDialog from "./panels/WalletDialog";
 import DetailPanel from "./panels/DetailPanel";
 import UserDrawer from "./panels/UserDrawer";
@@ -95,6 +96,7 @@ export default function AppShell({ v }: { v: View }) {
       {v.nfShow ? <NumberFormPanel v={v} /> : null}
       {v.tfShow ? <TypeFormPanel v={v} /> : null}
       {v.waShow ? <CitizenAccountPanel v={v} /> : null}
+      {v.myWaShow ? <MyWalletPanel v={v} /> : null}
       {v.wdShow ? <WalletDialog v={v} /> : null}
       {" "}
       {/* MODAL */}

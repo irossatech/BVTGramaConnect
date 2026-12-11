@@ -53,4 +53,6 @@ export interface ConsoleHost {
   toggleSel(key: SelKey, id: SelId): void;
   /** The bulk bar's values for a list's ticked rows. */
   selView(key: SelKey, ids: SelId[], options: (n: number) => BulkOptions): SelView;
+  /** Copies text to the clipboard and toasts "Copied"; failText when the browser refuses. */
+  copy(text: string, failText: string): void;
 }
