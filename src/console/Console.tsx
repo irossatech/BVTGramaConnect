@@ -73,14 +73,14 @@ export default class Component extends React.Component<Props, State> {
     contacts: [], contactCount: 0, contactCounts: {}, contactPage: 1, contactPages: 1, contactQ: '', contactFilter: 'new', contactLoading: false,
     waTab: 'accounts', waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false, waQ: '', waStatus: '', waVillage: '', waPilot: [],
     waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waBalance: null, waDlg: null, myWa: null,
-    waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false, waOffQ: '', waRefType: '',
+    waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false, waOffQ: '', waOffShow: '', waRefType: '',
     waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false, waRefQ: '', waRefStatus: 'PENDING', waRefCounts: {},
     waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
-    dash: null, dashPeople: null, reports: {summary: null, byArea: [], reviewTime: [], activity: []}, categories: [],
+    dash: null, dashPeople: null, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, categories: [],
     settings: {escalation: 24, citizenPerDay: 5, adsLimit: 0, langs: {te: true, en: true}, templates: [],
       wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, hold: 7, active: 2, perMonth: 30, perPhone: 3}, walletErr: {}, walletPick: ''},
-    modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null,
+    modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null, loadFailed: {}, authBusy: false,
   };
 
   state: State = {...Component.INITIAL};
@@ -168,6 +168,12 @@ export default class Component extends React.Component<Props, State> {
     if (e.key !== 'Escape') return;
     const s = this.state;
     const form = FORMS.find((k) => s[k]);
+    // New post while it saves or uploads: Escape waits, as Cancel and the close button do, so the post is never
+    // left half made (a failed upload keeps the form open with Retry).
+    if (form === 'cf' && s.cf?.saving && !s.notifOpen && !s.menuOpen && !s.modal) {
+      e.preventDefault();
+      return;
+    }
     const close = s.notifOpen ? () => this.setState({notifOpen: false})
       : s.menuOpen ? () => this.setState({menuOpen: false})
       : s.modal ? () => this.closeModal()
@@ -318,7 +324,9 @@ export default class Component extends React.Component<Props, State> {
   private toast(text: string, dot?: string) {
     const id = Date.now() + Math.random();
     this.setState((s) => ({toasts: [...s.toasts, {id, text, dot: dot || '#6cc04a'}]}));
-    this.toastTimers.push(setTimeout(() => this.setState((s) => ({toasts: s.toasts.filter((t) => t.id !== id)})), 2600));
+    // A red error stays 6 s, long enough to read; every other toast 2.6 s.
+    const ms = dot === '#b3261e' ? 6000 : 2600;
+    this.toastTimers.push(setTimeout(() => this.setState((s) => ({toasts: s.toasts.filter((t) => t.id !== id)})), ms));
   }
 
   private fail(e: unknown) {
@@ -373,7 +381,8 @@ export default class Component extends React.Component<Props, State> {
   }
 
   private goPage(p: PageKey) {
-    this.setState({page: p, menuOpen: false, navOpen: false, panel: null, drawerOpen: false, nf: null, rq: null, cm: null, af: null, cf: null, waOpen: null, waDlg: null});
+    // A New post that is still saving or uploading stays open (Back pressed meanwhile), so it is never left half made.
+    this.setState((s) => ({page: p, menuOpen: false, navOpen: false, panel: null, drawerOpen: false, nf: null, rq: null, cm: null, af: null, cf: s.cf?.saving ? s.cf : null, waOpen: null, waDlg: null}));
     if (this.scrollEl) this.scrollEl.scrollTop = 0;
     this.loadPage(p);
   }
@@ -436,23 +445,30 @@ export default class Component extends React.Component<Props, State> {
     if (v) this.copyText(v, 'Select the password and copy it');
   }
 
-  /** Puts text on the clipboard, with a fallback for browsers without the clipboard API. */
+  /** Puts text on the clipboard, with a fallback for browsers without the clipboard API. "Copied" shows only when
+   *  the copy really worked; otherwise the failText error, and the text stays on screen to select by hand. */
   private copyText(v: string, failText: string) {
-    const ok = () => this.toast('Copied');
-    (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(v) : Promise.reject()).then(ok).catch(() => {
+    const fallback = () => {
       const t = document.createElement('textarea');
       t.value = v;
       t.style.position = 'fixed';
       t.style.opacity = '0';
       document.body.appendChild(t);
       t.select();
+      let done = false;
       try {
-        document.execCommand('copy');
-        ok();
+        // false (not an exception) when the browser refused to copy.
+        done = document.execCommand('copy');
       } catch {
-        this.toast(failText, '#E9791E');
+        done = false;
       }
       t.remove();
+      return done;
+    };
+    const api = navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(v).then(() => true, () => false) : Promise.resolve(false);
+    void api.then((done) => done || fallback()).then((done) => {
+      if (done) this.toast('Copied');
+      else this.toast(failText, '#b3261e');
     });
   }
 
@@ -676,13 +692,25 @@ export default class Component extends React.Component<Props, State> {
     };
   }
 
+  /** Sign in or Change password on its way (set at once, before the state re-renders: a second Enter is ignored). */
+  private authSending = false;
+
+  private authDone() {
+    this.authSending = false;
+    this.setState({authBusy: false});
+  }
+
   private signIn() {
     const s = this.state;
-    if (!s.username.trim() || !s.password) return;
+    if (!s.username.trim() || !s.password || this.authSending) return;
+    this.authSending = true;
+    this.setState({authBusy: true});
     this.api.login<LoginResponse>(s.username.trim(), s.password).then((d) => {
+      this.authDone();
       const me = d.user;
       if (this.afterLogin(me)) this.toast('Welcome, ' + me.name);
     }).catch((e: unknown) => {
+      this.authDone();
       this.setState({password: ''});
       this.loginFail(e);
     });
@@ -710,14 +738,18 @@ export default class Component extends React.Component<Props, State> {
 
   private changePassword() {
     const s = this.state;
-    if (!s.cpCurrent || !s.cpNext) return;
+    if (!s.cpCurrent || !s.cpNext || this.authSending) return;
     const vol = s.cpVoluntary;
+    this.authSending = true;
+    this.setState({authBusy: true});
     this.api.post('/auth/password/change/', {current_password: s.cpCurrent, new_password: s.cpNext}).then(() => this.api.get<Me>('/me/')).then((me) => {
+      this.authDone();
       if (vol) this.setState({me, screen: 'app', cpCurrent: '', cpNext: '', cpVoluntary: false});
       else if (me.contact_required) this.openContact(me);
       else this.enter(me);
       this.toast(vol ? 'Password changed · your other sessions are signed out' : 'Password changed');
     }).catch((e: unknown) => {
+      this.authDone();
       this.setState({cpCurrent: '', cpNext: ''});
       this.fail(e);
     });
@@ -993,7 +1025,7 @@ export default class Component extends React.Component<Props, State> {
         const {name, value} = e.target;
         if (name === 'username' || name === 'password') this.setState(one(name, value));
       },
-      onLoginKey: (e: React.KeyboardEvent) => { if (e.key === 'Enter') this.signIn(); }, cannotSignIn: !(s.username.trim() && s.password), signInOpacity: s.username.trim() && s.password ? 1 : .5, signIn: () => this.signIn(),
+      onLoginKey: (e: React.KeyboardEvent) => { if (e.key === 'Enter') this.signIn(); }, cannotSignIn: !(s.username.trim() && s.password) || s.authBusy, signInOpacity: s.username.trim() && s.password && !s.authBusy ? 1 : .5, signIn: () => this.signIn(),
       pw: Object.fromEntries(['login', 'current', 'next'].map((k) => {
         const on = !!s.showPw[k];
         return [k, {shown: on, type: on ? 'text' : 'password', icon: on ? 'M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2' : 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', label: on ? 'Hide password' : 'Show password', toggle: () => this.setState((st) => ({showPw: {...st.showPw, [k]: !st.showPw[k]}}))}];
@@ -1004,7 +1036,7 @@ export default class Component extends React.Component<Props, State> {
         if (name === 'current') this.setState({cpCurrent: value});
         else this.setState({cpNext: value});
       },
-      onCpKey: (e: React.KeyboardEvent) => { if (e.key === 'Enter') this.changePassword(); }, cannotChange: !(s.cpCurrent && s.cpNext), changeOpacity: s.cpCurrent && s.cpNext ? 1 : .5, changePassword: () => this.changePassword(),
+      onCpKey: (e: React.KeyboardEvent) => { if (e.key === 'Enter') this.changePassword(); }, cannotChange: !(s.cpCurrent && s.cpNext) || s.authBusy, changeOpacity: s.cpCurrent && s.cpNext && !s.authBusy ? 1 : .5, changePassword: () => this.changePassword(),
       cpSub: s.cpVoluntary ? 'Your other sessions are signed out when you save.' : 'Choose your own password before you continue.', cpBackLabel: s.cpVoluntary ? '‹ Back' : '‹ Sign out',
       cpBack: () => {
         if (s.cpVoluntary) this.setState({screen: 'app', cpVoluntary: false, cpCurrent: '', cpNext: ''});

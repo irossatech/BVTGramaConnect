@@ -3,7 +3,7 @@
 // Calls GET /audit/ and GET /audit/export/ (.claude/api.md).
 import type { AuditEntry, Paged } from "../types";
 import { isoDay } from "../auditDates";
-import { pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange } from "../model";
+import { markLoad, LOAD_FAILED, pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange } from "../model";
 import type { ConsoleHost } from "./host";
 import { exportReport } from "./reports";
 import { catalogName } from "./services";
@@ -22,7 +22,7 @@ const KIND: Readonly<Record<string, readonly [string, string, string]>> = {post:
 
 export function loadAudit(h: ConsoleHost, page: number) {
   const latest = h.ticket('audit');
-  h.setState({auditLoading: true});
+  h.setState(markLoad('audit', false, {auditLoading: true}));
   // from / to only when chosen (empty values are not sent): with neither, the server lists every entry, however
   // old; with them, exactly those days (decision of 2026-11-20).
   // `count` is the entries of exactly that period (with the search and type): the screen shows only that number.
@@ -31,7 +31,7 @@ export function loadAudit(h: ConsoleHost, page: number) {
     .then((d) => latest() && h.setState({audit: d.results.map(({data, ...a}) => ({...a, summary: summaryOf(a.action, data, (k, bill) => catalogName(h, k, bill))})), auditCount: d.count, auditPage: page, auditPages: pageCount(d.count), auditLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({auditLoading: false});
+      h.setState(markLoad('audit', true, {auditLoading: false}));
       h.fail(e);
     });
 }
@@ -151,7 +151,7 @@ export function auditView(h: ConsoleHost) {
     aeShow: !!s.auditOpen, closeAE: () => h.setState({auditOpen: null}), ae: s.auditOpen ? auditRow(h, s.auditOpen) : null,
     // Only the number: the default period's entries, or the chosen From / To's (with the search and type).
     auditInfo: s.auditCount === 1 ? '1 entry' : s.auditCount + ' entries',
-    auditEmptyText: s.auditLoading ? 'Loading…' : s.auditQ.trim() ? 'No entries match “' + s.auditQ.trim() + '”' : 'No entries in this period',
-    auditEmptyHint: s.auditLoading ? '' : s.auditQ.trim() ? 'Try another search or type.' : s.auditFrom || s.auditTo ? 'Nothing was recorded on these days.' : 'Nothing has been recorded yet.', auditPager: pager(s.auditPage, s.auditPages, (p) => loadAudit(h, p)), canExportAudit: h.can('audit.export_audit_log'),
+    auditEmptyText: s.auditLoading ? 'Loading…' : s.loadFailed.audit ? LOAD_FAILED : s.auditQ.trim() ? 'No entries match “' + s.auditQ.trim() + '”' : 'No entries in this period',
+    auditEmptyHint: s.auditLoading || s.loadFailed.audit ? '' : s.auditQ.trim() ? 'Try another search or type.' : s.auditFrom || s.auditTo ? 'Nothing was recorded on these days.' : 'Nothing has been recorded yet.', auditPager: pager(s.auditPage, s.auditPages, (p) => loadAudit(h, p)), canExportAudit: h.can('audit.export_audit_log'),
   };
 }

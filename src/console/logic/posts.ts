@@ -4,7 +4,7 @@
 // (logic/users.ts). Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls /posts/ (.claude/api.md).
 import { ApiError, type Query } from "../api";
 import type { BlockedCitizenRow, CitizenBlock, DiscardCitizenResult, Paged, Post, PostsPage, ReviewAction } from "../types";
-import { isActor, isStatus, pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange, type BulkAction, type PostRow, type SelId, type Tone } from "../model";
+import { markLoad, LOAD_FAILED, isActor, isStatus, pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange, type BulkAction, type PostRow, type SelId, type Tone } from "../model";
 import type { ConsoleHost } from "./host";
 
 // Post status badges, by the console's status key (Pending, Published…, TakenDown for UNPUBLISHED).
@@ -53,7 +53,7 @@ function postQuery(h: ConsoleHost, page: number): Query {
 
 export function loadPosts(h: ConsoleHost, page: number) {
   const latest = h.ticket('posts');
-  h.setState({postsLoading: true});
+  h.setState(markLoad('posts', false, {postsLoading: true}));
   // status_counts has no escalated number, so the Escalated tab's count is one more small call with the same filters.
   // On the Escalated tab it is the other way round: the server counts with every filter but `status`, escalated
   // included, so the list's status_counts would cover escalated posts only (All 11, Published 0 …). The tab counts
@@ -74,7 +74,7 @@ export function loadPosts(h: ConsoleHost, page: number) {
     })
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({postsLoading: false});
+      h.setState(markLoad('posts', true, {postsLoading: false}));
       h.fail(e);
     });
 }
@@ -366,7 +366,10 @@ export function postsView(h: ConsoleHost) {
     gsearch: s.gsearch,
     onGSearch: (e: FieldChange) => {
       const v = e.target.value;
-      h.setState({gsearch: v, page: v ? 'posts' : s.page, statusTab: v ? 'All' : s.statusTab});
+      // Jumping to Posts from another page closes that page's open panels and forms, as the side bar does.
+      const away = !!v && h.state.page !== 'posts';
+      h.setState({gsearch: v, page: v ? 'posts' : s.page, statusTab: v ? 'All' : s.statusTab,
+        ...(away ? {menuOpen: false, navOpen: false, notifOpen: false, panel: null, drawerOpen: false, nf: null, rq: null, cm: null, af: null, waOpen: null, waDlg: null} : {})});
       h.later('search', () => loadPosts(h, 1), 300);
     },
     statusTabs, escFilter, pf, postSel,
@@ -382,9 +385,9 @@ export function postsView(h: ConsoleHost) {
     filtersOn: !!(pf.source || pf.district || pf.cat || s.gsearch.trim()), searchNote: s.gsearch.trim() ? 'Search: “' + s.gsearch.trim() + '”' : '',
     clearFilters: () => { h.setState({pf: {...pf, source: '', district: '', cat: ''}, gsearch: ''}, () => loadPosts(h, 1)); },
     postRows, postCount: s.postCount, postEmpty: !postRows.length,
-    postEmptyText: s.postsLoading ? 'Loading…' : (pf.source || pf.district || pf.cat || s.gsearch.trim()) ? 'No posts match these filters'
+    postEmptyText: s.postsLoading ? 'Loading…' : s.loadFailed.posts ? LOAD_FAILED : (pf.source || pf.district || pf.cat || s.gsearch.trim()) ? 'No posts match these filters'
       : s.statusTab === 'All' ? 'No posts yet' : 'No posts in ' + (statusTabs.find((t) => t.on)?.label || '').toLowerCase(),
-    postEmptyHint: s.postsLoading ? '' : (pf.source || pf.district || pf.cat || s.gsearch.trim()) ? 'Try another filter, or Clear filters.' : '', postsPager: pager(s.postPage, s.postPages, (p) => loadPosts(h, p)), catOpts,
+    postEmptyHint: s.postsLoading || s.loadFailed.posts ? '' : (pf.source || pf.district || pf.cat || s.gsearch.trim()) ? 'Try another filter, or Clear filters.' : '', postsPager: pager(s.postPage, s.postPages, (p) => loadPosts(h, p)), catOpts,
   };
 }
 

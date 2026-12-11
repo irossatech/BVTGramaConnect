@@ -2,7 +2,7 @@
 // from Services in the app. Moved out of Console.tsx unchanged (audit WEB-ARCH-001).
 // Calls GET/PATCH /service-requests/ and GET /users/ for the assignee list (.claude/api.md).
 import type { Paged, ServiceRequest, ServiceRequestsPage, User } from "../types";
-import { isStatus, sessionEnded, orEmpty, pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange, type Tone } from "../model";
+import { markLoad, LOAD_FAILED, isStatus, sessionEnded, orEmpty, pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange, type Tone } from "../model";
 import type { ConsoleHost } from "./host";
 
 // Service request: what the citizen is told when it moves to each status.
@@ -18,7 +18,7 @@ const OFFICIAL_MOVES = ['NEW', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED
 export function loadRequests(h: ConsoleHost, page: number, quiet = false) {
   const s = h.state;
   const latest = h.ticket('reqs');
-  if (!quiet) h.setState({reqLoading: true});
+  if (!quiet) h.setState(markLoad('reqs', false, {reqLoading: true}));
   // contact=0: the rows come without the citizen's phone, email and address (audit WEB-DP-001); openRequestRow reads them.
   // The once-a-minute refresh (quiet) is an automatic check: it must not keep the session alive (BVTGC-72).
   (quiet ? h.api.getBackground : h.api.get)<ServiceRequestsPage>('/service-requests/', {status: s.reqFilter === 'ALL' ? '' : s.reqFilter, q: s.reqQ, contact: '0', page, page_size: PAGE_SIZE})
@@ -27,8 +27,10 @@ export function loadRequests(h: ConsoleHost, page: number, quiet = false) {
       if (!latest()) return;
       // The quiet refresh keeps the list on screen on a failure, except when the session has ended (BVTGC-102).
       if (quiet) return sessionEnded(e) ? h.fail(e) : undefined;
-      h.setState({reqLoading: false, reqs: [], reqCount: 0, reqCounts: {}, reqUnavailable: isStatus(e, 404)});
-      if (!isStatus(e, 404)) h.fail(e);
+      // Not on the server (404): the list empties and says so. Any other failure keeps the rows already shown.
+      if (isStatus(e, 404)) return h.setState(markLoad('reqs', false, {reqLoading: false, reqs: [], reqCount: 0, reqCounts: {}, reqUnavailable: true}));
+      h.setState(markLoad('reqs', true, {reqLoading: false, reqUnavailable: false}));
+      h.fail(e);
     });
 }
 
@@ -102,9 +104,9 @@ export function requestsView(h: ConsoleHost) {
       return {rowKey: String(r.id), time: h.fmt(r.created_at, false), service: r.service_name || r.service, ref: String(r.id).slice(-6).toUpperCase(), name: r.name,
         place: [r.village && r.village.name, r.mandal && r.mandal.name].filter(Boolean).join(', ') || '—', status: st.label, sbg: st.bg, scolor: st.color, assignee: r.assigned_to ? r.assigned_to.name : 'Not assigned', assigned: !!r.assigned_to, open: () => openRequestRow(h, r)};
     }),
-    reqEmpty: !s.reqs.length, reqEmptyText: s.reqLoading ? 'Loading…' : s.reqUnavailable ? 'Requests will show here once the server is updated.' : s.reqQ.trim() ? 'No requests match “' + s.reqQ.trim() + '”' : s.reqFilter === 'ALL' ? 'No requests yet' : 'No ' + SVC_STATUS[s.reqFilter].label.toLowerCase() + ' requests',
+    reqEmpty: !s.reqs.length, reqEmptyText: s.reqLoading ? 'Loading…' : s.reqUnavailable ? 'Requests will show here once the server is updated.' : s.loadFailed.reqs ? LOAD_FAILED : s.reqQ.trim() ? 'No requests match “' + s.reqQ.trim() + '”' : s.reqFilter === 'ALL' ? 'No requests yet' : 'No ' + SVC_STATUS[s.reqFilter].label.toLowerCase() + ' requests',
     // Says where requests come from, only when the list is truly empty (not while loading or searching).
-    reqEmptyHint: s.reqLoading || s.reqUnavailable || s.reqQ.trim() ? '' : "Citizens send requests from Services in the app. Each goes to their village's Village Admin.", reqPager: pager(s.reqPage, s.reqPages, (p) => loadRequests(h, p)),
+    reqEmptyHint: s.reqLoading || s.reqUnavailable || s.loadFailed.reqs || s.reqQ.trim() ? '' : "Citizens send requests from Services in the app. Each goes to their village's Village Admin.", reqPager: pager(s.reqPage, s.reqPages, (p) => loadRequests(h, p)),
   };
 }
 

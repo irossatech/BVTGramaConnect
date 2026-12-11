@@ -564,6 +564,10 @@ export interface OfficialWalletRow {
   mobile_last4: string;
   email_hint: string;
   email_verified: boolean;
+  /** True while the official still has to add or confirm their email and mobile (2026-12-11). */
+  contact_required?: boolean;
+  /** False for a confirmed official with no phone recorded (confirmed in the console, or on an iPhone; 2026-12-11). */
+  phone_recorded?: boolean;
   /** null until the email is confirmed. */
   referral_code: string | null;
   confirmed_points: number;
