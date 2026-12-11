@@ -233,6 +233,13 @@ function Officials({ v }: { v: View }) {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#647182" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)"}}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="search" aria-label="Search officials' wallets" value={val(v.waOffQ, "")} onChange={v.onWaOffQ} placeholder="Name, username, last 4 digits or code" style={{width: "100%", boxSizing: "border-box", height: "38px", padding: "0 12px 0 34px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "13.5px", background: "#fff"}} />
         </label>
+        <select name="show" aria-label="Show" value={val(v.waOffShow, "")} onChange={v.onWaOffShow} style={select}>
+          {list(v.waOffShowOpts).map((_o, _i1) => (
+            <React.Fragment key={_i1}>
+              <option value={_o.id}>{_o.label}</option>
+            </React.Fragment>
+          ))}
+        </select>
       </div>
       {v.waOffEmpty ? <EmptyState title={v.waOffEmptyText} hint={v.waOffEmptyHint} icon={WALLET} /> : <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "auto"}}>
         <table style={{width: "100%", fontSize: "13px", minWidth: "820px"}}>

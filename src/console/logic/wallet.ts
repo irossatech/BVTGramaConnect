@@ -16,7 +16,7 @@
 // Nothing here shows a full email or number: the server sends the last 4 digits and a masked email only.
 import { ApiError } from "../api";
 import type { CitizenAccountRow, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
-import { orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
+import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
 import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
@@ -65,12 +65,13 @@ export function loadOfficials(h: ConsoleHost, page: number) {
     h.setState({waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false});
     return;
   }
-  h.setState({waOffLoading: true});
-  h.api.get<Paged<OfficialWalletRow>>('/admin/official-wallets/', {q: s.waOffQ.trim(), page, page_size: PAGE_SIZE})
+  h.setState(markLoad('waOff', false, {waOffLoading: true}));
+  const show = s.waOffShow === 'not_confirmed' ? {contact_details: 'not_confirmed'} : s.waOffShow === 'no_phone' ? {phone: 'missing'} : {};
+  h.api.get<Paged<OfficialWalletRow>>('/admin/official-wallets/', {q: s.waOffQ.trim(), ...show, page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({waOff: d.results || [], waOffCount: d.count || 0, waOffPage: page, waOffPages: pageCount(d.count), waOffLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({waOffLoading: false, waOff: [], waOffCount: 0});
+      h.setState(markLoad('waOff', true, {waOffLoading: false}));
       h.fail(e);
     });
 }
@@ -96,12 +97,12 @@ export function loadReferrals(h: ConsoleHost, page: number) {
     h.setState({waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false});
     return;
   }
-  h.setState({waRefLoading: true});
+  h.setState(markLoad('waRefs', false, {waRefLoading: true}));
   h.api.get<Paged<ReferralRow> & {status_counts?: Record<string, number>}>('/admin/referrals/', {status: s.waRefStatus, referrer_type: s.waRefType, q: s.waRefQ.trim(), page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({waRefs: d.results || [], waRefCount: d.count || 0, waRefCounts: d.status_counts || {}, waRefPage: page, waRefPages: pageCount(d.count), waRefLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({waRefLoading: false, waRefs: [], waRefCount: 0});
+      h.setState(markLoad('waRefs', true, {waRefLoading: false}));
       h.fail(e);
     });
 }
@@ -135,12 +136,12 @@ function decideReferral(h: ConsoleHost, d: WalletDialog) {
 export function loadEntries(h: ConsoleHost, page: number) {
   const s = h.state;
   const latest = h.ticket('waEntries');
-  h.setState({waEntLoading: true});
+  h.setState(markLoad('waEntries', false, {waEntLoading: true}));
   h.api.get<Paged<WalletEntryRow>>('/admin/wallet/entries/', {kind: s.waEntKind, status: s.waEntStatus, from: s.waEntFrom, to: s.waEntTo, page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({waEntries: d.results || [], waEntCount: d.count || 0, waEntPage: page, waEntPages: pageCount(d.count), waEntLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({waEntLoading: false, waEntries: [], waEntCount: 0});
+      h.setState(markLoad('waEntries', true, {waEntLoading: false}));
       h.fail(e);
     });
 }
@@ -196,12 +197,12 @@ export function loadAccounts(h: ConsoleHost, page: number) {
     h.setState({waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false});
     return;
   }
-  h.setState({waLoading: true});
+  h.setState(markLoad('waAccounts', false, {waLoading: true}));
   h.api.get<Paged<CitizenAccountRow>>(ACCOUNTS, {q: s.waQ.trim(), status: s.waStatus, village_id: s.waVillage, page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({waAccounts: d.results || [], waCount: d.count || 0, waPage: page, waPages: pageCount(d.count), waLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({waLoading: false, waAccounts: [], waCount: 0});
+      h.setState(markLoad('waAccounts', true, {waLoading: false}));
       h.fail(e);
     });
 }
@@ -412,6 +413,8 @@ export function walletDialogView(h: ConsoleHost) {
 
 // ---- the page and the panel ----
 
+/** Officials' wallets filter (2026-12-11): officials still to confirm their details, or confirmed with no phone recorded. */
+const OFFICIAL_SHOW_OPTS = [{id: '', label: 'All'}, {id: 'not_confirmed', label: 'Not confirmed'}, {id: 'no_phone', label: 'No phone recorded'}] as const;
 const STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'active', label: 'Active'}, {id: 'blocked', label: 'Blocked'}, {id: 'deleted', label: 'Deleted'}] as const;
 
 /** The pilot mandals' villages, for the village filter (each mandal's villages load once, when the page opens). */
@@ -458,8 +461,8 @@ function referralsAndEntries(h: ConsoleHost) {
         confirm: () => openDialog(h, 'confirm', {referral: r}), reject: () => openDialog(h, 'reject', {referral: r})};
     }),
     waRefEmpty: !s.waRefs.length,
-    waRefEmptyText: s.waRefLoading ? 'Loading…' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_TEXT : s.waRefQ.trim() ? 'No referrals match “' + s.waRefQ.trim() + '”' : s.waRefStatus === 'PENDING' ? 'No referrals waiting' : 'No referrals here yet',
-    waRefEmptyHint: s.waRefLoading ? '' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_HINT : s.waRefQ.trim() ? '' : 'Waiting referrals are decided by the hourly job when their hold ends. You may confirm or reject one earlier, with a comment.',
+    waRefEmptyText: s.waRefLoading ? 'Loading…' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waRefs ? LOAD_FAILED : s.waRefQ.trim() ? 'No referrals match “' + s.waRefQ.trim() + '”' : s.waRefStatus === 'PENDING' ? 'No referrals waiting' : 'No referrals here yet',
+    waRefEmptyHint: s.waRefLoading ? '' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waRefs || s.waRefQ.trim() ? '' : 'Waiting referrals are decided by the hourly job when their hold ends. You may confirm or reject one earlier, with a comment.',
     waRefPager: pager(s.waRefPage, s.waRefPages, (p) => loadReferrals(h, p)),
     exportRefs: () => exportWallet(h, 'referrals'), exportingRefs: s.exporting === 'wallet-referrals',
     waIsEntries: s.waTab === 'entries',
@@ -474,7 +477,7 @@ function referralsAndEntries(h: ConsoleHost) {
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, reason: e.reason || reasonWords(e.reason_key), by: e.kind === 'ADJUSTMENT' && e.created_by ? e.created_by.name : ''};
     }),
     waEntEmpty: !s.waEntries.length,
-    waEntEmptyText: s.waEntLoading ? 'Loading…' : s.waEntKind || s.waEntStatus || s.waEntFrom || s.waEntTo ? 'No entries with these filters' : 'No wallet entries yet',
+    waEntEmptyText: s.waEntLoading ? 'Loading…' : s.loadFailed.waEntries ? LOAD_FAILED : s.waEntKind || s.waEntStatus || s.waEntFrom || s.waEntTo ? 'No entries with these filters' : 'No wallet entries yet',
     waEntPager: pager(s.waEntPage, s.waEntPages, (p) => loadEntries(h, p)),
     exportEntries: () => exportWallet(h, 'entries'), exportingEntries: s.exporting === 'wallet-entries',
   };
@@ -513,8 +516,8 @@ export function walletView(h: ConsoleHost) {
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, on: !!s.waOpen && s.waOpen.id === a.id, open: () => openAccount(h, a)};
     }),
     waEmpty: !s.waAccounts.length,
-    waEmptyText: s.waLoading ? 'Loading…' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_TEXT : s.waQ.trim() ? 'No accounts match “' + s.waQ.trim() + '”' : s.waStatus || s.waVillage ? 'No accounts with these filters' : 'No wallet accounts yet',
-    waEmptyHint: s.waLoading ? '' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_HINT : s.waQ.trim() ? '' : 'Citizens who open a wallet account in the app are listed here. Use “Find by mobile or email” for a caller.',
+    waEmptyText: s.waLoading ? 'Loading…' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waAccounts ? LOAD_FAILED : s.waQ.trim() ? 'No accounts match “' + s.waQ.trim() + '”' : s.waStatus || s.waVillage ? 'No accounts with these filters' : 'No wallet accounts yet',
+    waEmptyHint: s.waLoading ? '' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waAccounts || s.waQ.trim() ? '' : 'Citizens who open a wallet account in the app are listed here. Use “Find by mobile or email” for a caller.',
     waPager: pager(s.waPage, s.waPages, (p) => loadAccounts(h, p)),
     // Officials' wallets (official wallet): each official's points; a row opens the same panel as a citizen's.
     waIsOfficials: s.waTab === 'officials',
@@ -523,6 +526,8 @@ export function walletView(h: ConsoleHost) {
       h.setState({waOffQ: e.target.value});
       h.later('waOff', () => loadOfficials(h, 1), 300);
     },
+    waOffShow: s.waOffShow, waOffShowOpts: OFFICIAL_SHOW_OPTS,
+    onWaOffShow: (e: FieldChange) => h.setState({waOffShow: e.target.value}, () => loadOfficials(h, 1)),
     waOffRows: s.waOff.map((o) => {
       const blocked = String(o.status).toUpperCase() === 'BLOCKED';
       const tone = accountTone(blocked ? 'blocked' : 'active');
@@ -531,8 +536,8 @@ export function walletView(h: ConsoleHost) {
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, on: !!s.waOpen && s.waOpen.id === o.id, open: () => openAccount(h, officialAsAccount(o))};
     }),
     waOffEmpty: !s.waOff.length,
-    waOffEmptyText: s.waOffLoading ? 'Loading…' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_TEXT : s.waOffQ.trim() ? 'No officials match “' + s.waOffQ.trim() + '”' : 'No officials yet',
-    waOffEmptyHint: s.waOffLoading ? '' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_HINT : s.waOffQ.trim() ? '' : 'An official’s wallet opens once they confirm their email. They earn twice the referral reward.',
+    waOffEmptyText: s.waOffLoading ? 'Loading…' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waOff ? LOAD_FAILED : s.waOffQ.trim() ? 'No officials match “' + s.waOffQ.trim() + '”' : s.waOffShow ? 'No officials with these filters' : 'No officials yet',
+    waOffEmptyHint: s.waOffLoading ? '' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waOff || s.waOffQ.trim() || s.waOffShow ? '' : 'An official’s wallet opens once they confirm their email. They earn twice the referral reward.',
     waOffPager: pager(s.waOffPage, s.waOffPages, (p) => loadOfficials(h, p)),
   };
 }

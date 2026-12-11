@@ -4,7 +4,7 @@
 // still built in Console.tsx, which calls the actions exported here. Calls /users/ (.claude/api.md).
 import type React from "react";
 import type { Area, AreaLevel, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
-import { EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option } from "../model";
+import { markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option } from "../model";
 import { maskLast4, mobileDigits } from "../mask";
 import { ApiError } from "../api";
 import type { ConsoleHost } from "./host";
@@ -54,12 +54,15 @@ function adaptUser(h: ConsoleHost, u: User): AdminUser {
 export function loadUsers(h: ConsoleHost, page: number) {
   const uf = h.state.uf;
   const latest = h.ticket('users');
-  h.setState({usersLoading: true});
-  h.api.get<Paged<User> & {counts?: {active: number; blocked: number}}>('/users/', {role: uf.role ? RAPI[uf.role] : '', district: uf.district, status: uf.status ? uf.status.toUpperCase() : '', q: uf.q, contact: '0', page, page_size: PAGE_SIZE})
-    .then((d) => latest() && h.setState({users: d.results.map((u) => adaptUser(h, u)), userCount: d.count, userCounts: d.counts ? {active: d.counts.active, blocked: d.counts.blocked} : null, userPage: page, userPages: pageCount(d.count), usersLoading: false}))
+  h.setState(markLoad('users', false, {usersLoading: true}));
+  // "Not confirmed" (2026-12-11) is a pill like the statuses but its own query: officials still to add or confirm
+  // their email and mobile (contact_details=not_confirmed), active or blocked.
+  const notConfirmed = uf.status === 'not_confirmed';
+  h.api.get<Paged<User> & {counts?: {active: number; blocked: number; contact_not_confirmed?: number}}>('/users/', {role: uf.role ? RAPI[uf.role] : '', district: uf.district, status: uf.status && !notConfirmed ? uf.status.toUpperCase() : '', ...(notConfirmed ? {contact_details: 'not_confirmed'} : {}), q: uf.q, contact: '0', page, page_size: PAGE_SIZE})
+    .then((d) => latest() && h.setState({users: d.results.map((u) => adaptUser(h, u)), userCount: d.count, userCounts: d.counts ? {active: d.counts.active, blocked: d.counts.blocked, notConfirmed: d.counts.contact_not_confirmed} : null, userPage: page, userPages: pageCount(d.count), usersLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({usersLoading: false});
+      h.setState(markLoad('users', true, {usersLoading: false}));
       h.fail(e);
     });
 }
@@ -411,14 +414,14 @@ export function usersView(h: ConsoleHost) {
       });
     },
     // Status pills; counts come with the list (role, district and search applied), the server's own numbers.
-    userTabs: ([['', 'All'], ['active', 'Active'], ['blocked', 'Blocked']] as const).map(([id, label]) => {
+    userTabs: ([['', 'All'], ['active', 'Active'], ['blocked', 'Blocked'], ['not_confirmed', 'Not confirmed']] as const).map(([id, label]) => {
       const c = s.userCounts;
-      return {label, on: uf.status === id, count: c ? (id === 'active' ? c.active : id === 'blocked' ? c.blocked : c.active + c.blocked) : undefined,
+      return {label, on: uf.status === id, count: c ? (id === 'active' ? c.active : id === 'blocked' ? c.blocked : id === 'not_confirmed' ? c.notConfirmed : c.active + c.blocked) : undefined,
         go: () => h.setState((st) => ({uf: {...st.uf, status: id}}), () => loadUsers(h, 1))};
     }),
     userRows, userSel, userCount: s.userCount, userEmpty: !userRows.length,
-    userEmptyText: s.usersLoading ? 'Loading…' : uf.q.trim() || uf.role || uf.district ? 'No users match these filters' : uf.status === 'blocked' ? 'No blocked users' : 'No users yet',
-    userEmptyHint: s.usersLoading ? '' : uf.q.trim() || uf.role || uf.district ? 'Try another search or filter.' : uf.status === 'blocked' ? '' : 'Add District, Mandal and Village Admins and Panchayat members with Add user.', usersPager: pager(s.userPage, s.userPages, (p) => loadUsers(h, p)),
+    userEmptyText: s.usersLoading ? 'Loading…' : s.loadFailed.users ? LOAD_FAILED : uf.q.trim() || uf.role || uf.district || uf.status === 'not_confirmed' ? 'No users match these filters' : uf.status === 'blocked' ? 'No blocked users' : 'No users yet',
+    userEmptyHint: s.usersLoading || s.loadFailed.users ? '' : uf.q.trim() || uf.role || uf.district ? 'Try another search or filter.' : uf.status === 'blocked' || uf.status === 'not_confirmed' ? '' : 'Add District, Mandal and Village Admins and Panchayat members with Add user.', usersPager: pager(s.userPage, s.userPages, (p) => loadUsers(h, p)),
     nuEdit: !!nu.id, nuTitle: nu.id ? 'Edit user' : 'Add User', nuSaveLabel: nu.id ? 'Save changes' : 'Create user',
     openAddUser: () => h.setState((st) => ({drawerOpen: true, nu: {...(st.nu.id ? {id: null, name: '', te: '', email: '', username: '', mobile: '', password: '', area: '', nuD: '', nuM: ''} : st.nu), errs: {}, origEmail: undefined, role: nuRoles.some((r) => r.id === st.nu.role) ? st.nu.role : (nuRoles[0] ? nuRoles[0].id : st.nu.role)}})),
     canAddUser: nuRoles.length > 0, nuRoles,

@@ -21,7 +21,7 @@ export default function TopBar({ v }: { v: View }) {
         </button>
         {v.notifOpen ? <Notifications v={v} /> : null}
       </span>
-      <button onClick={v.toggleMenu} style={{display: "flex", alignItems: "center", gap: "10px", height: "40px", boxSizing: "border-box", padding: "0 12px 0 3px", border: "1px solid #e3e8ef", borderRadius: "999px", background: "#fff", cursor: "pointer"}}>
+      <button onClick={v.toggleMenu} aria-label="Account menu" aria-expanded={!!v.menuOpen} style={{display: "flex", alignItems: "center", gap: "10px", height: "40px", boxSizing: "border-box", padding: "0 12px 0 3px", border: "1px solid #e3e8ef", borderRadius: "999px", background: "#fff", cursor: "pointer"}}>
         <span style={{width: "32px", height: "32px", borderRadius: "50%", background: "#0D3B7A", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontSize: "14px"}}>{I(v.meInitial)}</span>
         <span className="sa-me" style={{textAlign: "left", lineHeight: "1.2"}}>
           <span style={{display: "block", fontWeight: "700", fontSize: "13px", color: "#0A2550"}}>{I(v.meName)}</span>

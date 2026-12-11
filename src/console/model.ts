@@ -505,7 +505,8 @@ export interface State {
   users: AdminUser[];
   userCount: number;
   /** The list's own active / blocked counts (role, district and search applied; not status), for the status pills. */
-  userCounts: { active: number; blocked: number } | null;
+  /** notConfirmed: counts.contact_not_confirmed (2026-12-11), absent from an older server. */
+  userCounts: { active: number; blocked: number; notConfirmed?: number } | null;
   userPage: number;
   userPages: number;
   usersLoading: boolean;
@@ -598,6 +599,8 @@ export interface State {
   waOffPages: number;
   waOffLoading: boolean;
   waOffQ: string;
+  /** Officials' wallets filter (2026-12-11): '' all, 'not_confirmed' (contact_details) or 'no_phone' (phone=missing). */
+  waOffShow: string;
   /** Referrals tab: '' (anyone), official or citizen (referrer_type). */
   waRefType: string;
   /** Accounts tab: GET /admin/citizen-accounts/ (search, status and village filters, 20 a page). */
@@ -666,7 +669,8 @@ export interface State {
   dash: Dashboard | null;
   /** The Users list's own active/blocked counts, so the Dashboard cards match the list they open. */
   dashPeople: { active: number; blocked: number } | null;
-  reports: { summary: ReportSummary | null; byArea: ReportDistrict[]; reviewTime: ReportReviewTime[]; activity: ReportActivity[] };
+  /** Each report loads on its own (null until it arrives), so one that fails leaves the others on screen. */
+  reports: { summary: ReportSummary | null; byArea: ReportDistrict[] | null; reviewTime: ReportReviewTime[] | null; activity: ReportActivity[] | null };
   categories: Category[];
   settings: SettingsState;
   modal: ModalSpec | null;
@@ -679,7 +683,19 @@ export interface State {
   modalImg: string;
   toasts: Toast[];
   imp: ImportProgress | null;
+  /** Lists whose last load failed (by their ticket key): the empty row then says so instead of "No … yet". */
+  loadFailed: Readonly<Partial<Record<string, boolean>>>;
+  /** Sign in or Change password is on its way: the button is disabled, so it is never sent twice. */
+  authBusy: boolean;
 }
+
+/** A list's empty row after a failed load with no earlier rows to keep: the words of fail()'s own error toast. */
+export const LOAD_FAILED = 'Something went wrong. Try again.';
+
+/** A list load's state change that also marks whether it failed (`key` is the list's ticket key). A failed load
+ *  keeps the rows already on screen; only the empty row changes (LOAD_FAILED). */
+export const markLoad = (key: string, failed: boolean, more: Partial<State>) => (s: Readonly<State>): Partial<State> =>
+  ({...more, loadFailed: {...s.loadFailed, [key]: failed}});
 
 /** The forms Escape closes, top first. */
 export const FORMS = ["myWa", "waDlg", "tf", "nf", "sf", "af", "rq", "cm", "cf", "waOpen"] as const;

@@ -3,7 +3,7 @@
 // Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls /admin/contacts/, /contact-types/ and
 // /admin/contact-types/ (.claude/api.md, contract section 14).
 import type { AdminContact, AdminContactType, ContactImportResult, ContactTypeRef, ListOrPage, Paged } from "../types";
-import { isRowError, isStatus, orEmpty, pageCount, pager, PAGE_SIZE, pickFile, reportErrors, rows, type FieldChange, type NumTab, type TypeForm, type NumberForm } from "../model";
+import { markLoad, LOAD_FAILED, isRowError, isStatus, orEmpty, pageCount, pager, PAGE_SIZE, pickFile, reportErrors, rows, type FieldChange, type NumTab, type TypeForm, type NumberForm } from "../model";
 import type { ConsoleHost } from "./host";
 
 // The role key whose areas a number at this level can be given (for the area picker).
@@ -12,12 +12,12 @@ const LVROLE: Readonly<Record<string, string>> = {DISTRICT:'district',MANDAL:'ma
 export function loadNumbers(h: ConsoleHost, page: number) {
   const s = h.state;
   const latest = h.ticket('nums');
-  h.setState({numLoading: true});
+  h.setState(markLoad('nums', false, {numLoading: true}));
   h.api.get<Paged<AdminContact>>('/admin/contacts/', {section: s.numTab, type: s.numType, q: s.numQ, ...(s.numTab === 'AREA' && s.numDistrict ? {level: 'DISTRICT', area_id: s.numDistrict} : {}), page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({nums: d.results || [], numCount: d.count || 0, numPage: page, numPages: pageCount(d.count), numLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({numLoading: false, nums: [], numCount: 0});
+      h.setState(markLoad('nums', true, {numLoading: false}));
       h.fail(e);
     });
 }
@@ -240,8 +240,8 @@ export function numbersView(h: ConsoleHost) {
     numType: s.numType, numTypeOpts: [{id: '', label: 'All types'}, ...s.ctypes.filter((x) => x.section === s.numTab).map((x) => ({id: x.key, label: x.name}))], onNumType: (e: FieldChange) => h.setState({numType: e.target.value}, () => loadNumbers(h, 1)),
     numAreaFilter: s.numTab === 'AREA' && s.geo.length > 1, numDistrict: s.numDistrict, numDistrictOpts: [{id: '', label: 'All districts'}, ...districtOpts], onNumDistrict: (e: FieldChange) => h.setState({numDistrict: e.target.value}, () => loadNumbers(h, 1)),
     numCount: s.numCount + (s.numCount === 1 ? ' number' : ' numbers'), numEmpty: !numRows.length,
-    numEmptyText: s.numLoading ? 'Loading…' : s.numQ || s.numType || s.numDistrict ? 'No numbers match' : s.numTab === 'HELPLINE' ? 'No helplines yet' : 'No numbers yet',
-    numEmptyHint: s.numLoading ? '' : s.numQ || s.numType || s.numDistrict ? 'Try another search or filter.' : 'Add a number, or import many at once from a CSV file.', numPager: pager(s.numPage, s.numPages, (p) => loadNumbers(h, p)), addNumber: () => openNumber(h, null), importNumbers: () => importNumbers(h), addType: () => addType(h),
+    numEmptyText: s.numLoading ? 'Loading…' : s.loadFailed.nums ? LOAD_FAILED : s.numQ || s.numType || s.numDistrict ? 'No numbers match' : s.numTab === 'HELPLINE' ? 'No helplines yet' : 'No numbers yet',
+    numEmptyHint: s.numLoading || s.loadFailed.nums ? '' : s.numQ || s.numType || s.numDistrict ? 'Try another search or filter.' : 'Add a number, or import many at once from a CSV file.', numPager: pager(s.numPage, s.numPages, (p) => loadNumbers(h, p)), addNumber: () => openNumber(h, null), importNumbers: () => importNumbers(h), addType: () => addType(h),
     tfShow: !!s.tf, tf, tfErr, tfSaveLabel: s.tf && s.tf.saving ? (s.tf.id ? 'Saving…' : 'Adding…') : (s.tf && s.tf.id ? 'Save' : 'Add type'), tfTitle: s.tf && s.tf.id ? 'Edit contact type' : 'Add contact type', tfEditing: !!(s.tf && s.tf.id), tfSectionLabel: s.tf && s.tf.section === 'HELPLINE' ? 'Government helplines' : 'For villages', closeTF: () => h.setState({tf: null}), saveTF: () => saveType(h),
     onTF: (e: FieldChange) => {
       const {name, value} = e.target;

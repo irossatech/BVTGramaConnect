@@ -2,20 +2,20 @@
 // Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls GET/PATCH /admin/contact-messages/ (.claude/api.md).
 import type { ContactMessage, Paged } from "../types";
 import { maskLast4, maskMobile, mobileDigits } from "../mask";
-import { orEmpty, pageCount, pager, PAGE_SIZE, type FieldChange, type State } from "../model";
+import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, type FieldChange, type State } from "../model";
 import type { ConsoleHost } from "./host";
 
 export function loadContacts(h: ConsoleHost, page: number) {
   const s = h.state;
   const latest = h.ticket('contacts');
-  h.setState({contactLoading: true});
+  h.setState(markLoad('contacts', false, {contactLoading: true}));
   // Full rows: the table shows each message (owner, 2026-11-17, reverses the "no message" part of audit WEB-DP-001);
   // the mobile stays masked on screen and is shown in full only in View.
   h.api.get<Paged<ContactMessage> & {status_counts?: State['contactCounts']}>('/admin/contact-messages/', {status: s.contactFilter === 'all' ? '' : s.contactFilter, q: s.contactQ, page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({contacts: d.results || [], contactCount: d.count || 0, contactCounts: d.status_counts || {}, contactPage: page, contactPages: pageCount(d.count), contactLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
-      h.setState({contactLoading: false, contacts: [], contactCount: 0, contactCounts: {}});
+      h.setState(markLoad('contacts', true, {contactLoading: false}));
       h.fail(e);
     });
 }
@@ -58,8 +58,8 @@ export function contactsView(h: ConsoleHost) {
         handled: done, showHandled: done && s.contactFilter === 'all', toggleLabel: done ? 'Mark new' : 'Mark handled', toggleColor: done ? '#3b4a5c' : '#1d7a33', toggle: () => toggleContact(h, c), view: () => openContact(h, c)};
     }),
     contactEmpty: !s.contacts.length,
-    contactEmptyText: s.contactLoading ? 'Loading…' : s.contactQ.trim() ? 'No messages match “' + s.contactQ.trim() + '”' : s.contactFilter === 'new' ? 'No new messages' : s.contactFilter === 'handled' ? 'No handled messages' : 'No messages yet',
-    contactEmptyHint: s.contactLoading || s.contactQ.trim() ? '' : "Messages from the website's Contact page. New messages stay here until you mark them handled.", contactPager: pager(s.contactPage, s.contactPages, (p) => loadContacts(h, p)),
+    contactEmptyText: s.contactLoading ? 'Loading…' : s.loadFailed.contacts ? LOAD_FAILED : s.contactQ.trim() ? 'No messages match “' + s.contactQ.trim() + '”' : s.contactFilter === 'new' ? 'No new messages' : s.contactFilter === 'handled' ? 'No handled messages' : 'No messages yet',
+    contactEmptyHint: s.contactLoading || s.loadFailed.contacts || s.contactQ.trim() ? '' : "Messages from the website's Contact page. New messages stay here until you mark them handled.", contactPager: pager(s.contactPage, s.contactPages, (p) => loadContacts(h, p)),
   };
 }
 
