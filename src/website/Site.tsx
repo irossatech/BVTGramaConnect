@@ -381,6 +381,23 @@ export default class Site extends React.Component<Props, State> {
     }
   }
 
+  // "Get the app" (header, and the Citizens card on Home): the Play Store when the app is there, else the Android APK
+  // download on Android and computers, else a short message (iPhone, or no APK yet). It never scrolls the page.
+  private getApp(t: Strings) {
+    const iPhone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (config.playStoreUrl && !iPhone) window.open(config.playStoreUrl, "_blank", "noopener");
+    else if (config.appStoreUrl && iPhone) window.open(config.appStoreUrl, "_blank", "noopener");
+    else if (config.androidApkUrl && !iPhone) {
+      const a = document.createElement("a");
+      a.href = config.androidApkUrl;
+      a.download = "";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      this.toast(t.toastApk);
+    } else this.toast(t.toastStore);
+  }
+
   private openStore(url: string | undefined, t: Strings) {
     if (url) window.open(url, "_blank", "noopener");
     else this.toast(t.toastStore);
@@ -531,7 +548,7 @@ export default class Site extends React.Component<Props, State> {
       ] as const
     ).map(([k, bg, dot], i) => ({ n: i + 1, title: t[k], desc: tx[k + "d"], bg, dot }));
     const audiences = [
-      { k: "a1", bg: "#e4f4df", border: "#cfe9c7", accent: "#1F8A3B", go: () => this.openStore(config.playStoreUrl, t) },
+      { k: "a1", bg: "#e4f4df", border: "#cfe9c7", accent: "#1F8A3B", go: () => this.getApp(t) },
       { k: "a2", bg: "#fff0dc", border: "#f6ddb8", accent: "#E9791E", go: () => this.go("officials") },
       { k: "a3", bg: "#e3f0fb", border: "#c9dff5", accent: "#0D3B7A", go: () => this.go("officials") },
     ].map((a) => ({ kicker: tx[a.k + "k"], title: tx[a.k + "t"], desc: tx[a.k + "d"], cta: tx[a.k + "c"], bg: a.bg, border: a.border, accent: a.accent, go: a.go }));
@@ -590,6 +607,9 @@ export default class Site extends React.Component<Props, State> {
       addr1: addr[0] || "",
       addr2: addr.slice(1).join(" "),
       phone: loc.office.phone,
+      // The phone and email as tap-to-call and tap-to-mail links.
+      tel: "tel:" + loc.office.phone.replace(/[^\d+]/g, ""),
+      mailto: "mailto:" + loc.office.email,
       hours: t.hours,
       email: loc.office.email,
     };
@@ -650,22 +670,9 @@ export default class Site extends React.Component<Props, State> {
       goHome: () => this.go("home"),
       goHow: () => this.go("how"),
       goContact: () => this.go("contact"),
-      // "Get the app" (header): the Play Store when the app is there, else the Android APK download on
-      // Android and computers, else a short message (iPhone, or no APK yet). It never scrolls the page.
       getAppClick: () => {
         this.setState({ menuOpen: false });
-        const iPhone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        if (config.playStoreUrl && !iPhone) window.open(config.playStoreUrl, "_blank", "noopener");
-        else if (config.appStoreUrl && iPhone) window.open(config.appStoreUrl, "_blank", "noopener");
-        else if (config.androidApkUrl && !iPhone) {
-          const a = document.createElement("a");
-          a.href = config.androidApkUrl;
-          a.download = "";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          this.toast(t.toastApk);
-        } else this.toast(t.toastStore);
+        this.getApp(t);
       },
       goPrivacy: () => this.go("privacy"),
       goTerms: () => this.go("terms"),
@@ -747,6 +754,8 @@ export default class Site extends React.Component<Props, State> {
       sent: s.sent,
       notSent: !s.sent,
       formError: s.formError,
+      // While the message is on its way, Send is greyed out and says "Please wait…" (the delete page's word).
+      sending: s.sending,
       errs: s.errs,
       toast: { show: !!s.toast, text: s.toast || "" },
     };

@@ -34,7 +34,7 @@ export default function Contact({ v }: { v: View }) {
               </div>
               <div style={{padding: "18px 0", borderTop: "1px solid " + line, fontSize: fs.base, lineHeight: "1.6", color: muted}}>
                 <div style={{...kicker, marginBottom: "6px"}}>{I(v.t?.phoneLabel)}</div>
-                <span style={{color: ink, fontWeight: "500"}}>{I(v.contact?.phone)}</span>{" · "}{I(v.contact?.hours)}<br />{I(v.contact?.email)}
+                <a href={v.contact?.tel} style={{color: ink, fontWeight: "500", textDecoration: "none"}}>{I(v.contact?.phone)}</a>{" · "}{I(v.contact?.hours)}<br /><a href={v.contact?.mailto} style={{color: "inherit", textDecoration: "none"}}>{I(v.contact?.email)}</a>
               </div>
             </div>
           </div>
@@ -54,7 +54,7 @@ export default function Contact({ v }: { v: View }) {
                 {field("message", v.t?.fMessage, v.t?.errMessage, <textarea name="message" rows={4} value={val(v.form?.message, "")} onChange={v.onField} placeholder={v.t?.fMessagePh} {...aria("message")} style={{...box("message"), height: "auto", padding: "12px 14px", lineHeight: "1.5", resize: "vertical"}} />)}
                 <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{position: "absolute", left: "-10000px", width: "1px", height: "1px", opacity: "0"}} />
                 {v.formError ? <div role="alert" style={{fontSize: fs.base, color: "#b3261e", fontWeight: "500"}}>{I(v.t?.fError)}</div> : null}
-                <button className="gc-pill" onClick={v.submitForm} style={{...pillDark, height: "48px", fontSize: fs.base, marginTop: "4px"}}>{I(v.t?.fSend)}</button>
+                <button className="gc-pill" onClick={v.submitForm} disabled={v.sending} aria-busy={v.sending} style={{...pillDark, height: "48px", fontSize: fs.base, marginTop: "4px", opacity: v.sending ? ".55" : "1"}}>{I(v.sending ? v.t?.delWait : v.t?.fSend)}</button>
                 <p style={{margin: "0", fontSize: fs.sm, lineHeight: "1.5", color: muted, textAlign: "center"}}>{I(v.t?.formNote)}{" "}<button onClick={v.goPrivacy} style={{...textBtn, fontSize: fs.sm, textDecoration: "underline", textUnderlineOffset: "3px"}}>{I(v.t?.footPrivacy)}</button></p>
               </div> : null}
           </div>
