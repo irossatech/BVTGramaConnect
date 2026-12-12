@@ -353,6 +353,11 @@ export default class Component extends React.Component<Props, State> {
     // changed this one's email). Every other call is refused until the details are confirmed.
     if (err?.code === 'contact_details_required') {
       if (this.state.screen === 'contact') return;
+      // Inside the grace period (#19) only the wallet answers this: the official chose Later, so it stays closed.
+      if (this.contactDue(this.state.me)) {
+        this.toast('Confirm your email and mobile number to open your wallet.', '#E9791E');
+        return;
+      }
       const me = this.state.me;
       if (me) this.openContact({...me, contact_required: true, email_verified: false, wallet: null});
       this.toast('Confirm your email and mobile number first.', '#E9791E');
@@ -561,8 +566,9 @@ export default class Component extends React.Component<Props, State> {
       this.setState({me, screen: 'change_password', cpVoluntary: false, password: '', cpCurrent: '', cpNext: ''});
       return false;
     }
-    // Official wallet: after any password change, the email and mobile number come next (contract section 3).
-    if (me.contact_required) {
+    // Official wallet: after any password change, the email and mobile number come next (contract section 3). Inside
+    // the grace period (backend plan #19) a saved session goes straight in; a new sign-in shows the step, with Later.
+    if (me.contact_required && !(quiet && this.contactDue(me))) {
       this.openContact(me);
       return false;
     }
@@ -578,6 +584,20 @@ export default class Component extends React.Component<Props, State> {
     this.notifTimer = undefined;
     this.setState({me, screen: 'contact', password: '', cpCurrent: '', cpNext: '', cpVoluntary: false, menuOpen: false, notifOpen: false, panel: null, drawerOpen: false,
       ct: {...EMPTY_CONTACT, email: me.email || '', mobile: me.mobile || ''}});
+  }
+
+  /** The email step's last day while it is still ahead (`Me.contact_due_at`, backend plan #19), else null. */
+  private contactDue(me: Me | null): string | null {
+    const due = me?.contact_required ? me.contact_due_at : null;
+    return due && new Date(due).getTime() > Date.now() ? due : null;
+  }
+
+  /** Later, during the grace period: into the console, with a reminder of the day. */
+  private contactLater() {
+    const me = this.state.me, due = this.contactDue(me);
+    if (!me || !due) return;
+    this.enter(me);
+    this.toast('Confirm your email and mobile number by ' + this.fmt(due, false) + ' to keep working (profile menu).');
   }
 
   private ctSet(patch: Partial<State['ct']>) {
@@ -702,6 +722,8 @@ export default class Component extends React.Component<Props, State> {
       ctAgainColor: left > 0 ? '#647182' : '#0D3B7A',
       ctChange: () => this.ctSet({codeStep: false, code: '', errs: {}}),
       ctSignOut: () => this.logout(),
+      ctLater: () => this.contactLater(),
+      ctLaterLabel: this.contactDue(this.state.me) && !ct.codeStep ? 'Later (by ' + this.fmt(this.contactDue(this.state.me), false) + ')' : '',
     };
   }
 
@@ -1029,7 +1051,7 @@ export default class Component extends React.Component<Props, State> {
       hasSelect: !!m.hasSelect, selectLabel: m.selectLabel || '', options: m.options || [],
       imageLabel: m.imageLabel || '', image: s.modalImg || m.imagePreset || '', pickImage: () => this.pickModalImage(), confirmLabel: m.confirmLabel, bg: m.bg || '#0D3B7A', cannot, opacity: cannot ? .5 : 1} : {show: false, options: [], hasCancel: true};
     const me = s.me || {name: '', username: '', email: ''};
-    return {screen: s.screen, is, pg, pageTitle: titles[s.page], navGroups, navOpen: s.navOpen, toggleNav: () => this.setState((st) => ({navOpen: !st.navOpen})), ...notificationsView(this.host), menuOpen: s.menuOpen, toggleMenu: () => this.setState((st) => ({menuOpen: !st.menuOpen, notifOpen: false})), menuProfile: () => this.editProfile(), goSettingsM: () => this.goPage('settings'), canSettings: this.navOk('settings'), menuChangePassword: () => this.openChangePassword(), goAudit: () => this.goPage('audit'),
+    return {screen: s.screen, is, pg, pageTitle: titles[s.page], navGroups, navOpen: s.navOpen, toggleNav: () => this.setState((st) => ({navOpen: !st.navOpen})), ...notificationsView(this.host), menuOpen: s.menuOpen, toggleMenu: () => this.setState((st) => ({menuOpen: !st.menuOpen, notifOpen: false})), menuProfile: () => this.editProfile(), goSettingsM: () => this.goPage('settings'), canSettings: this.navOk('settings'), menuChangePassword: () => this.openChangePassword(), menuContactDue: this.contactDue(s.me) ? () => s.me && this.openContact(s.me) : null, goAudit: () => this.goPage('audit'),
       meName: me.name, meInitial: (me.name || '?')[0], stateName: s.stateRow ? s.stateRow.name_en : '', stateTe: s.stateRow ? s.stateRow.name_te : '',
       logout: () => this.logout(),
       frameW: '100%', frameH: '100vh', scrollRef: (el: HTMLDivElement | null) => { this.scrollEl = el; },

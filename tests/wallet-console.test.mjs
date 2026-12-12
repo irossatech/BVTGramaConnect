@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTone, contactLine, entryKind, entryTone, findBody, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, tooPersonalToSearch } from "../src/console/walletText.ts";
+import { accountTone, contactLine, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, tooPersonalToSearch } from "../src/console/walletText.ts";
 
 test("a full number or email is never searched in a web address (BVTGC-161)", () => {
   for (const personal of ["9876543210", "+91 98765 43210", "98765-43210", "09876543210", "lakshmi@gmail.com", "@gmail", "ravi 9876543210"]) {
@@ -60,4 +60,11 @@ test("states, kinds and reasons read as words", () => {
   assert.equal(reasonWords("blocked"), "an account blocked");
   assert.equal(reasonWords("a_new_reason"), "a new reason");
   assert.equal(reasonWords(null), "");
+});
+
+test("held points show the friend's active days only when the server sends them (backend plan #21)", () => {
+  assert.equal(heldProgress({active_days: 1, active_days_needed: 2}), "1 of 2 active days");
+  assert.equal(heldProgress({active_days: 3, active_days_needed: 2}), "2 of 2 active days");
+  assert.equal(heldProgress({active_days: 0, active_days_needed: 0}), "");
+  assert.equal(heldProgress({}), "");
 });

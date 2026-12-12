@@ -47,6 +47,7 @@ export default function ContactDetails({ v }: { v: View }) {
         )}
         <div style={{display: "flex", justifyContent: "space-between"}}>
           <button onClick={v.ctSignOut} style={link}>‹ Sign out</button>
+          {v.ctLaterLabel ? <button onClick={v.ctLater} style={link}>{I(v.ctLaterLabel)}</button> : null}
         </div>
       </div>
   );

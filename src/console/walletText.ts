@@ -30,6 +30,12 @@ export function entryTone(status: string): Tone {
   return { label: "On hold", bg: "#fff0dc", color: "#b35a0e" };
 }
 
+/** Something on hold, with what the server sends (backend plan #21): "1 of 2 active days". Empty when it sends none. */
+export function heldProgress(e: { active_days?: number | null; active_days_needed?: number | null }): string {
+  const n = e.active_days, m = e.active_days_needed;
+  return n == null || !m ? "" : Math.min(n, m) + " of " + m + " active days";
+}
+
 const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment" };
 
 /** An entry's kind in words. */

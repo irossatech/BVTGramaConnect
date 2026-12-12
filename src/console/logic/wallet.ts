@@ -15,9 +15,9 @@
 //   GET  /wallet/ and GET /app-config/  (My wallet in the profile menu: the Super Admin's own wallet, official wallet)
 // Nothing here shows a full email or number: the server sends the last 4 digits and a masked email only.
 import { ApiError } from "../api";
-import type { CitizenAccountRow, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
+import type { CitizenAccountRow, MyReferralRow, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
 import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
-import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
+import { accountTone, contactLine, entryKind, entryTone, findBody, heldProgress, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
 
@@ -586,7 +586,9 @@ export function walletPanelView(h: ConsoleHost) {
 function entryLine(h: ConsoleHost, e: WalletEntryRow) {
   const et = entryTone(e.status);
   const who = e.kind === 'ADJUSTMENT' && e.created_by ? ' · by ' + e.created_by.name : '';
-  return {rowKey: e.id, label: entryKind(e.kind) + who, sub: [et.label, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
+  // On hold: the friend's active days and the expected day, when the server sends them (backend plan #21).
+  const held = e.status === 'HELD' ? [heldProgress(e), e.release_at ? 'expected ' + h.fmt(e.release_at, false) : ''] : [];
+  return {rowKey: e.id, label: entryKind(e.kind) + who, sub: [et.label, ...held, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
     points: signed(e.points), color: e.status === 'CANCELLED' ? '#9aa6b2' : e.status === 'HELD' ? '#b35a0e' : e.points < 0 ? RED : GREEN};
 }
 
@@ -595,9 +597,17 @@ function entryLine(h: ConsoleHost, e: WalletEntryRow) {
 interface RewardConfig { referral_reward_points?: number; welcome_bonus_points?: number; official_referral_multiplier?: number | null }
 
 function openMyWallet(h: ConsoleHost) {
-  h.setState({menuOpen: false, myWa: {loading: true, balance: null, entries: [], mine: null, friend: null}});
+  // Backend plan #23: confirmed in the console, the wallet waits for the Android app: the panel only says so.
+  const waits = !h.state.me?.wallet;
+  h.setState({menuOpen: false, myWa: {loading: !waits, balance: null, entries: [], mine: null, friend: null, refs: [], refsMsg: waits ? '' : 'Loading…'}});
+  if (waits) return;
   const latest = h.ticket('myWa');
   const put = (x: Partial<NonNullable<State['myWa']>>) => latest() && h.setState((s) => (s.myWa ? {myWa: {...s.myWa, ...x}} : null));
+  // My referrals (backend plan #20): none yet, or a server without the list (404): how to start. Nothing else fails.
+  const none = 'No referrals yet. Copy your invite link above and share it on WhatsApp: you earn points when a citizen joins with your code.';
+  h.api.get<{results?: MyReferralRow[]}>('/wallet/referrals/')
+    .then((d) => put({refs: d.results || [], refsMsg: d.results?.length ? '' : none}))
+    .catch((e: unknown) => put({refsMsg: e instanceof ApiError && e.status === 404 ? none : 'Could not load the list.'}));
   h.api.get<RewardConfig>('/app-config/')
     .then((c) => put({mine: c.referral_reward_points == null ? null : c.referral_reward_points * (c.official_referral_multiplier || 2), friend: c.welcome_bonus_points ?? null}))
     .catch(() => undefined); // only the reward words: the panel still works without them
@@ -612,10 +622,22 @@ function openMyWallet(h: ConsoleHost) {
 export function myWalletView(h: ConsoleHost) {
   const s = h.state, w = s.myWa, link = s.me?.wallet || null, bal = w?.balance;
   return {
-    // Shown once the email is confirmed and while the wallet is on (Me.wallet), like the app's Wallet row.
-    hasMyWallet: !!link,
+    // Shown once the email is confirmed and while the wallet is on (Me.wallet), like the app's Wallet row; also while
+    // it waits for the Android app (backend plan #23), to say so.
+    hasMyWallet: !!link || !!s.me?.wallet_needs_app,
     menuMyWallet: () => openMyWallet(h),
-    myWaShow: !!w && !!link,
+    myWaShow: !!w && (!!link || !!s.me?.wallet_needs_app),
+    myWaWaits: !link,
+    myWaRefs: (w?.refs || []).map((r) => ({
+      rowKey: r.id,
+      label: r.friend || 'Deleted account',
+      sub: r.status === 'CONFIRMED' ? 'Confirmed ' + h.fmt(r.decided_at, false)
+        : r.status === 'REJECTED' ? r.reason || 'Not confirmed'
+        : ['On hold', heldProgress(r), r.release_at ? 'expected ' + h.fmt(r.release_at, false) : ''].filter(Boolean).join(' · '),
+      points: signed(r.points),
+      color: r.status === 'REJECTED' ? '#9aa6b2' : r.status === 'PENDING' ? '#b35a0e' : GREEN,
+    })),
+    myWaRefsMsg: w?.refsMsg || '',
     closeMyWa: () => h.setState({myWa: null}),
     myWaCode: link?.referral_code || '',
     myWaUrl: link?.invite_url || '',

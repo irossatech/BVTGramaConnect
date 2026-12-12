@@ -6,7 +6,7 @@ import type {
   Actor, Ad, AdminContact, AdminContactType, Area, AreaLevel, AuditEntry, CatalogItem, Category, ContactImportError, ContactMessage, ContactTypeRef, Dashboard, GeoState,
   ConsoleNotification, ListOrPage, Me, Media, NotificationTemplate, Post, PostCitizen, PostEvent,
   ReportActivity, ReportDistrict, ReportReviewTime, ReportSummary, ReviewAction, RoleAssignment, ServiceRequest, BlockedCitizenRow, CitizenBlock,
-  CitizenAccountRow, OfficialWalletRow, ReferralRow, WalletEntryRow, WalletSummary } from "./types";
+  CitizenAccountRow, MyReferralRow, OfficialWalletRow, ReferralRow, WalletEntryRow, WalletSummary } from "./types";
 // ---- the console's own shapes (API data mapped for the markup) ----
 
 export type Props = Record<string, never>;
@@ -822,4 +822,7 @@ export interface MyWallet {
   /** referral_reward_points × official_referral_multiplier, and welcome_bonus_points; null until app-config answers. */
   mine: number | null;
   friend: number | null;
+  /** My referrals (GET /wallet/referrals/); refsMsg replaces the list: loading, coming soon, could not load. */
+  refs: MyReferralRow[];
+  refsMsg: string;
 }

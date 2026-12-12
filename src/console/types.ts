@@ -61,6 +61,10 @@ export interface Me {
   contact_required?: boolean;
   /** The official's referral code and invite link, once the email is confirmed and while the wallet is on. */
   wallet?: { referral_code: string; invite_url: string } | null;
+  /** Backend plan #19: the email step's last day; until then the official may work and confirm later. */
+  contact_due_at?: string | null;
+  /** Backend plan #23: confirmed, but the wallet waits for the official to open the Android app once. */
+  wallet_needs_app?: boolean;
   /** "app_label.codename" strings. */
   permissions?: string[];
   groups?: MeGroup[];
@@ -618,9 +622,26 @@ export interface WalletEntryRow {
   decided_at: string | null;
   created_by: { id: string; name: string } | null;
   referral_id: string | null;
+  /** HELD only: when it is decided; and (backend plan #21) the friend's active days so far and those needed. */
+  release_at?: string | null;
+  active_days?: number | null;
+  active_days_needed?: number | null;
   /** Only in GET /admin/wallet/entries/: whose wallet. */
   /** Whose wallet: a citizen's, or an official's (`is_official`, official wallet); the key keeps its name. */
   citizen?: { id: string; name: string; mobile_last4: string; is_official?: boolean };
+}
+
+/** GET /wallet/referrals/ (backend plan #20): one person who joined with the code, the name masked by the server. */
+export interface MyReferralRow {
+  id: string;
+  friend: string | null;
+  status: "PENDING" | "CONFIRMED" | "REJECTED";
+  decided_at: string | null;
+  release_at?: string | null;
+  active_days?: number | null;
+  active_days_needed?: number | null;
+  reason: string | null;
+  points: number;
 }
 
 /** The balance part of a wallet page, and the answer to an adjustment. */

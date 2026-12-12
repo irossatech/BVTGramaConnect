@@ -27,6 +27,11 @@ export default function MyWalletPanel({ v }: { v: View }) {
           </button>
         </div>
         <div style={{flex: "1", overflow: "auto", padding: "20px 24px", display: "flex", flexDirection: "column", gap: "12px"}}>
+          {v.myWaWaits ? (
+            <div role="status" style={{padding: "14px 16px", borderRadius: "12px", background: "#FDF0E4", color: "#9a4a0c", fontSize: "13.5px", fontWeight: "600", lineHeight: "1.5"}}>
+              Open the Grama Connect app on your Android phone once, logged in as you. Your wallet and referral code open then: the app records the phone, so nobody can invite themselves.
+            </div>
+          ) : <>
           <span style={heading}>Invite citizens</span>
           <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
             <div style={row}>
@@ -44,6 +49,20 @@ export default function MyWalletPanel({ v }: { v: View }) {
             <div style={stat}><span style={field}>On hold</span><span style={{...statN, color: "#b35a0e"}}>{I(v.myWaHeld)}</span></div>
           </div>
           {v.myWaRelease ? <div style={{fontSize: "12px", color: "#647182", marginTop: "-4px"}}>{I(v.myWaRelease)}</div> : null}
+          <span style={{...heading, marginTop: "6px"}}>My referrals</span>
+          {v.myWaRefsMsg ? <div style={{fontSize: "13px", color: "#647182"}}>{I(v.myWaRefsMsg)}</div> : <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
+            {list(v.myWaRefs).map((_r, _i2) => (
+              <React.Fragment key={_r?.rowKey ?? _i2}>
+                <div style={{display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", borderTop: _i2 ? "1px solid #f3f5f8" : "0"}}>
+                  <span style={{flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px"}}>
+                    <span style={{fontWeight: "700", color: "#0A2550", fontSize: "13px"}}>{I(_r?.label)}</span>
+                    <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.4", overflowWrap: "anywhere"}}>{I(_r?.sub)}</span>
+                  </span>
+                  <span style={css(`font-family:'Rubik',sans-serif;font-weight:700;font-size:14px;color: ${_r?.color ?? ""}`)}>{I(_r?.points)}</span>
+                </div>
+              </React.Fragment>
+            ))}
+          </div>}
           <span style={{...heading, marginTop: "6px"}}>Wallet history</span>
           {v.myWaHistEmpty ? <div style={{fontSize: "13px", color: "#647182"}}>{I(v.myWaHistText)}</div> : <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
             {list(v.myWaHist).map((_e, _i1) => (
@@ -58,6 +77,7 @@ export default function MyWalletPanel({ v }: { v: View }) {
               </React.Fragment>
             ))}
           </div>}
+          </>}
         </div>
         <div style={{padding: "14px 24px", borderTop: "1px solid #eef2f6", display: "flex", gap: "10px", justifyContent: "flex-end"}}>
           <button onClick={v.closeMyWa} style={{height: "42px", padding: "0 18px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#3b4a5c", fontWeight: "700", cursor: "pointer"}}>Close</button>
