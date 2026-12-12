@@ -537,7 +537,7 @@ export function walletView(h: ConsoleHost) {
     }),
     waOffEmpty: !s.waOff.length,
     waOffEmptyText: s.waOffLoading ? 'Loading…' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waOff ? LOAD_FAILED : s.waOffQ.trim() ? 'No officials match “' + s.waOffQ.trim() + '”' : s.waOffShow ? 'No officials with these filters' : 'No officials yet',
-    waOffEmptyHint: s.waOffLoading ? '' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waOff || s.waOffQ.trim() || s.waOffShow ? '' : 'An official’s wallet opens once they confirm their email. They earn twice the referral reward.',
+    waOffEmptyHint: s.waOffLoading ? '' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waOff || s.waOffQ.trim() || s.waOffShow ? '' : 'An official’s wallet opens once they confirm their email. They earn a multiple of the referral reward (Settings, Citizen wallet).',
     waOffPager: pager(s.waOffPage, s.waOffPages, (p) => loadOfficials(h, p)),
   };
 }

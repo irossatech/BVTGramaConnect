@@ -641,5 +641,7 @@ export interface WalletSettings {
   referrals_per_month?: number;
   /** Officials' own monthly limit (BackEnd, 2026-12-12). */
   official_referrals_per_month?: number;
+  /** An official's reward = this × referral_reward_points (BackEnd, 2026-12-12). */
+  official_referral_multiplier?: number;
   welcome_bonuses_per_phone?: number;
 }

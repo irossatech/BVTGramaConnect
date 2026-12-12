@@ -109,7 +109,7 @@ function walletFrom(st: Settings, before: WalletForm): WalletForm {
   if (st.wallet_enabled === undefined) return before;
   return {known: true, enabled: !!st.wallet_enabled, pilot: st.wallet_pilot_mandals || [], reward: st.referral_reward_points ?? 0, welcome: st.welcome_bonus_points ?? 0,
     hold: st.referral_hold_days ?? 0, active: st.referral_active_days ?? 0, perMonth: st.referrals_per_month ?? 0, perPhone: st.welcome_bonuses_per_phone ?? 0,
-    officialPerMonth: st.official_referrals_per_month ?? null};
+    officialPerMonth: st.official_referrals_per_month ?? null, officialMultiplier: st.official_referral_multiplier ?? null};
 }
 
 export function loadSettings(h: ConsoleHost) {
@@ -123,10 +123,11 @@ export function loadSettings(h: ConsoleHost) {
 
 // ---- the citizen wallet (BVTGC-140; BackEnd contract section 21, "Settings"; mockup console.html frame 5) ----
 
-type WalletNum = 'reward' | 'welcome' | 'hold' | 'active' | 'perMonth' | 'officialPerMonth' | 'perPhone';
+type WalletNum = 'reward' | 'officialMultiplier' | 'welcome' | 'hold' | 'active' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
   {key: 'reward', field: 'referral_reward_points', label: 'Referral reward (points)', help: 'For the citizen who invited, once confirmed. 0 to 10,000.'},
+  {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Officials' reward (× the referral reward)", help: 'An official who invites earns this many times the referral reward; 2 gives 100 for 50. 1 to 10. New referrals only.'},
   {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For the new citizen, once confirmed. 0 to 10,000.'},
   {key: 'hold', field: 'referral_hold_days', label: 'Holding period (days)', help: 'Points wait this long before they are confirmed. 1 to 90.'},
   {key: 'active', field: 'referral_active_days', label: 'Active days needed in the holding period', help: 'Days the new citizen must open the app; at most the holding period.'},
