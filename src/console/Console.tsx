@@ -79,7 +79,7 @@ export default class Component extends React.Component<Props, State> {
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
     dash: null, dashPeople: null, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, categories: [],
     settings: {escalation: 24, citizenPerDay: 5, adsLimit: 0, langs: {te: true, en: true}, templates: [],
-      wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, hold: 7, active: 2, perMonth: 30, perPhone: 3, officialPerMonth: null}, walletErr: {}, walletPick: ''},
+      wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, hold: 7, active: 2, perMonth: 30, perPhone: 3, officialPerMonth: null, officialMultiplier: null}, walletErr: {}, walletPick: ''},
     modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null, loadFailed: {}, authBusy: false,
   };
 

@@ -452,6 +452,8 @@ export interface WalletForm {
   perPhone: number | "";
   /** Officials' own monthly limit (2026-12-12); null while the server does not have it (the field stays hidden). */
   officialPerMonth: number | "" | null;
+  /** Officials' reward multiplier (2026-12-12; was fixed at 2); null while the server does not have it. */
+  officialMultiplier: number | "" | null;
 }
 
 export interface SettingsState {
