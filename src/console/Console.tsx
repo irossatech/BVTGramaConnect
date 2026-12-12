@@ -570,6 +570,10 @@ export default class Component extends React.Component<Props, State> {
     // the grace period (backend plan #19) a saved session goes straight in; a new sign-in shows the step, with Later.
     if (me.contact_required && !(quiet && this.contactDue(me))) {
       this.openContact(me);
+      // The sign-in answer comes before the server starts the grace (it starts on the next call): ask once.
+      if (!me.contact_due_at) this.api.get<Me>('/me/').then((fresh) => {
+        if (this.state.screen === 'contact' && fresh.contact_due_at) this.setState({me: fresh});
+      }).catch(() => {});
       return false;
     }
     this.enter(me);
