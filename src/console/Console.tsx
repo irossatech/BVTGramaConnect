@@ -21,7 +21,7 @@ import { loadNumbers, loadTypes, numbersView } from "./logic/numbers";
 import { geographyView } from "./logic/geography";
 import { loadUsers, userPanelView, usersView } from "./logic/users";
 import { loadPosts, postPanelView, postsView } from "./logic/posts";
-import { composeView } from "./logic/compose";
+import { closeCompose, composeDirty, composeView, confirmDiscard } from "./logic/compose";
 import { loadNotifs, notificationsView } from "./logic/notifications";
 import { dashboardView, loadDash } from "./logic/dashboard";
 import type { Area, GeoState, GeoVillage,
@@ -79,7 +79,7 @@ export default class Component extends React.Component<Props, State> {
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
     dash: null, dashPeople: null, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, categories: [],
     settings: {escalation: 24, citizenPerDay: 5, adsLimit: 0, langs: {te: true, en: true}, templates: [],
-      wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, hold: 7, active: 2, perMonth: 30, perPhone: 3}, walletErr: {}, walletPick: ''},
+      wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, hold: 7, active: 2, perMonth: 30, perPhone: 3, officialPerMonth: null}, walletErr: {}, walletPick: ''},
     modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null, loadFailed: {}, authBusy: false,
   };
 
@@ -177,6 +177,7 @@ export default class Component extends React.Component<Props, State> {
     const close = s.notifOpen ? () => this.setState({notifOpen: false})
       : s.menuOpen ? () => this.setState({menuOpen: false})
       : s.modal ? () => this.closeModal()
+      : form === 'cf' ? () => closeCompose(this.host)  // asks first when something was written (#18)
       : form ? () => this.setState(one(form, null))
       : s.drawerOpen ? () => this.setState({drawerOpen: false})
       : s.panel ? () => this.setState({panel: null})
@@ -256,6 +257,16 @@ export default class Component extends React.Component<Props, State> {
           /* history not available */
         }
       }
+      if (page !== s.page && composeDirty(s.cf)) {
+        // A half-written New post (#18): stay on this page and ask; Discard then goes on to the page.
+        try {
+          window.history.pushState({gc: s.page}, '', '#' + s.page);
+        } catch {
+          /* history not available */
+        }
+        confirmDiscard(this.host, () => this.goPage(page));
+        return;
+      }
       if (page !== s.page) {
         this.fromPop = true;
         this.goPage(page);
@@ -315,9 +326,11 @@ export default class Component extends React.Component<Props, State> {
     const s = this.state;
     if (s.screen !== 'app' && s.screen !== 'change_password' && s.screen !== 'contact') return false;
     if (Date.now() - this.lastActive < this.idleMs()) return false;
+    // The session ends on the server either way; a half-written New post is named, so it is not lost unnoticed (#18).
+    const lost = composeDirty(s.cf);
     this.api.logout();
     this.resetSession(true);
-    this.toast('Your session has ended. Log in again.', '#E9791E');
+    this.toast(lost ? 'Your session has ended, and the post you were writing was not saved. Log in again.' : 'Your session has ended. Log in again.', '#E9791E');
     return true;
   }
 
