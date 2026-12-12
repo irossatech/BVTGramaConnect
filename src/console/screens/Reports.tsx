@@ -6,6 +6,7 @@ import type { View } from "../Console";
 export default function Reports({ v }: { v: View }) {
   return (
     <>
+      {v.repFailed ? <div role="alert" style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", padding: "12px 16px", borderRadius: "12px", background: "#fde8e6", color: "#b3261e", fontSize: "13px", fontWeight: 600}}><span style={{flex: "1 1 200px"}}>Could not load. Check the connection and try again.</span><button type="button" onClick={v.repRetry} style={{border: "0", borderRadius: "8px", padding: "8px 16px", background: "#b3261e", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit"}}>Retry</button></div> : null}
       <p style={{margin: "0", fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>{"All numbers cover the last "}{I(v.repDays)}{" days. Export CSV downloads the full report for Excel."}</p>
       <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: "16px"}}>
         {list(v.repSummary).map((_k, _i1) => (
@@ -64,7 +65,7 @@ export default function Reports({ v }: { v: View }) {
             </span>
             <button onClick={v.exportReviewTime} disabled={!!v.exporting} aria-busy={v.exporting === "review-time"} style={{height: "32px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: v.exporting ? "not-allowed" : "pointer", opacity: v.exporting ? ".6" : "1", fontSize: "12px", flexShrink: "0", whiteSpace: "nowrap"}}>{v.exporting === "review-time" ? "Exporting…" : "Export CSV"}</button>
           </div>
-          {v.reviewLoading ? <div style={{padding: "28px 8px", textAlign: "center", color: "#647182", fontSize: "13px"}}>Loading…</div> : null}
+          {v.reviewLoading ? <div style={{padding: "28px 8px", textAlign: "center", color: "#647182", fontSize: "13px"}}>{I(v.reviewWaiting)}</div> : null}
           {list(v.reviewTime).map((_r, _i1) => (
             <React.Fragment key={_i1}>
               <div style={{display: "flex", flexDirection: "column", gap: "6px", padding: "8px 0", borderBottom: "1px solid #f3f5f8"}}>

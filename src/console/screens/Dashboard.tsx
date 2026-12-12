@@ -6,6 +6,7 @@ import type { View } from "../Console";
 export default function Dashboard({ v }: { v: View }) {
   return (
     <>
+      {v.dashFailed ? <div role="alert" style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", padding: "12px 16px", borderRadius: "12px", background: "#fde8e6", color: "#b3261e", fontSize: "13px", fontWeight: 600}}><span style={{flex: "1 1 200px"}}>Could not load. Check the connection and try again.</span><button type="button" onClick={v.dashRetry} style={{border: "0", borderRadius: "8px", padding: "8px 16px", background: "#b3261e", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit"}}>Retry</button></div> : null}
       <p style={{margin: "0", fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>Click any card or district to open its list.</p>
       <div className="sa-kpis" style={{display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "16px"}}>
         {list(v.kpis).map((_k, _i1) => (
@@ -27,7 +28,7 @@ export default function Dashboard({ v }: { v: View }) {
             <span style={{fontSize: "12px", color: "#647182"}}>{I(v.chartTotals)}</span>
           </div>
           <div className="sa-chart" style={{position: "relative", display: "flex", alignItems: "flex-end", gap: "10px", flex: "1 1 auto", minHeight: "190px", paddingTop: "10px", borderBottom: "1px solid #eef2f6"}}>
-            {v.chartEmpty || v.chartLoading ? <div style={{position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", color: "#647182", fontSize: "13px"}}>{v.chartLoading ? "Loading…" : "No posts in the last 14 days."}</div> : null}
+            {v.chartEmpty || v.chartLoading ? <div style={{position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", color: "#647182", fontSize: "13px"}}>{v.chartLoading ? I(v.chartWaiting) : "No posts in the last 14 days."}</div> : null}
             {list(v.chart).map((_c, _i1) => (
               <React.Fragment key={_i1}>
                 <div title={_c?.tip} style={{flex: "1", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: "0", height: "100%"}}>

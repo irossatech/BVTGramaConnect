@@ -450,6 +450,8 @@ export interface WalletForm {
   active: number | "";
   perMonth: number | "";
   perPhone: number | "";
+  /** Officials' own monthly limit (2026-12-12); null while the server does not have it (the field stays hidden). */
+  officialPerMonth: number | "" | null;
 }
 
 export interface SettingsState {

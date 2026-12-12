@@ -2,14 +2,19 @@
 // waiting for review by district (with a search box) and recent activity (audit WEB-ARCH-001 moved it here).
 // Calls GET /admin/dashboard/ (.claude/api.md).
 import type { Dashboard, Paged, User } from "../types";
-import type { FieldChange } from "../model";
+import { markLoad, type FieldChange } from "../model";
 import type { ConsoleHost } from "./host";
 import { auditRow } from "./audit";
 import { loadPosts } from "./posts";
 import { loadUsers } from "./users";
 
 export function loadDash(h: ConsoleHost) {
-  h.api.get<Dashboard>('/admin/dashboard/').then((dash) => h.setState({dash, pendingCount: dash.kpis.pending})).catch((e: unknown) => h.fail(e));
+  // A failed load shows "Could not load" with Retry instead of "Loading…" for ever (lead's decision of 2026-12-12, #7).
+  h.setState(markLoad('dash', false, {}));
+  h.api.get<Dashboard>('/admin/dashboard/').then((dash) => h.setState(markLoad('dash', false, {dash, pendingCount: dash.kpis.pending}))).catch((e: unknown) => {
+    h.setState(markLoad('dash', true, {}));
+    h.fail(e);
+  });
   // The dashboard's own user counts include Super Admins, whom the Users list never shows; its `counts` match the list.
   h.api.get<Paged<User> & {counts?: {active: number; blocked: number}}>('/users/', {page_size: 1})
     .then((d) => d.counts && h.setState({dashPeople: {active: d.counts.active, blocked: d.counts.blocked}})).catch(() => { /* cards fall back to the dashboard's numbers */ });
@@ -19,6 +24,9 @@ export function loadDash(h: ConsoleHost) {
 export function dashboardView(h: ConsoleHost) {
   const s = h.state;
   const D = s.dash;
+  // Never loaded and the last try failed: "Could not load" with Retry, not "Loading…" (#7).
+  const failed = !D && !!s.loadFailed.dash;
+  const waiting = failed ? 'Could not load.' : 'Loading…';
   const dayLabel = (iso: string) => {
     const d = new Date(iso + 'T00:00:00');
     return d.getDate() + ' ' + d.toLocaleString('en-GB', {month: 'short'});
@@ -57,10 +65,11 @@ export function dashboardView(h: ConsoleHost) {
   // "2 h ago" reads faster than a timestamp; the exact time is in the tooltip.
   const recent = (D ? D.recent_activity : []).map((a) => ({...auditRow(h, a), where: a.area ? 'in ' + a.area.name : ''}));
   return {
-    kpis, chart, chartEmpty: !!D && !ppd.some((c) => c.submitted || c.published), chartLoading: !D,
+    dashFailed: failed, dashRetry: () => loadDash(h),
+    kpis, chart, chartEmpty: !!D && !ppd.some((c) => c.submitted || c.published), chartLoading: !D, chartWaiting: waiting,
     chartTotals: D ? 'Last 14 days: ' + sum('submitted') + ' sent in · ' + sum('published') + ' published' : 'Last 14 days',
     pendingByDistrict, distQ: s.distQ, onDistQ: (e: FieldChange) => h.setState({distQ: e.target.value}), limitH,
-    distEmptyText: !D ? 'Loading…' : s.distQ.trim() ? 'No district matches “' + s.distQ.trim() + '”.' : 'Nothing waiting for review.',
-    recent, recentEmptyText: !D ? 'Loading…' : recent.length ? '' : 'No activity yet.', noDistricts: !s.geo.length,
+    distEmptyText: !D ? waiting : s.distQ.trim() ? 'No district matches “' + s.distQ.trim() + '”.' : 'Nothing waiting for review.',
+    recent, recentEmptyText: !D ? waiting : recent.length ? '' : 'No activity yet.', noDistricts: !s.geo.length,
   };
 }

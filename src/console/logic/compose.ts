@@ -30,11 +30,31 @@ function openCompose(h: ConsoleHost) {
   h.setState({cf: {cat: cats[0]?.key || '', title: '', body: '', d: '', m: '', v: '', urgent: false, evKind: '', evStart: '', evEnd: '', files: [], previews: [], kinds: [], durs: [], posters: [], checking: 0, saving: false, tried: false, step: '', clientRef: newClientRef(), postId: '', uploaded: 0, photoErr: ''}});
 }
 
-function closeCompose(h: ConsoleHost) {
+/** Something was typed or added: closing would lose it. */
+export function composeDirty(f: ComposeForm | null): boolean {
+  return !!f && !f.saving && !!(f.title.trim() || f.body.trim() || f.files.length || f.evKind || f.d || f.m || f.v || f.urgent);
+}
+
+/** Run `then` at once, or after "Discard this post?" while a half-written New post is open (lead's decision of
+ *  2026-12-12, #18): Esc, a click outside, Cancel, the close button, another page and Log out all come here. */
+export function confirmDiscard(h: ConsoleHost, then: () => void) {
+  if (!composeDirty(h.state.cf)) {
+    then();
+    return;
+  }
+  h.ask({title: 'Discard this post?', body: 'What you wrote and the photos or video you added are not saved.', confirmLabel: 'Discard', bg: '#b3261e', onConfirm: () => {
+    h.state.cf?.previews.forEach((u) => URL.revokeObjectURL(u));
+    h.setState({cf: null}, then);
+  }});
+}
+
+export function closeCompose(h: ConsoleHost) {
   const f = h.state.cf;
   if (f && f.saving) return;
-  f?.previews.forEach((u) => URL.revokeObjectURL(u));
-  h.setState({cf: null});
+  confirmDiscard(h, () => {
+    h.state.cf?.previews.forEach((u) => URL.revokeObjectURL(u));
+    h.setState({cf: null});
+  });
 }
 
 // The post's language, read from its text: any Telugu letter makes it Telugu (as the server's translation reads it).

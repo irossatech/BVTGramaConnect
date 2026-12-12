@@ -40,6 +40,8 @@ const REASONS: Readonly<Record<string, string>> = {
   not_active: "not active",
   monthly_limit: "monthly limit",
   blocked: "an account blocked",
+  referrer_blocked: "inviter blocked",
+  referee_blocked: "new citizen blocked",
   deleted: "an account deleted",
   rejected: "by the Super Admin",
   same_phone: "same phone",

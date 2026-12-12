@@ -54,6 +54,10 @@ test("states, kinds and reasons read as words", () => {
   assert.equal(entryKind("WELCOME_BONUS"), "Welcome bonus");
   assert.equal(entryKind("SOMETHING_NEW"), "SOMETHING_NEW");
   assert.equal(reasonWords("not_active"), "not active");
+  // Which side was blocked (lead's decision of 2026-12-12); "blocked" stays for older referrals.
+  assert.equal(reasonWords("referrer_blocked"), "inviter blocked");
+  assert.equal(reasonWords("referee_blocked"), "new citizen blocked");
+  assert.equal(reasonWords("blocked"), "an account blocked");
   assert.equal(reasonWords("a_new_reason"), "a new reason");
   assert.equal(reasonWords(null), "");
 });

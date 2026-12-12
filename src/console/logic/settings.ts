@@ -108,7 +108,8 @@ function deleteCategory(h: ConsoleHost, c: Category) {
 function walletFrom(st: Settings, before: WalletForm): WalletForm {
   if (st.wallet_enabled === undefined) return before;
   return {known: true, enabled: !!st.wallet_enabled, pilot: st.wallet_pilot_mandals || [], reward: st.referral_reward_points ?? 0, welcome: st.welcome_bonus_points ?? 0,
-    hold: st.referral_hold_days ?? 0, active: st.referral_active_days ?? 0, perMonth: st.referrals_per_month ?? 0, perPhone: st.welcome_bonuses_per_phone ?? 0};
+    hold: st.referral_hold_days ?? 0, active: st.referral_active_days ?? 0, perMonth: st.referrals_per_month ?? 0, perPhone: st.welcome_bonuses_per_phone ?? 0,
+    officialPerMonth: st.official_referrals_per_month ?? null};
 }
 
 export function loadSettings(h: ConsoleHost) {
@@ -122,7 +123,7 @@ export function loadSettings(h: ConsoleHost) {
 
 // ---- the citizen wallet (BVTGC-140; BackEnd contract section 21, "Settings"; mockup console.html frame 5) ----
 
-type WalletNum = 'reward' | 'welcome' | 'hold' | 'active' | 'perMonth' | 'perPhone';
+type WalletNum = 'reward' | 'welcome' | 'hold' | 'active' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
   {key: 'reward', field: 'referral_reward_points', label: 'Referral reward (points)', help: 'For the citizen who invited, once confirmed. 0 to 10,000.'},
@@ -130,6 +131,7 @@ const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help:
   {key: 'hold', field: 'referral_hold_days', label: 'Holding period (days)', help: 'Points wait this long before they are confirmed. 1 to 90.'},
   {key: 'active', field: 'referral_active_days', label: 'Active days needed in the holding period', help: 'Days the new citizen must open the app; at most the holding period.'},
   {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 means no limit; at most 1,000.'},
+  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per official per month', help: "Officials' own limit. 0 means no limit; at most 1,000."},
   {key: 'perPhone', field: 'welcome_bonuses_per_phone', label: 'Welcome bonuses per phone', help: 'Accounts made on one phone that get the welcome bonus. 0 to 10.'},
 ];
 
@@ -154,15 +156,18 @@ function walletRefused(h: ConsoleHost, e: unknown) {
   h.fail(e);
 }
 
+/** The numbers this server has: an older one without the officials' limit leaves it out (null). */
+const walletNums = (w: WalletForm) => WALLET_NUMS.filter((n) => w[n.key] !== null);
+
 function saveWallet(h: ConsoleHost) {
   const w = h.state.settings.wallet;
-  const missing = WALLET_NUMS.filter((n) => w[n.key] === '');
+  const missing = walletNums(w).filter((n) => w[n.key] === '');
   if (missing.length) {
     h.setState((s) => ({settings: {...s.settings, walletErr: Object.fromEntries(missing.map((n) => [n.field, 'Enter a number.']))}}));
     return;
   }
   const body: Record<string, number | number[]> = {wallet_pilot_mandals: w.pilot};
-  for (const n of WALLET_NUMS) body[n.field] = Number(w[n.key]) || 0;
+  for (const n of walletNums(w)) body[n.field] = Number(w[n.key]) || 0;
   h.api.patch<Settings>('/admin/settings/', body).then((st) => {
     if (st) h.setState((s) => ({settings: {...s.settings, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}));
     h.toast('Wallet settings saved · phones follow within about 5 minutes');
@@ -181,10 +186,13 @@ function walletSettingsView(h: ConsoleHost) {
     walletOn: w.enabled,
     toggleWallet: () => {
       const on = !w.enabled;
-      h.api.patch('/admin/settings/', {wallet_enabled: on}).then(() => {
+      const save = () => h.api.patch('/admin/settings/', {wallet_enabled: on}).then(() => {
         setWallet(h, {enabled: on});
         h.toast(on ? 'Citizen wallet switched on' : 'Citizen wallet switched off', on ? '#6cc04a' : '#E9791E');
       }).catch((e: unknown) => walletRefused(h, e));
+      // Switching off affects every citizen and official at once (lead's decision of 2026-12-12, #17): ask first.
+      if (on) save();
+      else h.ask({title: 'Switch the wallet off?', body: 'Every citizen and official loses the wallet in the app within about 5 minutes: no sign-ups, invites or points. Points already earned are kept.', confirmLabel: 'Switch off', bg: '#b3261e', onConfirm: () => { save(); }});
     },
     walletPilot: w.pilot.map((id) => ({label: name(id), remove: () => setWallet(h, {pilot: w.pilot.filter((x) => x !== id)})})),
     walletPilotEmpty: !w.pilot.length,
@@ -195,7 +203,7 @@ function walletSettingsView(h: ConsoleHost) {
       if (id) setWallet(h, {pilot: [...w.pilot, id]}, {walletPick: ''});
     },
     walletErrPilot: err.wallet_pilot_mandals || '',
-    walletNums: WALLET_NUMS.map((n) => ({id: 'set-w-' + n.key, label: n.label, help: n.help, value: w[n.key], err: err[n.field] || '',
+    walletNums: walletNums(w).map((n) => ({id: 'set-w-' + n.key, label: n.label, help: n.help, value: w[n.key] ?? '', err: err[n.field] || '',
       onChange: (e: FieldChange) => setWallet(h, numPatch(n.key, e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)))})),
     saveWallet: () => saveWallet(h),
   };
@@ -221,10 +229,13 @@ export function settingsView(h: ConsoleHost) {
         h.toast('Telugu is the default language and cannot be disabled', '#E9791E');
         return;
       }
-      h.api.patch('/admin/settings/', {languages: {en: !on}}).then(() => {
+      const save = () => h.api.patch('/admin/settings/', {languages: {en: !on}}).then(() => {
         h.setState((st) => ({settings: {...st.settings, langs: {...st.settings.langs, en: !on}}}));
         h.toast('English ' + (on ? 'disabled' : 'enabled'));
       }).catch((e: unknown) => h.fail(e));
+      // Switching English off moves everyone to Telugu at once (lead's decision of 2026-12-12, #17): ask first.
+      if (!on) save();
+      else h.ask({title: 'Switch English off?', body: 'The app and the website offer Telugu only, for everyone, within about 5 minutes.', confirmLabel: 'Switch off', bg: '#b3261e', onConfirm: () => { save(); }});
     }};
   });
   const CH: Readonly<Record<string, string>> = {push: 'Push'};
