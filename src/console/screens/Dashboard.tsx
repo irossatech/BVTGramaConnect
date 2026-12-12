@@ -21,6 +21,14 @@ export default function Dashboard({ v }: { v: View }) {
           </React.Fragment>
         ))}
       </div>
+      {/* The Super Admin's own wallet (official wallet), as on the app's Dashboard: invite citizens, then My wallet. */}
+      {v.hasMyWallet ? <div style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", padding: "14px 18px", borderRadius: "14px", background: "#fff0dc", border: "1px solid #ffe2bf"}}>
+        <span style={{flex: "1 1 260px", display: "flex", flexDirection: "column", gap: "4px"}}>
+          <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>Invite citizens, earn points</span>
+          <span style={{fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>{I(v.dashInviteSub)}</span>
+        </span>
+        <button type="button" onClick={v.menuMyWallet} style={{border: "0", borderRadius: "8px", padding: "8px 16px", background: "#1F8A3B", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit"}}>Invite citizens</button>
+      </div> : null}
       <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: "20px"}}>
         <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "14px"}}>
           <div style={{display: "flex", flexWrap: "wrap", gap: "4px 12px", justifyContent: "space-between", alignItems: "baseline"}}>

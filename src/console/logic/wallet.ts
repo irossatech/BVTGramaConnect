@@ -626,6 +626,8 @@ export function myWalletView(h: ConsoleHost) {
     // it waits for the Android app (backend plan #23), to say so.
     hasMyWallet: !!link || !!s.me?.wallet_needs_app,
     menuMyWallet: () => openMyWallet(h),
+    // Dashboard's invite card: the reward once My wallet has read it, else the general line.
+    dashInviteSub: w?.mine != null ? w.mine + ' Grama points for you when a citizen joins with your code.' : 'You get Grama points when a citizen joins with your code.',
     myWaShow: !!w && (!!link || !!s.me?.wallet_needs_app),
     myWaWaits: !link,
     myWaRefs: (w?.refs || []).map((r) => ({
