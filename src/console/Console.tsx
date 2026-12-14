@@ -74,7 +74,7 @@ export default class Component extends React.Component<Props, State> {
     waTab: 'accounts', waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false, waQ: '', waStatus: '', waVillage: '', waPilot: [],
     waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waBalance: null, waDlg: null, myWa: null,
     waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false, waOffQ: '', waOffShow: '', waRefType: '',
-    waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false, waRefQ: '', waRefStatus: 'PENDING', waRefCounts: {},
+    waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false, waRefQ: '', waRefStatus: 'PENDING', waRefCounts: {}, waSum: {},
     waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
     dash: null, dashPeople: null, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, categories: [],
@@ -848,12 +848,8 @@ export default class Component extends React.Component<Props, State> {
     return this.api.get<GeoState[]>('/geo/tree/', all ? {villages: 1} : {}).then((tree) => {
       const st = tree[0] || null;
       const geo = this.geoRows(st, all);
-      const expanded = {...this.state.expanded};
-      if (geo[0] && !Object.keys(expanded).length) {
-        expanded[geo[0].id] = true;
-        if (geo[0].mandals[0]) expanded['m' + geo[0].mandals[0].id] = true;
-      }
-      this.setState({geo, geoAll: all, stateRow: st, expanded}, () => {
+      // Every district starts closed (owner, 2026-12-12): the admin opens the one they need. What they opened stays open.
+      this.setState({geo, geoAll: all, stateRow: st}, () => {
         if (all) return;
         const open = Object.keys(this.state.expanded).filter((k) => /^m\d+$/.test(k) && this.state.expanded[k]).map((k) => Number(k.slice(1)));
         for (const id of new Set([...wereLoaded, ...open])) void this.loadVillages(id);
@@ -1016,7 +1012,14 @@ export default class Component extends React.Component<Props, State> {
     const g = (me?.groups || []).map((x) => x.name || x.key).join(', ') || 'Super Admin';
     this.setState({menuOpen: false});
     // Name and Telugu name, as on the app's profile (PATCH /me/).
-    this.ask({title: 'My profile', body: 'Signed in as ' + (me?.username || '') + ' · ' + g + '. Your name shows in the console, the app and the audit log.', hasInput: true, noGen: true, inputLabel: 'Name', inputPh: 'Your name', preset: me?.name || '', input2Label: 'Name in Telugu', input2Ph: 'తెలుగులో పేరు', preset2: me?.name_te || '', teFromEn: true, confirmLabel: 'Save', onConfirm: (t, _sel, _gen, t2) => {
+    // Who is signed in, with their contact details (read only: they change through "Confirm email and mobile").
+    const facts = [
+      {label: 'Username', value: me?.username || '—'},
+      {label: 'Role', value: g},
+      {label: 'Email', value: me?.email || 'Not added', ...(me?.email ? {note: me.email_verified ? 'confirmed' : 'not confirmed', ok: !!me.email_verified} : {})},
+      {label: 'Mobile', value: me?.mobile || 'Not added'},
+    ];
+    this.ask({title: 'My profile', body: 'Your name shows in the console, the app and the audit log.', facts, hasInput: true, noGen: true, inputLabel: 'Name', inputPh: 'Your name', preset: me?.name || '', input2Label: 'Name in Telugu', input2Ph: 'తెలుగులో పేరు', preset2: me?.name_te || '', teFromEn: true, confirmLabel: 'Save', onConfirm: (t, _sel, _gen, t2) => {
       const name = (t || '').trim();
       const nameTe = (t2 || '').trim();
       if (!name || (name === me?.name && nameTe === (me?.name_te || ''))) return;
@@ -1032,7 +1035,7 @@ export default class Component extends React.Component<Props, State> {
     const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password' || s.screen === 'contact', login: s.screen === 'login', changePassword: s.screen === 'change_password', contact: s.screen === 'contact', app: s.screen === 'app'};
     const pg: Partial<Record<PageKey, boolean>> = {};
     pg[s.page] = true;
-    const titles: Readonly<Record<NavKey, string>> = {bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography · Master Data', users: 'Users', posts: 'Posts', reports: 'Reports', audit: 'Audit Log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
+    const titles: Readonly<Record<NavKey, string>> = {bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography · Master Data', users: 'Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
     const pendingN = s.pendingCount;
     const navItems = C.PAGES.filter((k) => this.navOk(k)).map((k) => {
       const on = s.page === k;
@@ -1051,9 +1054,9 @@ export default class Component extends React.Component<Props, State> {
     // modal
     const m = s.modal;
     const cannot = !!(m && ((m.needsText && !s.modalText.trim()) || (m.imageLabel && !s.modalFile && !m.imagePreset)));
-    const modal = m ? {show: true, title: m.title, body: m.body, hasInput: !!m.hasInput, inputType: m.password ? 'password' : 'text', hasGen: !!m.hasInput && !m.noGen, inputLabel: m.inputLabel || '', inputPh: m.inputPh || '', input2Label: m.input2Label || '', input2Ph: m.input2Ph || '', hasSecret: !!m.secret, secret: m.secret || '', hasCancel: !m.noCancel, needsText: !!m.needsText, textLabel: m.textLabel || '',
+    const modal = m ? {show: true, title: m.title, body: m.body, facts: m.facts || [], hasInput: !!m.hasInput, inputType: m.password ? 'password' : 'text', hasGen: !!m.hasInput && !m.noGen, inputLabel: m.inputLabel || '', inputPh: m.inputPh || '', input2Label: m.input2Label || '', input2Ph: m.input2Ph || '', hasSecret: !!m.secret, secret: m.secret || '', hasCancel: !m.noCancel, needsText: !!m.needsText, textLabel: m.textLabel || '',
       hasSelect: !!m.hasSelect, selectLabel: m.selectLabel || '', options: m.options || [],
-      imageLabel: m.imageLabel || '', image: s.modalImg || m.imagePreset || '', pickImage: () => this.pickModalImage(), confirmLabel: m.confirmLabel, bg: m.bg || '#0D3B7A', cannot, opacity: cannot ? .5 : 1} : {show: false, options: [], hasCancel: true};
+      imageLabel: m.imageLabel || '', image: s.modalImg || m.imagePreset || '', pickImage: () => this.pickModalImage(), confirmLabel: m.confirmLabel, bg: m.bg || '#0D3B7A', cannot, opacity: cannot ? .5 : 1} : {show: false, options: [], facts: [], hasCancel: true};
     const me = s.me || {name: '', username: '', email: ''};
     return {screen: s.screen, is, pg, pageTitle: titles[s.page], navGroups, navOpen: s.navOpen, toggleNav: () => this.setState((st) => ({navOpen: !st.navOpen})), ...notificationsView(this.host), menuOpen: s.menuOpen, toggleMenu: () => this.setState((st) => ({menuOpen: !st.menuOpen, notifOpen: false})), menuProfile: () => this.editProfile(), goSettingsM: () => this.goPage('settings'), canSettings: this.navOk('settings'), menuChangePassword: () => this.openChangePassword(), menuContactDue: this.contactDue(s.me) ? () => s.me && this.openContact(s.me) : null, goAudit: () => this.goPage('audit'),
       meName: me.name, meInitial: (me.name || '?')[0], stateName: s.stateRow ? s.stateRow.name_en : '', stateTe: s.stateRow ? s.stateRow.name_te : '',

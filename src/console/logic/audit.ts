@@ -1,4 +1,4 @@
-// Audit log page (sidebar "Audit Log"), its CSV export, and how one audit entry is shown, which the Dashboard's
+// Audit log page (sidebar "Audit log"), its CSV export, and how one audit entry is shown, which the Dashboard's
 // "Recent activity" uses too. Moved out of Console.tsx unchanged (audit WEB-ARCH-001).
 // Calls GET /audit/ and GET /audit/export/ (.claude/api.md).
 import type { AuditEntry, Paged } from "../types";

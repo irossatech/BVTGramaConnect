@@ -60,6 +60,8 @@ export interface Toast {
 export interface ModalSpec {
   title: string;
   body: string;
+  /** Read-only label / value lines under the text (My profile: username, role, email, mobile). */
+  facts?: {label: string; value: string; note?: string; ok?: boolean}[];
   confirmLabel: string;
   bg?: string;
   onConfirm: (text: string, sel: string, gen: string, text2: string, file: File | null) => void;
@@ -596,6 +598,8 @@ export interface State {
   contactCounts: Partial<Record<"new" | "handled" | "all", number>>;
   /** Citizens & wallet (BVTGC-139/140): the tab open. */
   waTab: "accounts" | "officials" | "referrals" | "entries";
+  /** The overview cards' totals (2026-12-12): every account, every official, every entry on hold (count only). */
+  waSum: {accounts?: number; officials?: number; held?: number};
   /** Officials' wallets tab (official wallet): GET /admin/official-wallets/ (search, 20 a page). */
   waOff: OfficialWalletRow[];
   waOffCount: number;

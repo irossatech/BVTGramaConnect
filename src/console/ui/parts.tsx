@@ -163,3 +163,138 @@ export function SearchSelect(props: React.SelectHTMLAttributes<HTMLSelectElement
     </div>
   );
 }
+
+// ---- Citizens & wallet (2026-12-12 redesign, owner-approved): one toolbar, table and panel vocabulary for its four
+// tabs and two panels, in the console's existing inline styles. ----
+
+export const ctl = {height: "38px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", background: "#fff", fontSize: "13px", minWidth: "150px"} as const;
+export const th = {padding: "12px 16px", fontWeight: "600"} as const;
+export const td = {padding: "13px 16px", color: "#3b4a5c"} as const;
+export const strong = {fontWeight: "700", color: "#0A2550", whiteSpace: "nowrap"} as const;
+export const sub = {fontSize: "12px", color: "#647182", marginTop: "2px"} as const;
+const pill = {height: "38px", padding: "0 16px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap"} as const;
+
+/** A search box with its magnifier. */
+export const SearchBox = ({value, onChange, label, placeholder}: {value?: string; onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void; label: string; placeholder: string}) => (
+  <label style={{position: "relative", flex: "1 0 220px", maxWidth: "320px", minWidth: "200px"}}>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#647182" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)"}}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+    <input type="search" aria-label={label} value={val(value, "")} onChange={onChange} placeholder={placeholder} style={{width: "100%", boxSizing: "border-box", height: "38px", padding: "0 12px 0 34px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "13.5px", background: "#fff"}} />
+  </label>
+);
+
+/** A filter <select> from {id, label} options. */
+export const Filter = ({name, label, value, onChange, opts}: {name: string; label: string; value?: string; onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void; opts?: readonly {id: string; label: string}[]}) => (
+  <select name={name} aria-label={label} value={val(value, "")} onChange={onChange} style={ctl}>
+    {list(opts).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+  </select>
+);
+
+/** A secondary pill button (Export CSV, Find, Clear filters). */
+export const PillButton = ({onClick, children, busy, label}: {onClick?: () => void; children: React.ReactNode; busy?: boolean; label?: string}) => (
+  <button onClick={onClick} disabled={busy} aria-label={label} style={{...pill, opacity: busy ? ".6" : "1"}}>{children}</button>
+);
+
+/** A status pill in its tone. */
+export const Tone = ({label, bg, color}: {label?: string; bg?: string; color?: string}) => (
+  <span style={css(`display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;background: ${bg ?? ""};color: ${color ?? ""}`)}>{I(label)}</span>
+);
+
+/** A small mark beside a value: Official (blue), No number / Not confirmed / points on hold (orange). */
+export const Tag = ({children, warn, title}: {children: React.ReactNode; warn?: boolean; title?: string}) => (
+  <span title={title} style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", whiteSpace: "nowrap", background: warn ? "#fff0dc" : "#e3f0fb", color: warn ? "#b35a0e" : "#0D3B7A"}}>{children}</span>
+);
+
+/** The white frame around a table, with the count of what it shows above it. */
+export const TableFrame = ({count, minWidth, fixed, children}: {count?: string; minWidth: string; fixed?: boolean; children: React.ReactNode}) => (
+  <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden"}}>
+    {count ? <div aria-live="polite" style={{padding: "10px 16px", fontSize: "12.5px", color: "#647182", borderBottom: "1px solid #eef2f6"}}>{count}</div> : null}
+    <div style={{overflow: "auto"}}>
+      <table style={{width: "100%", fontSize: "13px", minWidth, borderCollapse: "collapse", tableLayout: fixed ? "fixed" : "auto"}}>{children}</table>
+    </div>
+  </div>
+);
+
+/** A table row that opens its panel on a click anywhere; the Open button keeps it reachable by keyboard. */
+export const OpenRow = ({on, open, children}: {on?: boolean; open?: () => void; children: React.ReactNode}) => (
+  <tr onClick={open} style={{borderTop: "1px solid #f3f5f8", cursor: "pointer", background: on ? "#f3f8fd" : "transparent"}}>{children}</tr>
+);
+export const OpenButton = ({open, label}: {open?: () => void; label: string}) => (
+  <button onClick={(e) => { e.stopPropagation(); open?.(); }} aria-label={label} style={{height: "30px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "12px", whiteSpace: "nowrap"}}>Open</button>
+);
+
+/** Visually hidden text for a screen reader (a column with buttons only). */
+export const SrOnly = ({children}: {children: React.ReactNode}) => (
+  <span style={{position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)"}}>{children}</span>
+);
+
+/** A side panel: dimmed page, the sheet from the right, a header, a scrolling body and a footer. */
+export function SidePanel({label, close, head, foot, children}: {label: string; close?: () => void; head: React.ReactNode; foot?: React.ReactNode; children: React.ReactNode}) {
+  return (
+    <>
+      <div onClick={close} aria-hidden="true" style={{position: "fixed", inset: "0", background: "rgba(10,37,80,.35)", zIndex: "50"}} />
+      <div role="dialog" aria-modal="true" aria-label={label} style={{position: "fixed", top: "0", right: "0", bottom: "0", width: "min(500px, 100vw)", background: "#fff", boxShadow: "-10px 0 40px rgba(0,64,126,.2)", zIndex: "51", display: "flex", flexDirection: "column", animation: "sa-slide .2s ease-out"}}>
+        <div style={{display: "flex", alignItems: "center", gap: "12px", padding: "18px 24px", borderBottom: "1px solid #eef2f6"}}>
+          <div style={{flex: "1", minWidth: "0"}}>{head}</div>
+          <button onClick={close} aria-label="Close" style={{width: "36px", height: "36px", border: "0", borderRadius: "50%", background: "#f7f9fb", cursor: "pointer", color: "#3b4a5c", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0"}}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div style={{flex: "1", overflow: "auto", padding: "20px 24px 28px", display: "flex", flexDirection: "column", gap: "12px"}}>{children}</div>
+        {foot ? <div style={{padding: "14px 24px", borderTop: "1px solid #eef2f6", display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap"}}>{foot}</div> : null}
+      </div>
+    </>
+  );
+}
+
+/** A panel section's heading, with an optional line under it. */
+export const PanelHeading = ({children, note}: {children: React.ReactNode; note?: string}) => (
+  <div style={{display: "flex", flexDirection: "column", gap: "2px", marginTop: "10px"}}>
+    <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "15px", fontWeight: "700", color: "#0A2550"}}>{children}</span>
+    {note ? <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.45"}}>{note}</span> : null}
+  </div>
+);
+
+/** The balance: confirmed and on hold, side by side, and when the next held points are decided. */
+export const Balance = ({confirmed, held, note}: {confirmed?: string; held?: string; note?: string}) => (
+  <div style={{display: "flex", flexDirection: "column", gap: "8px", padding: "16px", borderRadius: "14px", background: "#f3f8fd", border: "1px solid #e3edf8", flexShrink: "0"}}>
+    <div style={{display: "flex", gap: "24px"}}>
+      <div style={{display: "flex", flexDirection: "column", gap: "2px"}}><span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>Confirmed points</span><span style={{fontFamily: "'Rubik',sans-serif", fontSize: "28px", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(confirmed)}</span></div>
+      <div style={{display: "flex", flexDirection: "column", gap: "2px"}}><span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>On hold</span><span style={{fontFamily: "'Rubik',sans-serif", fontSize: "28px", fontWeight: "700", color: "#b35a0e", fontVariantNumeric: "tabular-nums"}}>{I(held)}</span></div>
+    </div>
+    {note ? <span style={{fontSize: "12px", color: "#647182"}}>{I(note)}</span> : null}
+  </div>
+);
+
+/** Label / value lines in one bordered box. */
+export const Facts = ({rows}: {rows: readonly {label: string; value: React.ReactNode}[]}) => (
+  <dl style={{margin: "0", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
+    {rows.map((r, i) => (
+      <div key={r.label} style={{display: "grid", gridTemplateColumns: "120px 1fr", gap: "12px", padding: "10px 14px", borderTop: i ? "1px solid #f3f5f8" : "0", alignItems: "baseline"}}>
+        <dt style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>{r.label}</dt>
+        <dd style={{margin: "0", fontSize: "14px", fontWeight: "600", color: "#17212e", lineHeight: "1.35", overflowWrap: "anywhere"}}>{r.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** A list of points lines (history, referrals): what, the details under it, the points on the right. */
+export const PointsList = ({rows, empty}: {rows?: readonly {rowKey?: string; label?: string; sub?: string; points?: string; color?: string}[]; empty?: string}) => (
+  empty ? <div style={{fontSize: "13px", color: "#647182", padding: "4px 0"}}>{I(empty)}</div> : <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
+    {list(rows).map((e, i) => (
+      <div key={e?.rowKey ?? i} style={{display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", borderTop: i ? "1px solid #f3f5f8" : "0"}}>
+        <span style={{flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px"}}>
+          <span style={{fontWeight: "700", color: "#0A2550", fontSize: "13px"}}>{I(e?.label)}</span>
+          <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.4", overflowWrap: "anywhere"}}>{I(e?.sub)}</span>
+        </span>
+        <span style={css(`font-family:'Rubik',sans-serif;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color: ${e?.color ?? ""}`)}>{I(e?.points)}</span>
+      </div>
+    ))}
+  </div>
+);
+
+/** An action button in its look: primary (filled), secondary (outlined) or danger (red outline). */
+export type ActLook = 'primary' | 'secondary' | 'danger' | 'go';
+export const ActButton = ({label, look, go}: {label: string; look: ActLook; go?: () => void}) => {
+  const s = look === 'primary' ? {bg: "#0D3B7A", fg: "#fff", bd: "#0D3B7A"} : look === 'go' ? {bg: "#1F8A3B", fg: "#fff", bd: "#1F8A3B"} : look === 'danger' ? {bg: "#fff", fg: "#b3261e", bd: "#e8b4b0"} : {bg: "#fff", fg: "#0D3B7A", bd: "#cfd8e3"};
+  return <button onClick={go} style={{height: "38px", padding: "0 16px", borderRadius: "999px", fontWeight: "700", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap", background: s.bg, color: s.fg, border: "1px solid " + s.bd}}>{label}</button>;
+};

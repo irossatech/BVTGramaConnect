@@ -15,11 +15,12 @@
 //   GET  /wallet/ and GET /app-config/  (My wallet in the profile menu: the Super Admin's own wallet, official wallet)
 // Nothing here shows a full email or number: the server sends the last 4 digits and a masked email only.
 import { ApiError } from "../api";
-import type { CitizenAccountRow, MyReferralRow, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
+import type { CitizenAccountRow, MyReferralRow, User, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
 import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
 import { accountTone, contactLine, entryKind, entryTone, findBody, heldProgress, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
+import type { ActLook } from "../ui/parts";
 
 const ACCOUNTS = '/admin/citizen-accounts/';
 const NAVY = '#0D3B7A', RED = '#b3261e', GREEN = '#1F8A3B';
@@ -46,6 +47,18 @@ export function loadWallet(h: ConsoleHost) {
   if (tab === 'accounts') loadPilot(h);
   // The Referrals pill's number, whatever tab opens first.
   if (tab !== 'referrals' && open.includes('referrals')) loadReferrals(h, 1);
+  loadSummary(h, open);
+}
+
+/** The overview cards' totals: one row of each list, for its count. Quiet on failure: the card shows a dash. */
+function loadSummary(h: ConsoleHost, open: Tab[]) {
+  const count = (url: string, query: Record<string, string | number>, key: keyof State['waSum']) =>
+    h.api.get<Paged<unknown>>(url, {...query, page_size: 1})
+      .then((d) => h.setState((s) => ({waSum: {...s.waSum, [key]: d.count || 0}})))
+      .catch((e: unknown) => { if (sessionEnded(e)) h.fail(e); });
+  if (open.includes('accounts')) void count(ACCOUNTS, {}, 'accounts');
+  if (open.includes('officials')) void count('/admin/official-wallets/', {}, 'officials');
+  if (open.includes('entries')) void count('/admin/wallet/entries/', {status: 'HELD'}, 'held');
 }
 
 function loadTab(h: ConsoleHost, tab: Tab) {
@@ -224,6 +237,13 @@ function loadPilot(h: ConsoleHost) {
 export function openAccount(h: ConsoleHost, a: CitizenAccountRow) {
   h.setState({waOpen: a, waHistory: [], waHistoryCount: 0, waBalance: null, waHistoryLoading: h.can('wallet.view_wallets')});
   loadHistory(h, a.id);
+  // An official's login name for Details (the wallet id is the user id). Quiet when the user cannot be read.
+  if (a.official) h.api.get<User>('/users/' + a.id + '/')
+    .then((u) => u.username && h.setState((s) => (s.waOpen?.id === a.id ? {waOpen: {...s.waOpen, username: u.username}} : null)))
+    .catch((e: unknown) => {
+      if (sessionEnded(e)) h.fail(e);
+      else h.setState((s) => (s.waOpen?.id === a.id ? {waOpen: {...s.waOpen, username: '—'}} : null));
+    });
 }
 
 export function loadHistory(h: ConsoleHost, id: string) {
@@ -428,11 +448,31 @@ function villageOptions(h: ConsoleHost) {
   return out.sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** "1 account" / "24 accounts", above a table. */
+const counted = (n: number, one: string, many: string) => n ? n.toLocaleString('en-IN') + ' ' + (n === 1 ? one : many) : '';
+
 const TAB_LABEL: Readonly<Record<Tab, string>> = {accounts: 'Accounts', officials: "Officials' wallets", referrals: 'Referrals', entries: 'Wallet entries'};
 const REF_TYPE_OPTS = [{id: '', label: 'Referred by: Anyone'}, {id: 'official', label: 'Referred by: Officials'}, {id: 'citizen', label: 'Referred by: Citizens'}] as const;
 const REF_TABS = [{id: 'PENDING', label: 'Pending'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'REJECTED', label: 'Not confirmed'}] as const;
 const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
 const ENTRY_STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'HELD', label: 'On hold'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'CANCELLED', label: 'Cancelled'}] as const;
+
+/** When a waiting referral is decided by the hourly job: "Decided automatically in 3 days" (today, tomorrow). */
+function dueWords(iso?: string | null): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return '';
+  const days = Math.ceil((t - Date.now()) / 86400000);
+  return days <= 0 ? 'Decided automatically today' : days === 1 ? 'Decided automatically tomorrow' : 'Decided automatically in ' + days + ' days';
+}
+
+/** A date without its time: "02 Dec". */
+const day = (h: ConsoleHost, iso?: string | null) => h.fmt(iso, false).replace(/\s+\d{1,2}:\d{2}$/, '');
+
+/** One side of a referral: the name as the server sends it, and under it the last 4 digits and (the inviter's) code. */
+function party<K extends 'referrer' | 'referee'>(k: K, p: ReferralRow['referrer']) {
+  const sub = [p.mobile_last4 ? maskLast4(p.mobile_last4) : 'No number', k === 'referrer' ? p.referral_code : ''].filter(Boolean).join(' · ');
+  return {[k]: p.name, [k + 'Sub']: sub} as {[P in K | `${K}Sub`]: string};
+}
 
 /** The Referrals and Wallet entries tabs' renderVals() values. */
 function referralsAndEntries(h: ConsoleHost) {
@@ -448,21 +488,25 @@ function referralsAndEntries(h: ConsoleHost) {
       h.setState({waRefQ: e.target.value});
       h.later('waRefs', () => loadReferrals(h, 1), 300);
     },
+    waRefInbox: s.waRefStatus === 'PENDING',
     waRefRows: s.waRefs.map((r) => {
-      const tone = referralTone(r.status), why = reasonWords(r.reason_key);
+      const tone = referralTone(r.status), why = r.status === 'REJECTED' && r.reason_key !== 'rejected' ? reasonWords(r.reason_key) : '';
       const can = (x: string) => canDecide && (r.allowed_actions || []).includes(x);
-      return {rowKey: r.id, referrer: r.referrer.name, referrerOfficial: !!r.referrer.is_official, multiplier: (r.reward_multiplier || 1) > 1 ? '× ' + r.reward_multiplier : '', referrerLast4: r.referrer.mobile_last4 ? maskLast4(r.referrer.mobile_last4) : 'No number', referrerCode: r.referrer.referral_code,
-        referee: r.referee.name, refereeLast4: r.referee.mobile_last4 ? maskLast4(r.referee.mobile_last4) : 'No number',
-        joined: h.fmt(r.pending_at, false), decideAfter: h.fmt(r.confirm_after, false),
-        statusLabel: tone.label + (r.status === 'REJECTED' && why ? ': ' + why : ''), sbg: tone.bg, scolor: tone.color,
-        decidedBy: r.decided_at ? (r.decided_by ? 'by ' + r.decided_by.name : 'by the hourly job') + ' · ' + h.fmt(r.decided_at, false) : '',
+      return {rowKey: r.id, ...party('referrer', r.referrer), referrerOfficial: !!r.referrer.is_official, multiplier: (r.reward_multiplier || 1) > 1 ? '× ' + r.reward_multiplier : '',
+        ...party('referee', r.referee),
+        joined: day(h, r.pending_at), decideAfter: day(h, r.confirm_after), due: dueWords(r.confirm_after),
+        statusLabel: tone.label, sbg: tone.bg, scolor: tone.color,
+        why: why ? why.charAt(0).toUpperCase() + why.slice(1) : '',
+        decidedBy: r.decided_at ? (r.decided_by ? r.decided_by.name : 'Hourly job') + ' · ' + day(h, r.decided_at) : '',
         comment: r.comment || '',
         canConfirm: can('confirm'), canReject: can('reject'),
         confirm: () => openDialog(h, 'confirm', {referral: r}), reject: () => openDialog(h, 'reject', {referral: r})};
     }),
+    waRefActs: s.waRefs.some((r) => canDecide && (r.allowed_actions || []).some((x) => x === 'confirm' || x === 'reject')),
     waRefEmpty: !s.waRefs.length,
     waRefEmptyText: s.waRefLoading ? 'Loading…' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waRefs ? LOAD_FAILED : s.waRefQ.trim() ? 'No referrals match “' + s.waRefQ.trim() + '”' : s.waRefStatus === 'PENDING' ? 'No referrals waiting' : 'No referrals here yet',
     waRefEmptyHint: s.waRefLoading ? '' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waRefs || s.waRefQ.trim() ? '' : 'Waiting referrals are decided by the hourly job when their hold ends. You may confirm or reject one earlier, with a comment.',
+    waRefCountText: counted(s.waRefCount, 'referral', 'referrals'),
     waRefPager: pager(s.waRefPage, s.waRefPages, (p) => loadReferrals(h, p)),
     exportRefs: () => exportWallet(h, 'referrals'), exportingRefs: s.exporting === 'wallet-referrals',
     waIsEntries: s.waTab === 'entries',
@@ -478,6 +522,9 @@ function referralsAndEntries(h: ConsoleHost) {
     }),
     waEntEmpty: !s.waEntries.length,
     waEntEmptyText: s.waEntLoading ? 'Loading…' : s.loadFailed.waEntries ? LOAD_FAILED : s.waEntKind || s.waEntStatus || s.waEntFrom || s.waEntTo ? 'No entries with these filters' : 'No wallet entries yet',
+    waEntCountText: counted(s.waEntCount, 'entry', 'entries'),
+    waEntFiltered: !!(s.waEntKind || s.waEntStatus || s.waEntFrom || s.waEntTo),
+    clearEntFilters: () => h.setState({waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: ''}, () => loadEntries(h, 1)),
     waEntPager: pager(s.waEntPage, s.waEntPages, (p) => loadEntries(h, p)),
     exportEntries: () => exportWallet(h, 'entries'), exportingEntries: s.exporting === 'wallet-entries',
   };
@@ -493,6 +540,15 @@ export function walletView(h: ConsoleHost) {
     ...referralsAndEntries(h),
     waTabs: open.map((t) => ({label: TAB_LABEL[t], count: t === 'referrals' ? s.waRefCounts.PENDING : undefined, on: s.waTab === t,
       go: () => h.setState({waTab: t, waOpen: null}, () => {
+        loadTab(h, t);
+        if (t === 'accounts' && !s.waPilot.length) loadPilot(h);
+      })})),
+    // The sections as pills with their numbers (2026-12-12, the status pills' look); a pill opens its section.
+    waCards: open.map((t) => ({
+      label: {accounts: 'Citizen accounts', officials: "Officials' wallets", referrals: 'Needs your decision', entries: 'Points on hold'}[t],
+      count: {accounts: s.waSum.accounts, officials: s.waSum.officials, referrals: s.waRefCounts.PENDING, entries: s.waSum.held}[t],
+      on: s.waTab === t,
+      go: () => h.setState({waTab: t, waOpen: null, ...(t === 'referrals' ? {waRefStatus: 'PENDING'} : t === 'entries' ? {waEntStatus: 'HELD'} : {})}, () => {
         loadTab(h, t);
         if (t === 'accounts' && !s.waPilot.length) loadPilot(h);
       })})),
@@ -518,6 +574,9 @@ export function walletView(h: ConsoleHost) {
     waEmpty: !s.waAccounts.length,
     waEmptyText: s.waLoading ? 'Loading…' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waAccounts ? LOAD_FAILED : s.waQ.trim() ? 'No accounts match “' + s.waQ.trim() + '”' : s.waStatus || s.waVillage ? 'No accounts with these filters' : 'No wallet accounts yet',
     waEmptyHint: s.waLoading ? '' : tooPersonalToSearch(s.waQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waAccounts || s.waQ.trim() ? '' : 'Citizens who open a wallet account in the app are listed here. Use “Find by mobile or email” for a caller.',
+    waCountText: counted(s.waCount, 'account', 'accounts'),
+    waFiltered: !!(s.waQ.trim() || s.waStatus || s.waVillage),
+    clearWaFilters: () => h.setState({waQ: '', waStatus: '', waVillage: ''}, () => loadAccounts(h, 1)),
     waPager: pager(s.waPage, s.waPages, (p) => loadAccounts(h, p)),
     // Officials' wallets (official wallet): each official's points; a row opens the same panel as a citizen's.
     waIsOfficials: s.waTab === 'officials',
@@ -538,6 +597,7 @@ export function walletView(h: ConsoleHost) {
     waOffEmpty: !s.waOff.length,
     waOffEmptyText: s.waOffLoading ? 'Loading…' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waOff ? LOAD_FAILED : s.waOffQ.trim() ? 'No officials match “' + s.waOffQ.trim() + '”' : s.waOffShow ? 'No officials with these filters' : 'No officials yet',
     waOffEmptyHint: s.waOffLoading ? '' : tooPersonalToSearch(s.waOffQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waOff || s.waOffQ.trim() || s.waOffShow ? '' : 'An official’s wallet opens once they confirm their email. They earn a multiple of the referral reward (Settings, Citizen wallet).',
+    waOffCountText: counted(s.waOffCount, 'official', 'officials'),
     waOffPager: pager(s.waOffPage, s.waOffPages, (p) => loadOfficials(h, p)),
   };
 }
@@ -545,19 +605,21 @@ export function walletView(h: ConsoleHost) {
 /** The account panel's renderVals() values (panels/CitizenAccountPanel.tsx). The same keys whether it is open or not. */
 export function walletPanelView(h: ConsoleHost) {
   const s = h.state, a = s.waOpen;
-  const act = (label: string, kind: WalletDialogKind, style: 'sec' | 'red' | 'green') => ({label,
-    bg: style === 'sec' ? '#fff' : style === 'red' ? RED : GREEN, color: style === 'sec' ? NAVY : '#fff', border: style === 'sec' ? '1px solid #cfd8e3' : '0',
+  // The panel's actions by purpose (2026-12-12): points, help after a call-back, and access (block, delete).
+  const act = (label: string, kind: WalletDialogKind, look: ActLook) => ({label, look,
     go: () => {
       if (a) openDialog(h, kind, {account: a});
     }});
   const allowed = new Set(a ? a.allowed_actions || [] : []);
-  const acts = [
-    ...(allowed.has('adjust') && h.can('wallet.adjust_points') ? [act('Adjust points', 'adjust', 'green')] : []),
-    ...(allowed.has('set_email') ? [act('Set new email', 'email', 'sec')] : []),
-    ...(allowed.has('release_mobile') ? [act('Remove mobile number', 'mobile', 'sec')] : []),
-    ...(allowed.has('block') ? [act('Block', 'block', 'red')] : []),
-    ...(allowed.has('unblock') ? [act('Unblock', 'unblock', 'green')] : []),
-    ...(allowed.has('delete') ? [act('Delete', 'delete', 'red')] : []),
+  const pointsActs = allowed.has('adjust') && h.can('wallet.adjust_points') ? [act('Adjust points', 'adjust', 'primary')] : [];
+  const helpActs = [
+    ...(allowed.has('set_email') ? [act('Set new email', 'email', 'secondary')] : []),
+    ...(allowed.has('release_mobile') ? [act('Remove mobile number', 'mobile', 'secondary')] : []),
+  ];
+  const accessActs = [
+    ...(allowed.has('unblock') ? [act('Unblock', 'unblock', 'go')] : []),
+    ...(allowed.has('block') ? [act('Block account', 'block', 'danger')] : []),
+    ...(allowed.has('delete') ? [act('Delete account', 'delete', 'danger')] : []),
   ];
   const bal = s.waBalance;
   const tone = accountTone(a ? a.status : 'active');
@@ -572,8 +634,8 @@ export function walletPanelView(h: ConsoleHost) {
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),
       mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : maskLast4(a.mobile_last4),
       mobileVerified: a.mobile_verified ? 'confirmed' : 'not confirmed yet', mobileOk: a.mobile_verified, email: a.email_hint || '—', emailVerified: a.email_verified ? 'confirmed' : 'not confirmed yet', emailOk: a.email_verified,
-      code: a.referral_code, joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at), deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),
-    waActs: acts,
+      code: a.referral_code, fullName: a.status === 'deleted' ? '—' : a.name, username: a.username || '', joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at), deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),
+    waPointsActs: pointsActs, waHelpActs: helpActs, waAccessActs: accessActs,
     waCanHistory: h.can('wallet.view_wallets'),
     waHist: s.waHistory.map((e) => entryLine(h, e)),
     waHistEmpty: !s.waHistory.length,

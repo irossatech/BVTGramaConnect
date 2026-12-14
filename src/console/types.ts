@@ -556,6 +556,8 @@ export interface CitizenAccountRow {
   allowed_actions: string[];
   /** Set by the console for an official's wallet opened from Officials' wallets (official wallet): their roles. */
   official?: { roles: string[] };
+  /** Set by the console for an official: their login name, from GET /users/{id}/ (2026-12-12). */
+  username?: string;
 }
 
 /** A row of GET /admin/official-wallets/ (official wallet; contract section 21, "Officials' wallets"). */

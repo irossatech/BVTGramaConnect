@@ -11,6 +11,17 @@ export default function ConfirmModal({ v }: { v: View }) {
       <div style={{position: "fixed", inset: "0", background: "rgba(10,37,80,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: "60"}}>
         <div role="dialog" aria-modal="true" aria-labelledby="gc-modal-title" aria-describedby="gc-modal-body" style={{width: "min(460px, calc(100vw - 32px))", background: "#fff", borderRadius: "16px", padding: "24px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: "0 20px 60px rgba(0,0,0,.25)", animation: "sa-fade .15s ease-out"}}>
           <div id="gc-modal-title" style={{fontFamily: "'Rubik',sans-serif", fontSize: "19px", fontWeight: "700", color: "#0A2550"}}>{I(v.modal?.title)}</div>
+          {list(v.modal?.facts).length ? <dl style={{margin: "0", border: "1px solid #eef2f6", borderRadius: "12px", overflow: "hidden"}}>
+              {list(v.modal?.facts).map((f, i) => (
+                <div key={f.label} style={{display: "grid", gridTemplateColumns: "96px 1fr", gap: "12px", padding: "9px 14px", borderTop: i ? "1px solid #f3f5f8" : "0", alignItems: "baseline"}}>
+                  <dt style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>{f.label}</dt>
+                  <dd style={{margin: "0", fontSize: "14px", fontWeight: "600", color: "#17212e", overflowWrap: "anywhere"}}>
+                    {f.value}
+                    {f.note ? <span style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", background: f.ok ? "#e4f4df" : "#fff0dc", color: f.ok ? "#1d7a33" : "#b35a0e"}}>{f.note}</span> : null}
+                  </dd>
+                </div>
+              ))}
+            </dl> : null}
           <div id="gc-modal-body" style={{fontSize: "14px", color: "#3b4a5c", lineHeight: "1.55"}}>{I(v.modal?.body)}</div>
           {v.modal?.hasSelect ? <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>
               <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>{I(v.modal?.selectLabel)}</span>
