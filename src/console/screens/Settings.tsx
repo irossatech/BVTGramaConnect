@@ -205,7 +205,7 @@ export default function Settings({ v }: { v: View }) {
             {v.stayErrSteps ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrSteps)}</span> : null}
             <span style={{display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap"}}>
               <input id="set-stay-add" type="text" inputMode="numeric" placeholder="Days" aria-label="Add a step, in active days" value={val(v.stayAdd, "")} onChange={v.onStayAdd} onKeyDown={(e) => { if (e.key === "Enter") v.addStayStep(); }} style={{width: "72px", height: "32px", padding: "0 10px", border: "1px solid " + (v.stayAddBad ? "#b3261e" : "#cfd8e3"), borderRadius: "10px", fontSize: "13px"}} />
-              <button type="button" onClick={v.addStayStep} disabled={!v.stayAdd || v.stayAddBad} style={{...pill("#0D3B7A"), opacity: !v.stayAdd || v.stayAddBad ? ".45" : "1"}}>Add step</button>
+              <button type="button" onClick={v.addStayStep} disabled={!v.stayAdd || v.stayAddBad || v.stayMultBad} style={{...pill("#0D3B7A"), opacity: !v.stayAdd || v.stayAddBad || v.stayMultBad ? ".45" : "1"}}>Add step</button>
               {v.stayAddHint ? <span aria-live="polite" style={{fontSize: "12px", color: v.stayAddBad ? "#b3261e" : "#647182"}}>{I(v.stayAddHint)}</span> : null}
             </span>
             <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "28px"}}>
@@ -213,7 +213,7 @@ export default function Settings({ v }: { v: View }) {
                 <label htmlFor="set-stay-mult" style={{flex: "1", minWidth: "0"}}>
                   <span style={name}>Multiplier</span>
                   <span style={help}>For Fill points and new steps: each step the step before times this, rounded to whole points. 1 to 5, up to 3 decimals (1.5, 1.25, 1.245).</span>
-                  {v.stayErrMult ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrMult)}</span> : null}
+                  {v.stayErrMult ? <span aria-live="polite" style={{...help, color: "#b3261e"}}>{I(v.stayErrMult)}</span> : null}
                 </label>
                 <input id="set-stay-mult" type="text" inputMode="decimal" value={val(v.stayMult, "")} onChange={v.onStayMult} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMult ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
               </div>
@@ -228,7 +228,7 @@ export default function Settings({ v }: { v: View }) {
             </div>
             <div style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", fontSize: "13px", color: "#0A2550", background: "#f6f9fc", borderRadius: "10px", padding: "10px 12px", lineHeight: "1.5"}}>
               <span style={{flex: "1", minWidth: "200px"}}>{I(v.stayCost)}{v.stayPaidMonth ? <span style={{display: "block", color: "#647182", fontSize: "12px"}}>{I(v.stayPaidMonth)}</span> : null}</span>
-              <button type="button" onClick={v.fillStay} disabled={v.stayEmpty} style={{...pill("#0D3B7A"), opacity: v.stayEmpty ? ".45" : "1"}}>{I(v.fillLabel)}</button>
+              <button type="button" onClick={v.fillStay} disabled={v.stayEmpty || v.stayMultBad} style={{...pill("#0D3B7A"), opacity: v.stayEmpty || v.stayMultBad ? ".45" : "1"}}>{I(v.fillLabel)}</button>
             </div>
           </div>
           <div style={{display: "flex", justifyContent: "flex-end", marginTop: "8px"}}>

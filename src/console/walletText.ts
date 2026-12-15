@@ -77,11 +77,13 @@ export function viewsText(views: number | null | undefined): { label: string; ar
   return { label: compactCount(n) + (n === 1 ? " view" : " views"), aria: "Seen by " + n.toLocaleString("en-IN") + (n === 1 ? " person" : " people") };
 }
 
-/** Days in months and days, 30 days a month (BVTGC-218): 7 → "7 days", 30 → "1 month", 45 → "1 month 15 days". */
+/** Days in months and days, 30 days a month (BVTGC-218): 7 → "7 days", 30 → "1 month", 45 → "1 month 15 days", 365 → "1 year". */
 export function daysLabel(days: number): string {
-  const m = Math.floor(days / 30), d = days % 30;
+  // From 12 months on, whole years and months only: 365 reads "1 year", not "12 months 5 days".
+  const months = Math.floor(days / 30), y = months >= 12 ? Math.floor(months / 12) : 0;
+  const m = y ? months % 12 : months, d = y ? 0 : days % 30;
   const part = (n: number, one: string) => n + " " + one + (n === 1 ? "" : "s");
-  return [m ? part(m, "month") : "", d || !m ? part(d, "day") : ""].filter(Boolean).join(" ");
+  return [y ? part(y, "year") : "", m ? part(m, "month") : "", d || !(y || m) ? part(d, "day") : ""].filter(Boolean).join(" ");
 }
 
 /** A stay-active bonus step's points: each step the step before × the multiplier, rounded to whole points, from the
@@ -107,6 +109,12 @@ export function multInput(raw: string): string {
 export function multError(s: string): string {
   if (s.trim() === "") return "Enter a number.";
   return /^\d(\.\d{1,3})?$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= 5 ? "" : "From 1 to 5, up to 3 decimals (1.25, 1.245).";
+}
+
+/** The multiplier's error while it is typed: none for an empty box or a number still being typed ("1."). */
+export function multLiveError(s: string): string {
+  const t = s.trim();
+  return t === "" || t.endsWith(".") ? "" : multError(t);
 }
 
 /** Active days, never mistaken for calendar days: "7 active days", "30 active days (≈ 1 month)" (BVTGC-218). */

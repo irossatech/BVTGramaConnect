@@ -6,7 +6,7 @@ import { ApiError } from "../api";
 import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary } from "../types";
 import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
 import type { ConsoleHost } from "./host";
-import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, stayTotal, stepPointsError } from "../walletText";
+import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError } from "../walletText";
 
 // Categories the design system has an icon for; any other category shows the "updates" icon.
 const CAT_ICONS: readonly ds.Category[] = ['announce', 'schemes', 'news', 'updates'];
@@ -253,6 +253,8 @@ function walletSettingsView(h: ConsoleHost) {
 function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
   const welcome = Number(w.welcome) || 0, mult = Math.min(5, Math.max(1, Number(w.stayMult) || 1)), max = Number(w.stayMax) || 0;
   const add = Number(w.stayAdd) || 0;
+  // A multiplier outside 1 to 5 is flagged as it is typed (not while still typing "1."); Fill points and Add step wait.
+  const multTyped = String(w.stayMult).trim(), multLive = multLiveError(multTyped), multBad = !!multLive;
   const addErr = w.stayAdd === '' ? '' : add < 1 || add > 3650 ? 'A day from 1 to 3,650.' : w.staySteps.some((x) => x.days === add) ? 'This day is already a step.' : w.staySteps.length >= 20 ? 'At most 20 steps.' : '';
   const reached = (days: number) => {
     const row = w.staySum?.steps.find((x) => x.days === days);
@@ -274,7 +276,7 @@ function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
     onStayAdd: (e: FieldChange) => setWallet(h, {stayAdd: e.target.value.replace(/[^0-9]/g, '').slice(0, 4)}),
     // A new step's points: the step before it × the multiplier (the welcome bonus before the first), capped. The others stay.
     addStayStep: () => {
-      if (!add || addErr) return;
+      if (!add || addErr || multBad) return;
       const before = w.staySteps.filter((x) => x.days < add).pop();
       const base = before ? Number(before.points) || 0 : welcome;
       const points = Math.max(1, Math.min(100000, max > 0 ? Math.min(Math.round(base * mult), max) : Math.round(base * mult)));
@@ -284,14 +286,16 @@ function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
     onStayMult: (e: FieldChange) => setWallet(h, {stayMult: multInput(e.target.value)}),
     stayMax: w.stayMax,
     onStayMax: (e: FieldChange) => setWallet(h, {stayMax: e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)}),
-    fillLabel: 'Fill points ×' + mult,
+    fillLabel: 'Fill points ×' + (multBad ? multTyped : mult),
+    stayMultBad: multBad,
     fillStay: () => {
+      if (multBad) return;
       const pts = fillPoints(welcome, w.staySteps.length, mult, max);
       setSteps(w.staySteps.map((x, i) => ({...x, points: pts[i]})));
     },
     stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen (welcome ' + welcome.toLocaleString('en-IN') + ' + all steps)',
     stayPaidMonth: w.staySum ? 'Paid this month: ' + w.staySum.points_this_month.toLocaleString('en-IN') + ' points' : '',
-    stayErrSteps: err.stay_bonus_steps || '', stayErrMult: err.stay_bonus_multiplier || '', stayErrMax: err.stay_bonus_max_points || '',
+    stayErrSteps: err.stay_bonus_steps || '', stayErrMult: err.stay_bonus_multiplier || multLive, stayErrMax: err.stay_bonus_max_points || '',
   };
 }
 

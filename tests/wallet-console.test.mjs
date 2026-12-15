@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTone, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, viewsText } from "../src/console/walletText.ts";
+import { accountTone, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, viewsText } from "../src/console/walletText.ts";
 
 test("a full number or email is never searched in a web address (BVTGC-161)", () => {
   for (const personal of ["9876543210", "+91 98765 43210", "98765-43210", "09876543210", "lakshmi@gmail.com", "@gmail", "ravi 9876543210"]) {
@@ -76,6 +76,11 @@ test("stay-active bonus: days in months and days, the step points and the previe
   assert.equal(daysLabel(45), "1 month 15 days");
   assert.equal(daysLabel(61), "2 months 1 day");
   assert.equal(daysLabel(180), "6 months");
+  assert.equal(daysLabel(359), "11 months 29 days");
+  assert.equal(daysLabel(365), "1 year", "from 12 months on, years: not 12 months 5 days");
+  assert.equal(daysLabel(400), "1 year 1 month");
+  assert.equal(daysLabel(545), "1 year 6 months");
+  assert.equal(daysLabel(730), "2 years");
   assert.equal(stayPoints(20, 2, 0, 1), 40);
   assert.equal(stayPoints(20, 2, 0, 3), 160);
   assert.equal(stayPoints(20, 1, 0, 5), 20);
@@ -85,6 +90,9 @@ test("stay-active bonus: days in months and days, the step points and the previe
   assert.equal(activeDaysLabel(7), "7 active days");
   assert.equal(activeDaysLabel(30), "30 active days (≈ 1 month)");
   assert.equal(activeDaysLabel(45), "45 active days (≈ 1 month 15 days)");
+  assert.equal(activeDaysLabel(365), "365 active days (≈ 1 year)");
+  assert.deepEqual(["", "1.", "1.5", "6", "5.5", "0.5", "2"].map(multLiveError).map(Boolean), [false, false, false, true, true, true, false],
+    "the multiplier is flagged as it is typed, not while a number is still being typed");
   assert.deepEqual(fillPoints(20, 4, 2, 0), [40, 80, 160, 320]);
   assert.deepEqual(fillPoints(20, 3, 3, 100), [60, 100, 100]);
   assert.deepEqual(fillPoints(0, 2, 2, 0), [1, 1], "a 0 welcome bonus still fills at least 1 point");
