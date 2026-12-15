@@ -473,8 +473,11 @@ export interface SettingsState {
   citizenPerDay: number | "";
   /** Banners per village on a citizen's Home, 0 = no limit; '' while the box is empty. */
   adsLimit: number | "";
-  /** Seconds of a video banner that count as a view, 3 to 5 (BVTGC-221). */
-  adViewSecs: number;
+  /** Seconds of a video banner that count as a view (BVTGC-221); '' while the box is empty. In the server's range
+   *  [adViewMin]..[adViewMax] (admin/settings/ `ad_video_view_seconds_min` / `_max`), 1 to 60 until it sends one. */
+  adViewSecs: number | "";
+  adViewMin: number;
+  adViewMax: number;
   langs: { te: boolean; en: boolean };
   templates: NotificationTemplate[];
   /** The citizen wallet (BVTGC-140), its server errors by field name (400 validation_error), and the mandal being added. */

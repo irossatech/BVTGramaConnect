@@ -185,3 +185,21 @@ export function contactLine(emailHint: string, last4: string, missing: boolean):
   const mobile = missing ? "No number" : last4 ? "XXXXXX" + last4 : "—";
   return [emailHint || "—", mobile].join(" · ");
 }
+
+/** Video view seconds and their range from admin/settings/; the range stays 1 to 60 until the server sends one. */
+export function viewRange(st: {ad_video_view_seconds?: number; ad_video_view_seconds_min?: number; ad_video_view_seconds_max?: number}, cur: {adViewMin: number; adViewMax: number}) {
+  const min = st.ad_video_view_seconds_min ?? cur.adViewMin;
+  const max = Math.max(min, st.ad_video_view_seconds_max ?? cur.adViewMax);
+  return {adViewMin: min, adViewMax: max, adViewSecs: Math.min(max, Math.max(min, st.ad_video_view_seconds ?? 3))};
+}
+
+/** What the box holds after typing: '' while empty, digits only, never above the top. */
+export function typedViewSecs(raw: string, max: number): number | "" {
+  const d = raw.replace(/[^0-9]/g, '').slice(0, 4);
+  return d === '' ? '' : Math.min(max, Number(d));
+}
+
+/** Save waits for a number inside the range. */
+export function viewSecsBad(v: {adViewSecs: number | ""; adViewMin: number; adViewMax: number}) {
+  return v.adViewSecs === '' || v.adViewSecs < v.adViewMin || v.adViewSecs > v.adViewMax;
+}

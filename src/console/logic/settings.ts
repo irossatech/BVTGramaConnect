@@ -6,7 +6,7 @@ import { ApiError } from "../api";
 import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary } from "../types";
 import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
 import type { ConsoleHost } from "./host";
-import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError } from "../walletText";
+import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError, typedViewSecs, viewRange, viewSecsBad } from "../walletText";
 
 // Categories the design system has an icon for; any other category shows the "updates" icon.
 const CAT_ICONS: readonly ds.Category[] = ['announce', 'schemes', 'news', 'updates'];
@@ -18,6 +18,7 @@ function setCategories(h: ConsoleHost, categories: Category[]) {
 
 /** The post categories for New post and the Posts filter, for every admin: the public list of switched-on categories
  *  (no permission needed, cached by the server, so fast). It never replaces the full list Settings loaded. */
+
 export function loadCategories(h: ConsoleHost) {
   return h.api.get<{key: string; name: string}[]>('/categories/').then((d) => {
     if (h.state.categories.some((c) => c.id)) return; // the full (Settings) list is already here
@@ -125,7 +126,7 @@ function loadStaySummary(h: ConsoleHost) {
 export function loadSettings(h: ConsoleHost) {
   loadAdminCategories(h);
   loadStaySummary(h);
-  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, adViewSecs: st.ad_video_view_seconds ?? 3, langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
+  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
   if (h.can('notifications.manage_templates')) h.api.get<ListOrPage<NotificationTemplate>>('/admin/notification-templates/').then((d) => {
     const templates = rows(d);
     h.setState((s) => ({settings: {...s.settings, templates}}));
@@ -371,13 +372,18 @@ export function settingsView(h: ConsoleHost) {
       const n = Number(s.settings.adsLimit) || 0;
       h.api.patch('/admin/settings/', {ads_banner_limit: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' banner' : ' banners') + ' per village' : 'Settings saved · no banner limit')).catch((e: unknown) => h.fail(e));
     },
-    // When a video banner counts as seen (BVTGC-221): 3 to 5 seconds watched; a picture counts at once.
+    // When a video banner counts as seen (BVTGC-221): typed or stepped, in the server's range; a picture counts at once.
     viewSecs: s.settings.adViewSecs,
-    canViewLess: s.settings.adViewSecs > 3, canViewMore: s.settings.adViewSecs < 5,
-    viewLess: () => h.setState((st) => ({settings: {...st.settings, adViewSecs: Math.max(3, st.settings.adViewSecs - 1)}})),
-    viewMore: () => h.setState((st) => ({settings: {...st.settings, adViewSecs: Math.min(5, st.settings.adViewSecs + 1)}})),
+    viewRange: s.settings.adViewMin + ' to ' + s.settings.adViewMax + ' seconds',
+    viewBad: viewSecsBad(s.settings),
+    canViewLess: (Number(s.settings.adViewSecs) || 0) > s.settings.adViewMin,
+    canViewMore: (Number(s.settings.adViewSecs) || 0) < s.settings.adViewMax,
+    viewLess: () => h.setState((st) => ({settings: {...st.settings, adViewSecs: Math.max(st.settings.adViewMin, (Number(st.settings.adViewSecs) || 0) - 1)}})),
+    viewMore: () => h.setState((st) => ({settings: {...st.settings, adViewSecs: Math.min(st.settings.adViewMax, Math.max(st.settings.adViewMin, (Number(st.settings.adViewSecs) || 0) + 1))}})),
+    onViewSecs: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, adViewSecs: typedViewSecs(e.target.value, st.settings.adViewMax)}})),
     saveViewSecs: () => {
-      const n = s.settings.adViewSecs;
+      if (viewSecsBad(s.settings)) return;
+      const n = Number(s.settings.adViewSecs);
       h.api.patch('/admin/settings/', {ad_video_view_seconds: n}).then(() => h.toast('Settings saved · a video view counts after ' + n + ' seconds')).catch((e: unknown) => h.fail(e));
     },
     onCitizenPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, citizenPerDay: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),

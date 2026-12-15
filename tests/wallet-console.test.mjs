@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTone, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, viewsText } from "../src/console/walletText.ts";
+import { accountTone, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, typedViewSecs, viewRange, viewSecsBad, viewsText } from "../src/console/walletText.ts";
 
 test("a full number or email is never searched in a web address (BVTGC-161)", () => {
   for (const personal of ["9876543210", "+91 98765 43210", "98765-43210", "09876543210", "lakshmi@gmail.com", "@gmail", "ravi 9876543210"]) {
@@ -121,4 +121,13 @@ test("the multiplier takes up to three decimal places, 1 to 5 (BVTGC-218)", () =
     ["Enter a number.", "", "", "", "", "", "", bad, bad, bad, bad, bad]);
   assert.deepEqual(fillPoints(20, 3, 1.25, 0), [25, 31, 39], "each step rounded from the one before");
   assert.deepEqual(fillPoints(100, 2, 1.245, 0), [125, 156]);
+});
+
+test("video view seconds follow the server's range, 1 to 60 until it sends one (BVTGC-221)", () => {
+  const def = {adViewMin: 1, adViewMax: 60};
+  assert.deepEqual(viewRange({ad_video_view_seconds: 45}, def), {adViewMin: 1, adViewMax: 60, adViewSecs: 45});
+  assert.deepEqual(viewRange({ad_video_view_seconds: 45, ad_video_view_seconds_min: 2, ad_video_view_seconds_max: 30}, def), {adViewMin: 2, adViewMax: 30, adViewSecs: 30});
+  assert.deepEqual(["", "7", "75", "12a", "0"].map((v) => typedViewSecs(v, 60)), ["", 7, 60, 12, 0]);
+  const r = {adViewMin: 2, adViewMax: 30};
+  assert.deepEqual(["", 0, 1, 2, 30, 31].map((n) => viewSecsBad({...r, adViewSecs: n})), [true, true, true, false, false, true]);
 });

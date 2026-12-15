@@ -105,17 +105,18 @@ export default function Settings({ v }: { v: View }) {
               <button onClick={v.saveAdsLimit} aria-label="Save banners per village" style={save}>Save</button>
             </div>
             <div style={rowLine}>
-              <span style={{flex: "1", minWidth: "0"}}>
+              <label htmlFor="set-view" style={{flex: "1", minWidth: "0"}}>
                 <span style={name}>A video view counts after</span>
                 <span style={help}>Seconds a citizen watches a video banner before it counts as seen. A picture counts as soon as it shows. Each phone counts once per banner.</span>
-              </span>
+                <span id="set-view-range" style={{...help, fontWeight: "700", color: v.viewBad ? "#b3261e" : help.color}}>{I(v.viewRange)}</span>
+              </label>
               <span style={stepper}>
                 <button type="button" onClick={v.viewLess} disabled={!v.canViewLess} aria-label="One second less" style={{...stepBtn, opacity: v.canViewLess ? "1" : ".35", cursor: v.canViewLess ? "pointer" : "default"}}>−</button>
-                <output aria-live="polite" style={{...num, display: "flex", alignItems: "center", justifyContent: "center"}}>{I(v.viewSecs)}</output>
+                <input id="set-view" type="text" inputMode="numeric" value={val(v.viewSecs, "")} onChange={v.onViewSecs} aria-describedby="set-view-range" aria-invalid={v.viewBad} style={num} />
                 <button type="button" onClick={v.viewMore} disabled={!v.canViewMore} aria-label="One second more" style={{...stepBtn, opacity: v.canViewMore ? "1" : ".35", cursor: v.canViewMore ? "pointer" : "default"}}>+</button>
               </span>
               <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>s</span>
-              <button onClick={v.saveViewSecs} aria-label="Save video view seconds" style={save}>Save</button>
+              <button onClick={v.saveViewSecs} disabled={v.viewBad} aria-label="Save video view seconds" style={{...save, opacity: v.viewBad ? ".45" : "1", cursor: v.viewBad ? "default" : "pointer"}}>Save</button>
             </div>
           </section>
           <section style={{...card, flex: "1"}} aria-labelledby="set-langs">

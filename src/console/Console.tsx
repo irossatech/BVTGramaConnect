@@ -78,7 +78,7 @@ export default class Component extends React.Component<Props, State> {
     waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
     dash: null, dashPeople: null, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, categories: [],
-    settings: {escalation: 24, citizenPerDay: 5, adsLimit: 0, adViewSecs: 3, langs: {te: true, en: true}, templates: [],
+    settings: {escalation: 24, citizenPerDay: 5, adsLimit: 0, adViewSecs: 3, adViewMin: 1, adViewMax: 60, langs: {te: true, en: true}, templates: [],
       wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, hold: 7, active: 2, perMonth: 30, perPhone: 3, officialPerMonth: null, officialMultiplier: null, stayOn: true, staySteps: [7, 15, 30, 60, 90, 180].map((days, i) => ({days, points: 20 * 2 ** (i + 1)})), stayMult: '2', stayMax: 2000, stayAdd: '', staySum: null}, walletErr: {}, walletPick: ''},
     modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null, loadFailed: {}, authBusy: false,
   };

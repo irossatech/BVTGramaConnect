@@ -691,6 +691,8 @@ export interface WalletSettings {
   stay_bonus_steps?: StayStep[];
   stay_bonus_multiplier?: number;
   stay_bonus_max_points?: number;
-  /** A video banner counts a view after this many seconds watched, 3 to 5 (BackEnd BVTGC-220). */
+  /** A video banner counts a view after this many seconds watched (BackEnd BVTGC-220), within the range below. */
   ad_video_view_seconds?: number;
+  ad_video_view_seconds_min?: number;
+  ad_video_view_seconds_max?: number;
 }
