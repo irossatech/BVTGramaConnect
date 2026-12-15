@@ -1,6 +1,7 @@
 // Sponsored banners page (sidebar "Sponsored banners") and its form: the Super Admin's banners at the top of
 // citizens' Home. Moved out of Console.tsx unchanged (audit WEB-ARCH-001).
 // Calls GET/POST/PATCH/DELETE /admin/ads/ (.claude/api.md).
+import { viewsText } from "../walletText";
 import { ApiError } from "../api";
 import type { Ad, ListOrPage } from "../types";
 import { imageWidth, isStatus, pickFile, rows, type AdErrors, type AdForm, type AdStatus, type FieldChange, type Tone } from "../model";
@@ -214,7 +215,7 @@ export function adsView(h: ConsoleHost) {
       return {rowKey: String(a.id), sel: s.adSel.includes(a.id), toggleSel: () => h.toggleSel('adSel', a.id), title: a.title, image: a.image, isVideo: !!a.video,
         // A frame one second in: the server's poster is a plain grey placeholder while it has no ffmpeg.
         frame: a.video ? a.video + '#t=1' : '', area: !ar || ar.level === 'STATE' ? 'Every village' : ar.name + ' ' + ar.level.toLowerCase(),
-        dates: adDates(a), status: S.label, sbg: S.bg, scolor: S.color, dim: k === 'live' ? 1 : .55, canToggle: k !== 'ended', on: !!a.is_active, toggle: () => toggleAd(h, a), open: () => openAd(h, a)};
+        dates: adDates(a), views: viewsText(a.views), status: S.label, sbg: S.bg, scolor: S.color, dim: k === 'live' ? 1 : .55, canToggle: k !== 'ended', on: !!a.is_active, toggle: () => toggleAd(h, a), open: () => openAd(h, a)};
     }),
   };
 }
@@ -247,7 +248,7 @@ export function adFormView(h: ConsoleHost) {
       const d = s.geo.find((x) => String(x.id) === f.d);
       const m = d && d.mandals.find((x) => String(x.id) === f.m);
       const v = m && m.villages.find((x) => String(x.id) === f.v);
-      return {...f, title_: f.id ? 'Edit banner' : 'New banner', saveLabel: f.saving ? (f.vfile ? 'Uploading…' : 'Saving…') : f.id ? 'Save' : 'Publish', isEdit: !!f.id,
+      return {...f, title_: f.id ? 'Edit banner' : 'New banner', views: f.id ? viewsText(s.ads.find((a) => a.id === f.id)?.views) : null, saveLabel: f.saving ? (f.vfile ? 'Uploading…' : 'Saving…') : f.id ? 'Save' : 'Publish', isEdit: !!f.id,
         del: () => {
           const ad = s.ads.find((a) => a.id === f.id);
           if (ad) deleteAd(h, ad);

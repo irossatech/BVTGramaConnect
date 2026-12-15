@@ -104,6 +104,19 @@ export default function Settings({ v }: { v: View }) {
               <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>{Number(v.settings?.adsLimit) === 0 ? "none" : "max"}</span>
               <button onClick={v.saveAdsLimit} aria-label="Save banners per village" style={save}>Save</button>
             </div>
+            <div style={rowLine}>
+              <span style={{flex: "1", minWidth: "0"}}>
+                <span style={name}>A video view counts after</span>
+                <span style={help}>Seconds a citizen watches a video banner before it counts as seen. A picture counts as soon as it shows. Each phone counts once per banner.</span>
+              </span>
+              <span style={stepper}>
+                <button type="button" onClick={v.viewLess} disabled={!v.canViewLess} aria-label="One second less" style={{...stepBtn, opacity: v.canViewLess ? "1" : ".35", cursor: v.canViewLess ? "pointer" : "default"}}>−</button>
+                <output aria-live="polite" style={{...num, display: "flex", alignItems: "center", justifyContent: "center"}}>{I(v.viewSecs)}</output>
+                <button type="button" onClick={v.viewMore} disabled={!v.canViewMore} aria-label="One second more" style={{...stepBtn, opacity: v.canViewMore ? "1" : ".35", cursor: v.canViewMore ? "pointer" : "default"}}>+</button>
+              </span>
+              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>s</span>
+              <button onClick={v.saveViewSecs} aria-label="Save video view seconds" style={save}>Save</button>
+            </div>
           </section>
           <section style={{...card, flex: "1"}} aria-labelledby="set-langs">
             <span id="set-langs" style={title}>Languages</span>
@@ -165,6 +178,58 @@ export default function Settings({ v }: { v: View }) {
                 </div>
               </React.Fragment>
             ))}
+          </div>
+          <div style={{...rowLine, flexDirection: "column", alignItems: "stretch", gap: "10px"}}>
+            <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
+              <span style={{...name, flex: "1"}}>Stay-active bonus</span>
+              <span style={{fontSize: "13px", color: "#3b4a5c"}}>{v.stayOn ? "On" : "Paused"}</span>
+              <Switch on={v.stayOn} onClick={v.toggleStay} label="Stay-active bonus on" />
+            </div>
+            <span style={{...help, marginTop: "-6px"}}>Extra points for a citizen who joined with an invite code, after this many active days (days they opened the app; 30 active days is not a calendar month). Each step has its own points: adding or removing a step never changes the others. Paid steps never change. While paused, days still count and due steps are paid when it is back on.</span>
+            <div role="table" aria-label="Bonus steps" style={{display: "flex", flexDirection: "column", border: "1px solid #eef2f6", borderRadius: "10px"}}>
+              {v.stayEmpty ? <span style={{fontSize: "13px", color: "#647182", padding: "12px"}}>No steps</span> : null}
+              {list(v.stayRows).map((_r, _i1) => (
+                <React.Fragment key={_i1}>
+                  <div role="row" style={{display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px", borderTop: _i1 ? "1px solid #f3f5f8" : "0"}}>
+                    <span role="cell" style={{flex: "1", minWidth: "0", fontSize: "13.5px", fontWeight: "700", color: "#0A2550"}}>{I(_r.label)}</span>
+                    <span role="cell" style={{fontSize: "12px", color: "#647182", width: "96px", textAlign: "right"}}>{I(_r.reached)}</span>
+                    <span role="cell" style={{display: "inline-flex", alignItems: "center", gap: "6px"}}>
+                      <input type="text" inputMode="numeric" aria-label={"Points for " + _r.label} value={val<number | "">(_r.points, "")} onChange={_r.onPoints} style={{...num, width: "80px", height: "34px", border: "1px solid " + (_r.bad ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+                      <span style={{fontSize: "12px", color: "#647182"}}>points</span>
+                    </span>
+                    <button type="button" onClick={_r.remove} aria-label={"Remove the " + _r.label + " step"} style={{width: "28px", height: "28px", border: "0", borderRadius: "50%", background: "transparent", color: "#0D3B7A", cursor: "pointer", fontSize: "14px", lineHeight: "1"}}>✕</button>
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+            {v.stayErrSteps ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrSteps)}</span> : null}
+            <span style={{display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap"}}>
+              <input id="set-stay-add" type="text" inputMode="numeric" placeholder="Days" aria-label="Add a step, in active days" value={val(v.stayAdd, "")} onChange={v.onStayAdd} onKeyDown={(e) => { if (e.key === "Enter") v.addStayStep(); }} style={{width: "72px", height: "32px", padding: "0 10px", border: "1px solid " + (v.stayAddBad ? "#b3261e" : "#cfd8e3"), borderRadius: "10px", fontSize: "13px"}} />
+              <button type="button" onClick={v.addStayStep} disabled={!v.stayAdd || v.stayAddBad} style={{...pill("#0D3B7A"), opacity: !v.stayAdd || v.stayAddBad ? ".45" : "1"}}>Add step</button>
+              {v.stayAddHint ? <span aria-live="polite" style={{fontSize: "12px", color: v.stayAddBad ? "#b3261e" : "#647182"}}>{I(v.stayAddHint)}</span> : null}
+            </span>
+            <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "28px"}}>
+              <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
+                <label htmlFor="set-stay-mult" style={{flex: "1", minWidth: "0"}}>
+                  <span style={name}>Multiplier</span>
+                  <span style={help}>For Fill points and new steps: each step the step before times this, rounded to whole points. 1 to 5, up to 3 decimals (1.5, 1.25, 1.245).</span>
+                  {v.stayErrMult ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrMult)}</span> : null}
+                </label>
+                <input id="set-stay-mult" type="text" inputMode="decimal" value={val(v.stayMult, "")} onChange={v.onStayMult} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMult ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+              </div>
+              <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
+                <label htmlFor="set-stay-max" style={{flex: "1", minWidth: "0"}}>
+                  <span style={name}>Most points per step</span>
+                  <span style={help}>For Fill points and new steps. 0 means no limit.</span>
+                  {v.stayErrMax ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrMax)}</span> : null}
+                </label>
+                <input id="set-stay-max" type="text" inputMode="numeric" value={val<number | "">(v.stayMax, "")} onChange={v.onStayMax} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMax ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+              </div>
+            </div>
+            <div style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", fontSize: "13px", color: "#0A2550", background: "#f6f9fc", borderRadius: "10px", padding: "10px 12px", lineHeight: "1.5"}}>
+              <span style={{flex: "1", minWidth: "200px"}}>{I(v.stayCost)}{v.stayPaidMonth ? <span style={{display: "block", color: "#647182", fontSize: "12px"}}>{I(v.stayPaidMonth)}</span> : null}</span>
+              <button type="button" onClick={v.fillStay} disabled={v.stayEmpty} style={{...pill("#0D3B7A"), opacity: v.stayEmpty ? ".45" : "1"}}>{I(v.fillLabel)}</button>
+            </div>
           </div>
           <div style={{display: "flex", justifyContent: "flex-end", marginTop: "8px"}}>
             <button onClick={v.saveWallet} style={save}>Save wallet settings</button>

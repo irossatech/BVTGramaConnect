@@ -17,7 +17,7 @@
 import { ApiError } from "../api";
 import type { CitizenAccountRow, MyReferralRow, User, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
 import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
-import { accountTone, contactLine, entryKind, entryTone, findBody, heldProgress, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
+import { accountTone, activeDaysLabel, contactLine, entryKind, entryTone, findBody, heldProgress, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
 import type { ActLook } from "../ui/parts";
@@ -454,7 +454,7 @@ const counted = (n: number, one: string, many: string) => n ? n.toLocaleString('
 const TAB_LABEL: Readonly<Record<Tab, string>> = {accounts: 'Accounts', officials: "Officials' wallets", referrals: 'Referrals', entries: 'Wallet entries'};
 const REF_TYPE_OPTS = [{id: '', label: 'Referred by: Anyone'}, {id: 'official', label: 'Referred by: Officials'}, {id: 'citizen', label: 'Referred by: Citizens'}] as const;
 const REF_TABS = [{id: 'PENDING', label: 'Pending'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'REJECTED', label: 'Not confirmed'}] as const;
-const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
+const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'STAY_BONUS', label: 'Stay-active bonus'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
 const ENTRY_STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'HELD', label: 'On hold'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'CANCELLED', label: 'Cancelled'}] as const;
 
 /** When a waiting referral is decided by the hourly job: "Decided automatically in 3 days" (today, tomorrow). */
@@ -634,7 +634,9 @@ export function walletPanelView(h: ConsoleHost) {
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),
       mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : maskLast4(a.mobile_last4),
       mobileVerified: a.mobile_verified ? 'confirmed' : 'not confirmed yet', mobileOk: a.mobile_verified, email: a.email_hint || '—', emailVerified: a.email_verified ? 'confirmed' : 'not confirmed yet', emailOk: a.email_verified,
-      code: a.referral_code, fullName: a.status === 'deleted' ? '—' : a.name, username: a.username || '', joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at), deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),
+      code: a.referral_code, fullName: a.status === 'deleted' ? '—' : a.name, username: a.username || '', joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at),
+      // BVTGC-218: all-time days the app was opened, in months and days; '—' until the server sends it (BVTGC-217).
+      activeFor: a.active_days_total != null ? activeDaysLabel(a.active_days_total) : '— active days', deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),
     waPointsActs: pointsActs, waHelpActs: helpActs, waAccessActs: accessActs,
     waCanHistory: h.can('wallet.view_wallets'),
     waHist: s.waHistory.map((e) => entryLine(h, e)),
@@ -650,7 +652,7 @@ function entryLine(h: ConsoleHost, e: WalletEntryRow) {
   const who = e.kind === 'ADJUSTMENT' && e.created_by ? ' · by ' + e.created_by.name : '';
   // On hold: the friend's active days and the expected day, when the server sends them (backend plan #21).
   const held = e.status === 'HELD' ? [heldProgress(e), e.release_at ? 'expected ' + h.fmt(e.release_at, false) : ''] : [];
-  return {rowKey: e.id, label: entryKind(e.kind) + who, sub: [et.label, ...held, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
+  return {rowKey: e.id, label: entryKind(e.kind) + (e.kind === 'STAY_BONUS' && e.reason_key ? ' · ' + reasonWords(e.reason_key) : '') + who, sub: [et.label, ...held, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
     points: signed(e.points), color: e.status === 'CANCELLED' ? '#9aa6b2' : e.status === 'HELD' ? '#b35a0e' : e.points < 0 ? RED : GREEN};
 }
 

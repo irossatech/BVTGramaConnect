@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTone, contactLine, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, tooPersonalToSearch } from "../src/console/walletText.ts";
+import { accountTone, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, viewsText } from "../src/console/walletText.ts";
 
 test("a full number or email is never searched in a web address (BVTGC-161)", () => {
   for (const personal of ["9876543210", "+91 98765 43210", "98765-43210", "09876543210", "lakshmi@gmail.com", "@gmail", "ravi 9876543210"]) {
@@ -67,4 +67,50 @@ test("held points show the friend's active days only when the server sends them 
   assert.equal(heldProgress({active_days: 3, active_days_needed: 2}), "2 of 2 active days");
   assert.equal(heldProgress({active_days: 0, active_days_needed: 0}), "");
   assert.equal(heldProgress({}), "");
+});
+
+test("stay-active bonus: days in months and days, the step points and the preview (BVTGC-218)", () => {
+  assert.equal(daysLabel(1), "1 day");
+  assert.equal(daysLabel(7), "7 days");
+  assert.equal(daysLabel(30), "1 month");
+  assert.equal(daysLabel(45), "1 month 15 days");
+  assert.equal(daysLabel(61), "2 months 1 day");
+  assert.equal(daysLabel(180), "6 months");
+  assert.equal(stayPoints(20, 2, 0, 1), 40);
+  assert.equal(stayPoints(20, 2, 0, 3), 160);
+  assert.equal(stayPoints(20, 1, 0, 5), 20);
+  assert.equal(stayPoints(20, 2, 100, 3), 100);
+  assert.equal(stayPoints(20, 5, 0, 40) <= Number.MAX_SAFE_INTEGER, true, "no cap never runs past a safe number");
+  assert.equal(activeDaysLabel(1), "1 active day");
+  assert.equal(activeDaysLabel(7), "7 active days");
+  assert.equal(activeDaysLabel(30), "30 active days (≈ 1 month)");
+  assert.equal(activeDaysLabel(45), "45 active days (≈ 1 month 15 days)");
+  assert.deepEqual(fillPoints(20, 4, 2, 0), [40, 80, 160, 320]);
+  assert.deepEqual(fillPoints(20, 3, 3, 100), [60, 100, 100]);
+  assert.deepEqual(fillPoints(0, 2, 2, 0), [1, 1], "a 0 welcome bonus still fills at least 1 point");
+  assert.deepEqual(fillPoints(20, 1, 5, 0), [100]);
+  assert.deepEqual(fillPoints(20, 4, 1.5, 0), [30, 45, 68, 102], "a decimal multiplier: each step rounded from the one before");
+  assert.deepEqual(fillPoints(20, 3, 2.4, 100), [48, 100, 100]);
+  assert.equal(fillPoints(1000, 20, 5, 0).every((p) => p <= 100000), true, "never above the server's 100,000");
+  assert.equal(stayTotal(20, [40, 80, "", 160]), 300);
+  assert.deepEqual(["", 0, 1, 100000, 100001].map(stepPointsError), ["Enter points.", "1 to 100,000 points.", "", "", "1 to 100,000 points."]);
+  assert.equal(reasonWords("stay_30"), "30 active days (≈ 1 month)");
+  assert.equal(entryKind("STAY_BONUS"), "Stay-active bonus");
+});
+
+test("banner views: short Indian-style counts and the pill's words (BVTGC-221)", () => {
+  assert.deepEqual([0, 999, 1240, 12400, 99999, 150000, 1234567, 25000000].map(compactCount), ["0", "999", "1.2K", "12K", "99K", "1.5L", "12L", "2.5Cr"]);
+  assert.deepEqual(viewsText(1240), { label: "1.2K views", aria: "Seen by 1,240 people" });
+  assert.deepEqual(viewsText(1), { label: "1 view", aria: "Seen by 1 person" });
+  assert.deepEqual(viewsText(undefined), { label: "No views yet", aria: "No views yet" });
+});
+
+test("the multiplier takes up to three decimal places, 1 to 5 (BVTGC-218)", () => {
+  assert.deepEqual(["2", "1.5", "1.25", "1.245", "1.2456", "1..25", "a3.6", "25", "."].map(multInput),
+    ["2", "1.5", "1.25", "1.245", "1.245", "1.25", "3.6", "2", "."]);
+  const bad = "From 1 to 5, up to 3 decimals (1.25, 1.245).";
+  assert.deepEqual(["", "1", "1.5", "1.25", "1.245", "5", "5.000", "0.5", "5.001", "1.2345", "1.", "."].map(multError),
+    ["Enter a number.", "", "", "", "", "", "", bad, bad, bad, bad, bad]);
+  assert.deepEqual(fillPoints(20, 3, 1.25, 0), [25, 31, 39], "each step rounded from the one before");
+  assert.deepEqual(fillPoints(100, 2, 1.245, 0), [125, 156]);
 });

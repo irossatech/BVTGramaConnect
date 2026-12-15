@@ -30,6 +30,7 @@ export default function Ads({ v }: { v: View }) {
                 <span style={{display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap"}}>
                   <span style={{fontWeight: "700", color: "#0A2550", fontSize: "14.5px"}}>{I(_a?.title)}</span>
                   <span style={css(`padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;background: ${_a?.sbg ?? ""};color: ${_a?.scolor ?? ""}`)}>{I(_a?.status)}</span>
+                  <span aria-label={_a?.views.aria} style={{display: "inline-flex", alignItems: "center", gap: "5px", padding: "2px 9px", borderRadius: "999px", fontSize: "11.5px", fontWeight: "700", whiteSpace: "nowrap", background: "#eef4fb", color: "#0D3B7A"}}><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg><span aria-hidden="true">{I(_a?.views.label)}</span></span>
                 </span>
                 <span style={{fontSize: "13px", color: "#3b4a5c"}}>{I(_a?.area)}</span>
                 <span style={{fontSize: "12px", color: "#647182"}}>{I(_a?.dates)}</span>

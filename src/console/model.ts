@@ -6,7 +6,7 @@ import type {
   Actor, Ad, AdminContact, AdminContactType, Area, AreaLevel, AuditEntry, CatalogItem, Category, ContactImportError, ContactMessage, ContactTypeRef, Dashboard, GeoState,
   ConsoleNotification, ListOrPage, Me, Media, NotificationTemplate, Post, PostCitizen, PostEvent,
   ReportActivity, ReportDistrict, ReportReviewTime, ReportSummary, ReviewAction, RoleAssignment, ServiceRequest, BlockedCitizenRow, CitizenBlock,
-  CitizenAccountRow, MyReferralRow, OfficialWalletRow, ReferralRow, WalletEntryRow, WalletSummary } from "./types";
+  CitizenAccountRow, MyReferralRow, OfficialWalletRow, ReferralRow, StaySummary, WalletEntryRow, WalletSummary } from "./types";
 // ---- the console's own shapes (API data mapped for the markup) ----
 
 export type Props = Record<string, never>;
@@ -456,6 +456,15 @@ export interface WalletForm {
   officialPerMonth: number | "" | null;
   /** Officials' reward multiplier (2026-12-12; was fixed at 2); null while the server does not have it. */
   officialMultiplier: number | "" | null;
+  /** Stay-active bonus (BVTGC-218): on/off; the steps (sorted by days, points '' while the box is empty); the Fill
+   *  points multiplier (1 to 5) and cap (0 = none); the days being added; and the server's summary (null until it has one). */
+  stayOn: boolean;
+  staySteps: {days: number; points: number | ""}[];
+  /** As typed: 1 to 5, one decimal place ("1.5"). */
+  stayMult: string;
+  stayMax: number | "";
+  stayAdd: string;
+  staySum: StaySummary | null;
 }
 
 export interface SettingsState {
@@ -464,6 +473,8 @@ export interface SettingsState {
   citizenPerDay: number | "";
   /** Banners per village on a citizen's Home, 0 = no limit; '' while the box is empty. */
   adsLimit: number | "";
+  /** Seconds of a video banner that count as a view, 3 to 5 (BVTGC-221). */
+  adViewSecs: number;
   langs: { te: boolean; en: boolean };
   templates: NotificationTemplate[];
   /** The citizen wallet (BVTGC-140), its server errors by field name (400 validation_error), and the mandal being added. */

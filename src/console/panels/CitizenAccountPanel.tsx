@@ -21,7 +21,7 @@ export default function CitizenAccountPanel({ v }: { v: View }) {
           <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "18px", fontWeight: "700", color: "#0A2550"}}>{I(w?.name)}</span>
           <Tone label={w?.statusLabel} bg={w?.sbg} color={w?.scolor} />
         </div>
-        <div style={{fontSize: "12px", color: "#647182", marginTop: "2px"}}>{w?.official ? <>{"Official · "}{I(w?.roles)}</> : <>{"Joined "}{I(w?.joined)}{" · last active "}{I(w?.lastActive)}</>}</div>
+        <div style={{fontSize: "12px", color: "#647182", marginTop: "2px"}}>{w?.official ? <>{"Official · "}{I(w?.roles)}</> : <>{"Joined "}{I(w?.joined)}{" · last active "}{I(w?.lastActive)}{" · "}{I(w?.activeFor)}</>}</div>
       </>}
       foot={list(v.waPointsActs).length ? <><Acts items={v.waPointsActs} /><span style={{flex: "1"}} /><ActButton label="Close" look="secondary" go={v.closeWa} /></> : <><span style={{flex: "1"}} /><ActButton label="Close" look="secondary" go={v.closeWa} /></>}>
       {w?.deleted ? <div style={{background: "#eef2f6", color: "#3b4a5c", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", lineHeight: "1.45"}}>{"Deleted on "}{I(w?.deletedOn)}{". The name, email and number were removed; the wallet history stays."}</div>

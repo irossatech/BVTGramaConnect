@@ -341,6 +341,8 @@ export interface ReportActivity {
   discarded: number;
   avg_review_hours: number | null;
   last_active_at: string | null;
+  /** Days the app was opened with the account, all time (BVTGC-217); missing on an older server. */
+  active_days_total?: number | null;
 }
 
 // ---- settings ----
@@ -528,6 +530,8 @@ export interface Ad {
   starts_on: string | null;
   ends_on: string | null;
   is_active: boolean;
+  /** People (phones) who saw it, each once (BackEnd BVTGC-220); missing on an older server. */
+  views?: number | null;
 }
 
 // ---- citizen wallet (BackEnd docs/api-contract.md, section 21, the Super Admin table) ----
@@ -551,6 +555,8 @@ export interface CitizenAccountRow {
   status: "active" | "blocked" | "deleted";
   created_at: string;
   last_active_at: string | null;
+  /** Days the app was opened with the account, all time (BVTGC-217); missing on an older server. */
+  active_days_total?: number | null;
   deleted_at: string | null;
   /** set_email, release_mobile, block or unblock, delete, and adjust for holders of wallet.adjust_points. */
   allowed_actions: string[];
@@ -615,7 +621,7 @@ export interface ReferralRow {
 export interface WalletEntryRow {
   id: string;
   points: number;
-  kind: "REFERRAL_REWARD" | "WELCOME_BONUS" | "ADJUSTMENT";
+  kind: "REFERRAL_REWARD" | "WELCOME_BONUS" | "ADJUSTMENT" | "STAY_BONUS";
   status: "HELD" | "CONFIRMED" | "CANCELLED";
   reason_key: string | null;
   /** The reason's words in English (the console asks in English), or the Super Admin's own text. */
@@ -653,6 +659,18 @@ export interface WalletSummary {
   next_release_at: string | null;
 }
 
+/** One stay-active bonus step (BVTGC-217): after this many active days, these points. */
+export interface StayStep {
+  days: number;
+  points: number;
+}
+
+/** GET /admin/wallet/stay-bonus/summary/ (BVTGC-217): citizens who reached each step, points paid this India month. */
+export interface StaySummary {
+  steps: { days: number; citizens: number }[];
+  points_this_month: number;
+}
+
 /** GET /admin/settings/: the citizen wallet's eight settings (BVTGC-129). */
 export interface WalletSettings {
   wallet_enabled?: boolean;
@@ -667,4 +685,12 @@ export interface WalletSettings {
   /** An official's reward = this × referral_reward_points (BackEnd, 2026-12-12). */
   official_referral_multiplier?: number;
   welcome_bonuses_per_phone?: number;
+  /** Stay-active bonus (BVTGC-217): on/off and each step's active days and points. The multiplier and the cap
+   *  (0 = none) are only remembered for the console's Fill points; the server never works points out from them. */
+  stay_bonus_enabled?: boolean;
+  stay_bonus_steps?: StayStep[];
+  stay_bonus_multiplier?: number;
+  stay_bonus_max_points?: number;
+  /** A video banner counts a view after this many seconds watched, 3 to 5 (BackEnd BVTGC-220). */
+  ad_video_view_seconds?: number;
 }

@@ -2,7 +2,7 @@
 
 Written by `npm run build`; checked by `npm run check-dist`. Not deployed (deploy.sh skips *.md).
 
-source: 3891a8f9f1fc5c46475bff7e0cca4cf70074fe9517aa97b1dbba72d4623a7f5d (161 files)
+source: 89e02882842d204c6f6f0fcabb378b48660eae0a02f68615d2824c22f5512257 (161 files)
 GC_API_BASE: /api/v1
 GC_SITE_URL: https://www.gramaconnect.com
 GC_ANDROID_APK_URL: /downloads/bvt-grama-connect.apk

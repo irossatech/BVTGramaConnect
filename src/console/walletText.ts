@@ -36,7 +36,7 @@ export function heldProgress(e: { active_days?: number | null; active_days_neede
   return n == null || !m ? "" : Math.min(n, m) + " of " + m + " active days";
 }
 
-const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment" };
+const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment", STAY_BONUS: "Stay-active bonus" };
 
 /** An entry's kind in words. */
 export const entryKind = (kind: string): string => KINDS[kind] || kind;
@@ -54,7 +54,81 @@ const REASONS: Readonly<Record<string, string>> = {
   welcome_limit: "welcome bonus limit",
   no_device: "phone not recognised",
 };
-export const reasonWords = (key: string | null | undefined): string => (key ? REASONS[key] || key.replace(/_/g, " ") : "");
+export function reasonWords(key: string | null | undefined): string {
+  if (!key) return "";
+  const stay = /^stay_(\d+)$/.exec(key); // a stay-active bonus step (BVTGC-218): which step, in months and days
+  return stay ? activeDaysLabel(Number(stay[1])) : REASONS[key] || key.replace(/_/g, " ");
+}
+
+/** A count in few characters, Indian style (BVTGC-221, banner views; the app's compactCount is the same):
+ *  999 → "999", 1,240 → "1.2K", 12,400 → "12K", 1,50,000 → "1.5L", 2,50,00,000 → "2.5Cr". */
+export function compactCount(n: number): string {
+  const short = (x: number, unit: string) => (x < 10 ? String(Math.floor(x * 10) / 10) : String(Math.floor(x))) + unit;
+  if (n >= 1e7) return short(n / 1e7, "Cr");
+  if (n >= 1e5) return short(n / 1e5, "L");
+  if (n >= 1e3) return short(n / 1e3, "K");
+  return String(Math.max(0, Math.floor(n)));
+}
+
+/** A banner's views pill and its spoken words: "1.2K views" / "Seen by 1,240 people"; 0 or unknown: "No views yet". */
+export function viewsText(views: number | null | undefined): { label: string; aria: string } {
+  const n = views || 0;
+  if (!n) return { label: "No views yet", aria: "No views yet" };
+  return { label: compactCount(n) + (n === 1 ? " view" : " views"), aria: "Seen by " + n.toLocaleString("en-IN") + (n === 1 ? " person" : " people") };
+}
+
+/** Days in months and days, 30 days a month (BVTGC-218): 7 → "7 days", 30 → "1 month", 45 → "1 month 15 days". */
+export function daysLabel(days: number): string {
+  const m = Math.floor(days / 30), d = days % 30;
+  const part = (n: number, one: string) => n + " " + one + (n === 1 ? "" : "s");
+  return [m ? part(m, "month") : "", d || !m ? part(d, "day") : ""].filter(Boolean).join(" ");
+}
+
+/** A stay-active bonus step's points: each step the step before × the multiplier, rounded to whole points, from the
+ *  welcome bonus (step 1 = the first day in the list); capped, 0 = no cap. The multiplier may have one decimal (1.5). */
+export function stayPoints(welcome: number, multiplier: number, max: number, step: number): number {
+  let p = welcome;
+  for (let i = 0; i < step; i++) {
+    p = Math.round(p * multiplier);
+    if (max > 0 && p >= max) return max;
+    if (p >= Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER;
+  }
+  return p;
+}
+
+/** What the multiplier box keeps while typing: digits and up to three decimal places ("1.2456" → "1.245",
+ *  "1..25" → "1.25"). */
+export function multInput(raw: string): string {
+  const [whole, ...rest] = raw.replace(/[^0-9.]/g, "").split(".");
+  return rest.length ? whole.slice(0, 1) + "." + rest.join("").slice(0, 3) : whole.slice(0, 1);
+}
+
+/** The multiplier check before saving: 1 to 5, up to three decimal places (1.5, 1.25, 1.245). */
+export function multError(s: string): string {
+  if (s.trim() === "") return "Enter a number.";
+  return /^\d(\.\d{1,3})?$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= 5 ? "" : "From 1 to 5, up to 3 decimals (1.25, 1.245).";
+}
+
+/** Active days, never mistaken for calendar days: "7 active days", "30 active days (≈ 1 month)" (BVTGC-218). */
+export function activeDaysLabel(days: number): string {
+  return days + (days === 1 ? " active day" : " active days") + (days >= 30 ? " (≈ " + daysLabel(days) + ")" : "");
+}
+
+/** Fill points: each of [count] steps from the welcome bonus × the multiplier, capped (0 = no cap), at least 1. */
+export function fillPoints(welcome: number, count: number, multiplier: number, max: number): number[] {
+  return Array.from({ length: count }, (_, i) => Math.max(1, Math.min(100000, stayPoints(welcome, multiplier, max, i + 1))));
+}
+
+/** The most one invited citizen can earn: the welcome bonus and every step (empty boxes count 0). */
+export function stayTotal(welcome: number, points: readonly (number | "")[]): number {
+  return points.reduce<number>((sum, p) => sum + (Number(p) || 0), welcome);
+}
+
+/** Why a step's points box can't be saved, or "". */
+export function stepPointsError(points: number | ""): string {
+  if (points === "") return "Enter points.";
+  return points < 1 || points > 100000 ? "1 to 100,000 points." : "";
+}
 
 /** Points with their sign: "+20", "−15" (a real minus sign), "0". */
 export function signed(points: number): string {

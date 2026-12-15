@@ -3,10 +3,10 @@
 // Calls GET/PATCH /admin/settings/, /admin/categories/ and /admin/notification-templates/ (.claude/api.md).
 import type * as ds from "../ds";
 import { ApiError } from "../api";
-import type { Category, ListOrPage, NotificationTemplate, Settings } from "../types";
+import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary } from "../types";
 import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
 import type { ConsoleHost } from "./host";
-import { mandalPickLabel } from "../walletText";
+import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, stayTotal, stepPointsError } from "../walletText";
 
 // Categories the design system has an icon for; any other category shows the "updates" icon.
 const CAT_ICONS: readonly ds.Category[] = ['announce', 'schemes', 'news', 'updates'];
@@ -109,12 +109,23 @@ function walletFrom(st: Settings, before: WalletForm): WalletForm {
   if (st.wallet_enabled === undefined) return before;
   return {known: true, enabled: !!st.wallet_enabled, pilot: st.wallet_pilot_mandals || [], reward: st.referral_reward_points ?? 0, welcome: st.welcome_bonus_points ?? 0,
     hold: st.referral_hold_days ?? 0, active: st.referral_active_days ?? 0, perMonth: st.referrals_per_month ?? 0, perPhone: st.welcome_bonuses_per_phone ?? 0,
-    officialPerMonth: st.official_referrals_per_month ?? null, officialMultiplier: st.official_referral_multiplier ?? null};
+    officialPerMonth: st.official_referrals_per_month ?? null, officialMultiplier: st.official_referral_multiplier ?? null,
+    // Stay-active bonus (BVTGC-218): shown before the server has it (BVTGC-217), with the form's defaults.
+    stayOn: st.stay_bonus_enabled ?? before.stayOn, staySteps: st.stay_bonus_steps ? [...st.stay_bonus_steps].sort((a, b) => a.days - b.days) : before.staySteps,
+    stayMult: st.stay_bonus_multiplier != null ? String(st.stay_bonus_multiplier) : before.stayMult, stayMax: st.stay_bonus_max_points ?? before.stayMax, stayAdd: '', staySum: before.staySum};
+}
+
+/** Citizens who reached each step and this month's points (BVTGC-217). A server without it (404): the columns show "—". */
+function loadStaySummary(h: ConsoleHost) {
+  if (!h.can('wallet.view_wallets')) return;
+  h.api.get<StaySummary>('/admin/wallet/stay-bonus/summary/').then((sum) => setWallet(h, {staySum: sum}))
+    .catch((e: unknown) => { if (!(e instanceof ApiError && e.status === 404)) h.fail(e); });
 }
 
 export function loadSettings(h: ConsoleHost) {
   loadAdminCategories(h);
-  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
+  loadStaySummary(h);
+  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, adViewSecs: st.ad_video_view_seconds ?? 3, langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
   if (h.can('notifications.manage_templates')) h.api.get<ListOrPage<NotificationTemplate>>('/admin/notification-templates/').then((d) => {
     const templates = rows(d);
     h.setState((s) => ({settings: {...s.settings, templates}}));
@@ -128,7 +139,7 @@ type WalletNum = 'reward' | 'officialMultiplier' | 'welcome' | 'hold' | 'active'
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
   {key: 'reward', field: 'referral_reward_points', label: 'Referral reward (points)', help: 'For the citizen who invited, once confirmed. 0 to 10,000.'},
   {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Officials' reward (× the referral reward)", help: 'An official who invites earns this many times the referral reward; 2 gives 100 for 50. 1 to 10. New referrals only.'},
-  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For the new citizen, once confirmed. 0 to 10,000.'},
+  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For a citizen who joins with an invite code, added at sign-up. 0 to 10,000.'},
   {key: 'hold', field: 'referral_hold_days', label: 'Holding period (days)', help: 'Points wait this long before they are confirmed. 1 to 90.'},
   {key: 'active', field: 'referral_active_days', label: 'Active days needed in the holding period', help: 'Days the new citizen must open the app; at most the holding period.'},
   {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 means no limit; at most 1,000.'},
@@ -167,12 +178,38 @@ function saveWallet(h: ConsoleHost) {
     h.setState((s) => ({settings: {...s.settings, walletErr: Object.fromEntries(missing.map((n) => [n.field, 'Enter a number.']))}}));
     return;
   }
-  const body: Record<string, number | number[]> = {wallet_pilot_mandals: w.pilot};
+  const stayErr = stayErrors(w);
+  if (Object.keys(stayErr).length) {
+    h.setState((s) => ({settings: {...s.settings, walletErr: stayErr}}));
+    return;
+  }
+  const body: Record<string, unknown> = {wallet_pilot_mandals: w.pilot, stay_bonus_enabled: w.stayOn,
+    stay_bonus_steps: w.staySteps.map((x) => ({days: x.days, points: Number(x.points)})), stay_bonus_multiplier: Number(w.stayMult), stay_bonus_max_points: Number(w.stayMax)};
   for (const n of walletNums(w)) body[n.field] = Number(w[n.key]) || 0;
-  h.api.patch<Settings>('/admin/settings/', body).then((st) => {
+  const send = (confirm: boolean) => h.api.patch<Settings>('/admin/settings/', confirm ? {...body, confirm_stay_payout: true} : body).then((st) => {
     if (st) h.setState((s) => ({settings: {...s.settings, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}));
     h.toast('Wallet settings saved · phones follow within about 5 minutes');
-  }).catch((e: unknown) => walletRefused(h, e));
+    loadStaySummary(h);
+  }).catch((e: unknown) => {
+    // BVTGC-217: the change pays citizens at once (a step at or below their active days, or switching the bonus on).
+    if (!confirm && e instanceof ApiError && e.status === 409 && e.code === 'stay_bonus_payout') {
+      const citizens = Number(e.body.citizens) || 0, points = Number(e.body.points) || 0;
+      h.ask({title: 'Pay citizens now?', body: 'This pays ' + citizens.toLocaleString('en-IN') + (citizens === 1 ? ' citizen ' : ' citizens ') + points.toLocaleString('en-IN') + ' points in all, on their next app open. Paid points are not taken back.', confirmLabel: 'Save and pay', bg: '#0D3B7A', onConfirm: () => { void send(true); }});
+      return;
+    }
+    walletRefused(h, e);
+  });
+  void send(false);
+}
+
+/** The stay-active bonus checks before sending (the server's own limits): each step's points, the Fill points numbers. */
+function stayErrors(w: WalletForm): Record<string, string> {
+  const err: Record<string, string> = {};
+  const bad = w.staySteps.findIndex((x) => stepPointsError(x.points));
+  if (bad >= 0) err.stay_bonus_steps = 'Step ' + (bad + 1) + ': ' + stepPointsError(w.staySteps[bad].points);
+  if (multError(w.stayMult)) err.stay_bonus_multiplier = multError(w.stayMult);
+  if (w.stayMax === '') err.stay_bonus_max_points = 'Enter a number.';
+  return err;
 }
 
 /** The wallet card's renderVals() values. */
@@ -207,6 +244,54 @@ function walletSettingsView(h: ConsoleHost) {
     walletNums: walletNums(w).map((n) => ({id: 'set-w-' + n.key, label: n.label, help: n.help, value: w[n.key] ?? '', err: err[n.field] || '',
       onChange: (e: FieldChange) => setWallet(h, numPatch(n.key, e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)))})),
     saveWallet: () => saveWallet(h),
+    ...stayView(h, w, err),
+  };
+}
+
+/** The stay-active bonus group of the wallet card (BVTGC-218): the switch, the steps with their points and how many
+ *  citizens reached each, Add step, Fill points, and the cost line. */
+function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
+  const welcome = Number(w.welcome) || 0, mult = Math.min(5, Math.max(1, Number(w.stayMult) || 1)), max = Number(w.stayMax) || 0;
+  const add = Number(w.stayAdd) || 0;
+  const addErr = w.stayAdd === '' ? '' : add < 1 || add > 3650 ? 'A day from 1 to 3,650.' : w.staySteps.some((x) => x.days === add) ? 'This day is already a step.' : w.staySteps.length >= 20 ? 'At most 20 steps.' : '';
+  const reached = (days: number) => {
+    const row = w.staySum?.steps.find((x) => x.days === days);
+    return row ? row.citizens.toLocaleString('en-IN') + ' reached' : '—';
+  };
+  const setSteps = (steps: WalletForm['staySteps']) => setWallet(h, {staySteps: steps});
+  return {
+    stayOn: w.stayOn,
+    toggleStay: () => setWallet(h, {stayOn: !w.stayOn}),
+    stayRows: w.staySteps.map((x, i) => ({
+      label: activeDaysLabel(x.days), points: x.points, reached: reached(x.days), bad: !!stepPointsError(x.points),
+      onPoints: (e: FieldChange) => setSteps(w.staySteps.map((y, k) => k === i ? {...y, points: e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)} : y)),
+      remove: () => setSteps(w.staySteps.filter((_y, k) => k !== i)),
+    })),
+    stayEmpty: !w.staySteps.length,
+    stayAdd: w.stayAdd,
+    stayAddHint: addErr || (add ? '= ' + activeDaysLabel(add) : ''),
+    stayAddBad: !!addErr,
+    onStayAdd: (e: FieldChange) => setWallet(h, {stayAdd: e.target.value.replace(/[^0-9]/g, '').slice(0, 4)}),
+    // A new step's points: the step before it × the multiplier (the welcome bonus before the first), capped. The others stay.
+    addStayStep: () => {
+      if (!add || addErr) return;
+      const before = w.staySteps.filter((x) => x.days < add).pop();
+      const base = before ? Number(before.points) || 0 : welcome;
+      const points = Math.max(1, Math.min(100000, max > 0 ? Math.min(Math.round(base * mult), max) : Math.round(base * mult)));
+      setWallet(h, {staySteps: [...w.staySteps, {days: add, points}].sort((a, b) => a.days - b.days), stayAdd: ''});
+    },
+    stayMult: w.stayMult,
+    onStayMult: (e: FieldChange) => setWallet(h, {stayMult: multInput(e.target.value)}),
+    stayMax: w.stayMax,
+    onStayMax: (e: FieldChange) => setWallet(h, {stayMax: e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)}),
+    fillLabel: 'Fill points ×' + mult,
+    fillStay: () => {
+      const pts = fillPoints(welcome, w.staySteps.length, mult, max);
+      setSteps(w.staySteps.map((x, i) => ({...x, points: pts[i]})));
+    },
+    stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen (welcome ' + welcome.toLocaleString('en-IN') + ' + all steps)',
+    stayPaidMonth: w.staySum ? 'Paid this month: ' + w.staySum.points_this_month.toLocaleString('en-IN') + ' points' : '',
+    stayErrSteps: err.stay_bonus_steps || '', stayErrMult: err.stay_bonus_multiplier || '', stayErrMax: err.stay_bonus_max_points || '',
   };
 }
 
@@ -281,6 +366,15 @@ export function settingsView(h: ConsoleHost) {
     saveAdsLimit: () => {
       const n = Number(s.settings.adsLimit) || 0;
       h.api.patch('/admin/settings/', {ads_banner_limit: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' banner' : ' banners') + ' per village' : 'Settings saved · no banner limit')).catch((e: unknown) => h.fail(e));
+    },
+    // When a video banner counts as seen (BVTGC-221): 3 to 5 seconds watched; a picture counts at once.
+    viewSecs: s.settings.adViewSecs,
+    canViewLess: s.settings.adViewSecs > 3, canViewMore: s.settings.adViewSecs < 5,
+    viewLess: () => h.setState((st) => ({settings: {...st.settings, adViewSecs: Math.max(3, st.settings.adViewSecs - 1)}})),
+    viewMore: () => h.setState((st) => ({settings: {...st.settings, adViewSecs: Math.min(5, st.settings.adViewSecs + 1)}})),
+    saveViewSecs: () => {
+      const n = s.settings.adViewSecs;
+      h.api.patch('/admin/settings/', {ad_video_view_seconds: n}).then(() => h.toast('Settings saved · a video view counts after ' + n + ' seconds')).catch((e: unknown) => h.fail(e));
     },
     onCitizenPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, citizenPerDay: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
     saveCitizenPerDay: () => {
