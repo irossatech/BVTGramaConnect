@@ -25,6 +25,7 @@ export default function Users({ v }: { v: View }) {
           <option value="mandal">Mandal Admin</option>
           <option value="village">Village Admin</option>
           <option value="panchayat">Panchayat Member</option>
+          <option value="distributor">Distributor</option>
         </select>
         <SearchSelect name="district" aria-label="District" value={val(v.uf?.district, "")} onChange={v.onUF} style={{height: "38px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", background: "#fff", fontSize: "13px", minWidth: "160px"}}>
           <DistrictOptions v={v} />

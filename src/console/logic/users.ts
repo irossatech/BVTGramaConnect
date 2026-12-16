@@ -11,9 +11,9 @@ import type { ConsoleHost } from "./host";
 import { adaptPost, postRow } from "./posts";
 
 // Role key (super, district…) to the API's group key (SUPER_ADMIN…).
-const RAPI: Readonly<Partial<Record<string, string>>> = {super:'SUPER_ADMIN',district:'DISTRICT_ADMIN',mandal:'MANDAL_ADMIN',village:'VILLAGE_ADMIN',panchayat:'PANCHAYAT_MEMBER'};
+const RAPI: Readonly<Partial<Record<string, string>>> = {super:'SUPER_ADMIN',district:'DISTRICT_ADMIN',mandal:'MANDAL_ADMIN',village:'VILLAGE_ADMIN',panchayat:'PANCHAYAT_MEMBER',distributor:'DISTRIBUTOR'};
 // The permission needed to create or manage each role (BackEnd apps/accounts/role_matrix.py).
-const MANAGE: Readonly<Partial<Record<string, string>>> = {super:'accounts.manage_super_admin',district:'accounts.manage_district_admin',mandal:'accounts.manage_mandal_admin',village:'accounts.manage_village_admin',panchayat:'accounts.manage_panchayat_member'};
+const MANAGE: Readonly<Partial<Record<string, string>>> = {super:'accounts.manage_super_admin',district:'accounts.manage_district_admin',mandal:'accounts.manage_mandal_admin',village:'accounts.manage_village_admin',panchayat:'accounts.manage_panchayat_member',distributor:'accounts.manage_distributor'};
 
 function pathParts(area: Area | null | undefined) {
   const parts = area && area.path ? area.path.split(' · ') : [];
@@ -73,7 +73,7 @@ export function userCan(u: AdminUser, a: string) {
 }
 
 export function roleChoices(h: ConsoleHost): Option[] {
-  return ['super', 'district', 'mandal', 'village', 'panchayat'].filter((k) => h.can(MANAGE[k] || '')).map((k) => ({id: k, label: ROLE[k].label}));
+  return ['super', 'district', 'mandal', 'village', 'panchayat', 'distributor'].filter((k) => h.can(MANAGE[k] || '')).map((k) => ({id: k, label: ROLE[k].label}));
 }
 
 function showSecret(h: ConsoleHost, name: string, secret: string) {
@@ -179,7 +179,7 @@ function reassignDialog(h: ConsoleHost, u: AdminUser) {
   const opts = h.areaOptions(u.role);
   if (!u.raId) return;
   const raId = u.raId;
-  h.ask({title: 'Reassign area', body: 'Move ' + u.name + ' (' + R[u.role].label + ') to a different ' + (u.role === 'district' ? 'district' : u.role === 'mandal' ? 'mandal' : 'village') + '. Posts already waiting for their review stay with the old area.', hasSelect: true, selectLabel: 'New area', options: opts, confirmLabel: 'Reassign', bg: '#0D3B7A', onConfirm: (_t, sel) => {
+  h.ask({title: 'Reassign area', body: 'Move ' + u.name + ' (' + R[u.role].label + ') to a different ' + (LEVEL_OF_ROLE[u.role] === 'DISTRICT' ? 'district' : LEVEL_OF_ROLE[u.role] === 'MANDAL' ? 'mandal' : 'village') + '. Posts already waiting for their review stay with the old area.', hasSelect: true, selectLabel: 'New area', options: opts, confirmLabel: 'Reassign', bg: '#0D3B7A', onConfirm: (_t, sel) => {
     const o = opts.find((x) => x.id === sel) || opts[0];
     if (!o) return;
     h.api.patch('/users/' + u.id + '/role-assignments/' + raId + '/', {area: {level: o.level, id: Number(o.id)}}).then(() => {
