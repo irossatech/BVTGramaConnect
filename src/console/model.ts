@@ -448,8 +448,6 @@ export interface WalletForm {
   pilot: number[];
   reward: number | "";
   welcome: number | "";
-  hold: number | "";
-  active: number | "";
   perMonth: number | "";
   perPhone: number | "";
   /** Officials' own monthly limit (2026-12-12); null while the server does not have it (the field stays hidden). */

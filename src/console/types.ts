@@ -677,8 +677,6 @@ export interface WalletSettings {
   wallet_pilot_mandals?: number[];
   referral_reward_points?: number;
   welcome_bonus_points?: number;
-  referral_hold_days?: number;
-  referral_active_days?: number;
   referrals_per_month?: number;
   /** Officials' own monthly limit (BackEnd, 2026-12-12). */
   official_referrals_per_month?: number;
