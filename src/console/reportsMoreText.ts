@@ -15,7 +15,8 @@ export interface RepMore {
   hidden: string[];
 }
 
-export const SOON = 'Coming soon: waiting for the server.';
+/** 404: the server does not have the report yet, or (wallet, areas, top) the wallet is switched off. */
+export const SOON = 'Not available yet: the wallet is off, or the server does not have this report.';
 
 /** [roleLabel]: a group key (VILLAGE_ADMIN) in words; [kindLabel]: a wallet entry kind (REFERRAL_REWARD) in words. */
 export function repMoreRows(m: RepMore, days: number, roleLabel: (key: string) => string, kindLabel: (kind: string) => string) {
@@ -23,6 +24,8 @@ export function repMoreRows(m: RepMore, days: number, roleLabel: (key: string) =
   const w = m.wallet;
   const empty = (x: unknown[] | null | undefined, none: string) => x === undefined ? 'Loading…' : x === null ? SOON : x.length ? '' : none;
   const top = m.top[m.topType];
+  // The server lists every district; only those with something in the period are shown.
+  const areas = m.areas && m.areas.filter((d) => d.referrals || d.new_accounts || d.points);
   const noneIn = 'Nothing in the last ' + days + ' days.';
   return {
     rmWalletShow: !m.hidden.includes('wallet'),
@@ -40,8 +43,8 @@ export function repMoreRows(m: RepMore, days: number, roleLabel: (key: string) =
       {label: 'Points in all wallets now', value: num(w.points_balance), color: '#0A2550'},
     ] : [],
     rmAreasShow: !m.hidden.includes('areas'),
-    rmAreasEmpty: empty(m.areas, noneIn),
-    rmAreas: (m.areas || []).flatMap((d) => [
+    rmAreasEmpty: empty(areas, noneIn),
+    rmAreas: (areas || []).flatMap((d) => [
       {name: d.district.name, indent: '0px', weight: 700, refs: num(d.referrals), accounts: num(d.new_accounts), points: num(d.points)},
       ...d.mandals.map((x) => ({name: x.mandal.name, indent: '20px', weight: 500, refs: num(x.referrals), accounts: num(x.new_accounts), points: num(x.points)})),
     ]),

@@ -10,7 +10,8 @@ const kind = (k) => ({REFERRAL_REWARD: "Referral reward", ADJUSTMENT: "Adjustmen
 const loaded = {
   topType: "official", hidden: [],
   wallet: {days: 7, accounts: {new: 120, total: 2400, deleted: 3}, referrals: {confirmed: 85, rejected: 4, by_officials: 30, by_citizens: 55}, points_given: {REFERRAL_REWARD: 4250, ADJUSTMENT: -40}, points_balance: 51230},
-  areas: [{district: area, referrals: 85, new_accounts: 120, points: 4250, mandals: [{mandal: {level: "MANDAL", id: 2, name: "Tenali"}, referrals: 60, new_accounts: 90, points: 3000}]}],
+  areas: [{district: area, referrals: 85, new_accounts: 120, points: 4250, mandals: [{mandal: {level: "MANDAL", id: 2, name: "Tenali"}, referrals: 60, new_accounts: 90, points: 3000}]},
+    {district: {level: "DISTRICT", id: 9, name: "Krishna"}, referrals: 0, new_accounts: 0, points: 0, mandals: []}], // nothing: not shown
   top: {official: [{name: "Suresh", role: "VILLAGE_ADMIN", area, referrals: 14, points: 1400, referral_code: "SURE2345"}], citizen: [{name: "Lakshmi", role: "CITIZEN", area, referrals: 9, points: 450, referral_code: ""}]},
   banners: [{id: 1, title: "Seed fair", area: null, kind: "video", views: 900, citizen_views: 880, official_views: 20}],
 };
