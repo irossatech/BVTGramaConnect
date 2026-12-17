@@ -38,6 +38,8 @@ export interface RoleAssignment {
   role: string;
   area: Area | null;
   is_active?: boolean;
+  /** A Distributor role's citizens in that village, on GET /users/{id}/ only (BVTGC-236); else null. */
+  citizens?: number | null;
 }
 
 export interface MeGroup {

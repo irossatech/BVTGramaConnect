@@ -16,30 +16,39 @@ const later = (f: () => void) => setTimeout(f, 0);
  *  [go] with the picks. Nothing to hand over: [go]([]) at once. */
 export function handOver(h: ConsoleHost, u: AdminUser, ras: RoleAssignment[], verb: string, go: (moves: CitizenMove[]) => void) {
   const list = ras.filter(isDist);
-  const step = (i: number, moves: CitizenMove[]) => {
+  if (!list.length) return go([]);
+  let linked = new Map<string, number | null | undefined>();
+  const step = (i: number, moves: CitizenMove[]): void => {
     if (i >= list.length) return go(moves);
     const a = list[i].area!;
-    const next = (to?: string) => step(i + 1, to ? [...moves, {area_id: a.id, user: to}] : moves);
+    const next = (to?: string): void => step(i + 1, to ? [...moves, {area_id: a.id, user: to}] : moves);
+    const n = linked.get(list[i].id);
+    if (n === 0) return next(); // no citizens there: nothing to hand over, nothing to ask
+    const count = (body: string) => typeof n === 'number' ? body + ' ' + n + (n === 1 ? ' citizen is' : ' citizens are') + ' linked to them there.' : body;
     h.api.get<Paged<User>>('/users/', {level: a.level, area_id: a.id, status: 'ACTIVE', contact: '0', page_size: 100}).then((d) => { // ponytail: first 100 officials of the village; page on if a village ever has more
       const people = d.results.filter((x) => String(x.id) !== String(u.id));
       const dists = people.filter((x) => (x.role_assignments || []).some((r) => isDist(r) && r.area!.level === a.level && r.area!.id === a.id));
       if (dists.length) {
-        later(() => h.ask({title: 'Move ' + u.name + "'s citizens", body: u.name + ' is the Distributor of ' + a.name + '. The citizens who recharge with them move to the Distributor you choose.', hasSelect: true, selectLabel: 'Move their citizens to', options: dists.map((x) => ({id: String(x.id), label: x.name})), confirmLabel: 'Move citizens and ' + verb, bg: '#0D3B7A', onConfirm: (_t, sel) => next(sel || String(dists[0].id))}));
+        later(() => h.ask({title: 'Move ' + u.name + "'s citizens", body: count(u.name + ' is the Distributor of ' + a.name + '. The citizens who recharge with them move to the Distributor you choose.'), hasSelect: true, selectLabel: 'Move their citizens to', options: dists.map((x) => ({id: String(x.id), label: x.name})), confirmLabel: 'Move citizens and ' + verb, bg: '#0D3B7A', onConfirm: (_t, sel) => next(sel || String(dists[0].id))}));
         return;
       }
-      noneLeft(h, u, a.name, a.level, a.id, people, verb, next);
+      noneLeft(h, u, a.name, a.level, a.id, people, verb, next, count);
     }).catch((e: unknown) => h.fail(e));
   };
-  step(0, []);
+  // How many citizens each role has comes only with the full user (`citizens`; null on an older server).
+  h.api.get<User>('/users/' + u.id + '/').then((full) => {
+    linked = new Map((full.role_assignments || []).map((r) => [r.id, r.citizens]));
+    step(0, []);
+  }).catch((e: unknown) => h.fail(e));
 }
 
-function noneLeft(h: ConsoleHost, u: AdminUser, place: string, level: string, areaId: number, people: User[], verb: string, next: (to?: string) => void) {
+function noneLeft(h: ConsoleHost, u: AdminUser, place: string, level: string, areaId: number, people: User[], verb: string, next: (to?: string) => void, count: (body: string) => string) {
   const opts = [
     ...(people.length ? [{id: 'give', label: 'Give the Distributor role to an official of ' + place}] : []),
     {id: 'new', label: 'Add a new Distributor for ' + place},
     {id: 'wait', label: verb[0].toUpperCase() + verb.slice(1) + ' now: citizens wait for the next Distributor'},
   ];
-  later(() => h.ask({title: 'No other Distributor in ' + place, body: u.name + ' is the only Distributor of ' + place + '. Their citizens need another Distributor there to keep recharging.', hasSelect: true, selectLabel: 'What to do', options: opts, confirmLabel: 'Next', bg: '#0D3B7A', onConfirm: (_t, sel) => {
+  later(() => h.ask({title: 'No other Distributor in ' + place, body: count(u.name + ' is the only Distributor of ' + place + '. Their citizens need another Distributor there to keep recharging.'), hasSelect: true, selectLabel: 'What to do', options: opts, confirmLabel: 'Next', bg: '#0D3B7A', onConfirm: (_t, sel) => {
     const pick = sel || opts[0].id;
     if (pick === 'wait') return next();
     if (pick === 'new') return addNew(h, u, areaId, verb);
