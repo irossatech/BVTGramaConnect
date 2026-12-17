@@ -2,6 +2,8 @@
 // Console.tsx and the screen logic in logic/ share. Moved out of Console.tsx unchanged (audit WEB-ARCH-001).
 import type React from "react";
 import { ApiError } from "./api";
+import type { TreeState } from "./logic/referralTree";
+import type { RepMore } from "./reportsMoreText";
 import type {
   Actor, Ad, AdminContact, AdminContactType, Area, AreaLevel, AuditEntry, CatalogItem, Category, ContactImportError, ContactMessage, ContactTypeRef, Dashboard, GeoState,
   ConsoleNotification, ListOrPage, Me, Media, NotificationTemplate, Post, PostCitizen, PostEvent,
@@ -30,7 +32,7 @@ export interface ContactForm {
 }
 
 export const EMPTY_CONTACT: ContactForm = {email: '', mobile: '', codeStep: false, code: '', hint: '', errs: {}, err: '', resendAt: 0, now: 0, busy: false};
-export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet";
+export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet" | "referrals";
 /** A page, or the services list (a view of the requests page with its own permissions). */
 export type NavKey = PageKey | "services";
 export type StatusTab = "All" | "Pending" | "Escalated" | "Published" | "Recheck" | "Rejected" | "Blocked";
@@ -95,16 +97,15 @@ export interface ModalSpec {
 
 /** What a Citizens & wallet dialog does (BVTGC-139/140): the Super Admin's help after a call-back, block, unblock,
  *  delete, find a caller's account, adjust points, or decide a referral. */
-export type WalletDialogKind = "email" | "mobile" | "block" | "unblock" | "delete" | "find" | "adjust" | "confirm" | "reject";
+export type WalletDialogKind = "email" | "mobile" | "block" | "unblock" | "delete" | "find" | "adjust";
 
 /** The open Citizens & wallet dialog and what is typed in it. */
 export interface WalletDialog {
   kind: WalletDialogKind;
   account?: CitizenAccountRow;
-  referral?: ReferralRow;
   /** Set new email: the new address. */
   email: string;
-  /** Every action's reason (the referral's comment for confirm and reject). */
+  /** Every action's reason. */
   reason: string;
   /** "I called the number back and spoke to the citizen" (set email, remove number). */
   called: boolean;
@@ -610,8 +611,10 @@ export interface State {
   contactCounts: Partial<Record<"new" | "handled" | "all", number>>;
   /** Citizens & wallet (BVTGC-139/140): the tab open. */
   waTab: "accounts" | "officials" | "referrals" | "entries";
-  /** The overview cards' totals (2026-12-12): every account, every official, every entry on hold (count only). */
-  waSum: {accounts?: number; officials?: number; held?: number};
+  /** The Referral tree tab (owner, 16 Dec 2026; logic/referralTree.ts). */
+  waTree: TreeState;
+  /** The overview cards' totals (2026-12-12): every account, every official, every wallet entry (count only). */
+  waSum: {accounts?: number; officials?: number; entries?: number};
   /** Officials' wallets tab (official wallet): GET /admin/official-wallets/ (search, 20 a page). */
   waOff: OfficialWalletRow[];
   waOffCount: number;
@@ -653,7 +656,7 @@ export interface State {
   waRefPages: number;
   waRefLoading: boolean;
   waRefQ: string;
-  /** PENDING, CONFIRMED or REJECTED. */
+  /** CONFIRMED or REJECTED. */
   waRefStatus: string;
   waRefCounts: Partial<Record<string, number>>;
   /** Wallet entries tab (BVTGC-140): GET /admin/wallet/entries/ with the export's filters. */
@@ -689,8 +692,15 @@ export interface State {
   dash: Dashboard | null;
   /** The Users list's own active/blocked counts, so the Dashboard cards match the list they open. */
   dashPeople: { active: number; blocked: number } | null;
+  /** Dashboard "Needs attention": one-row counts from each list; a key is missing until (or unless) it loads. */
+  dashAttn: Partial<Record<'requests' | 'messages' | 'officials', number>>;
+  /** Reports' period in days (7, 30 or 90); the server takes 1 to 366. */
+  repDays: number;
   /** Each report loads on its own (null until it arrives), so one that fails leaves the others on screen. */
   reports: { summary: ReportSummary | null; byArea: ReportDistrict[] | null; reviewTime: ReportReviewTime[] | null; activity: ReportActivity[] | null };
+  /** Reports › Wallet, Referrals by area, Top referrers, Banners (BVTGC-243). undefined: loading; null: not on the
+   *  server yet (404); `hidden`: no permission (403). */
+  repMore: RepMore;
   categories: Category[];
   settings: SettingsState;
   modal: ModalSpec | null;
@@ -820,7 +830,7 @@ export interface Tone {
 }
 
 /** Role badges, by role key (super, district…). */
-export const ROLE: Readonly<Record<string, RoleStyle>> = {super:{label:'Super Admin',bg:'#0A2550',tbg:'#e3f0fb',tc:'#0D3B7A'},district:{label:'District Admin',bg:'#0D3B7A',tbg:'#e3f0fb',tc:'#0D3B7A'},mandal:{label:'Mandal Admin',bg:'#07818e',tbg:'#dff3f5',tc:'#07818e'},village:{label:'Village Admin',bg:'#1F8A3B',tbg:'#e4f4df',tc:'#1d7a33'},panchayat:{label:'Panchayat Member',bg:'#E9791E',tbg:'#fff0dc',tc:'#b35a0e'},distributor:{label:'Distributor',bg:'#6b4fa3',tbg:'#efe9f8',tc:'#5a3f8f'},system:{label:'System',bg:'#647182',tbg:'#eef2f6',tc:'#3b4a5c'}};
+export const ROLE: Readonly<Record<string, RoleStyle>> = {super:{label:'Super Admin',bg:'#0A2550',tbg:'#e3f0fb',tc:'#0D3B7A'},district:{label:'District Admin',bg:'#0D3B7A',tbg:'#e3f0fb',tc:'#0D3B7A'},mandal:{label:'Mandal Admin',bg:'#07818e',tbg:'#dff3f5',tc:'#07818e'},village:{label:'Village Admin',bg:'#1F8A3B',tbg:'#e4f4df',tc:'#1d7a33'},panchayat:{label:'Panchayat Member',bg:'#E9791E',tbg:'#fff0dc',tc:'#b35a0e'},distributor:{label:'Distributor',bg:'#8F4BB4',tbg:'#f1e6f7',tc:'#6E3590'},system:{label:'System',bg:'#647182',tbg:'#eef2f6',tc:'#3b4a5c'}};
 /** API role key (SUPER_ADMIN…) to role key. */
 export const RK: Readonly<Record<string, string>> = {SUPER_ADMIN:'super',DISTRICT_ADMIN:'district',MANDAL_ADMIN:'mandal',VILLAGE_ADMIN:'village',PANCHAYAT_MEMBER:'panchayat',DISTRIBUTOR:'distributor',SYSTEM:'system'};
 
@@ -828,7 +838,7 @@ export const RK: Readonly<Record<string, string>> = {SUPER_ADMIN:'super',DISTRIC
 export const pager = (page: number, pages: number, load: (p: number) => void) => ({show: pages > 1, page, pages, prev: () => { if (page > 1) load(page - 1); }, next: () => { if (page < pages) load(page + 1); }, prevOpacity: page > 1 ? 1 : .4, nextOpacity: page < pages ? 1 : .4});
 
 /** The area level a role key is given (super: the whole state … panchayat: a village). */
-export const LEVEL_OF_ROLE: Readonly<Partial<Record<string, AreaLevel>>> = {super:'STATE',district:'DISTRICT',mandal:'MANDAL',village:'VILLAGE',panchayat:'VILLAGE',distributor:'MANDAL'};
+export const LEVEL_OF_ROLE: Readonly<Partial<Record<string, AreaLevel>>> = {super:'STATE',district:'DISTRICT',mandal:'MANDAL',village:'VILLAGE',panchayat:'VILLAGE',distributor:'VILLAGE'};
 
 /** My wallet (official wallet): what GET /wallet/ and GET /app-config/ answered. */
 export interface MyWallet {

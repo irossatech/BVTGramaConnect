@@ -199,7 +199,7 @@ export const Tone = ({label, bg, color}: {label?: string; bg?: string; color?: s
   <span style={css(`display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;background: ${bg ?? ""};color: ${color ?? ""}`)}>{I(label)}</span>
 );
 
-/** A small mark beside a value: Official (blue), No number / Not confirmed / points on hold (orange). */
+/** A small mark beside a value: Official (blue), No number / Not confirmed (orange). */
 export const Tag = ({children, warn, title}: {children: React.ReactNode; warn?: boolean; title?: string}) => (
   <span title={title} style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", whiteSpace: "nowrap", background: warn ? "#fff0dc" : "#e3f0fb", color: warn ? "#b35a0e" : "#0D3B7A"}}>{children}</span>
 );
@@ -254,14 +254,11 @@ export const PanelHeading = ({children, note}: {children: React.ReactNode; note?
   </div>
 );
 
-/** The balance: confirmed and on hold, side by side, and when the next held points are decided. */
-export const Balance = ({confirmed, held, note}: {confirmed?: string; held?: string; note?: string}) => (
-  <div style={{display: "flex", flexDirection: "column", gap: "8px", padding: "16px", borderRadius: "14px", background: "#f3f8fd", border: "1px solid #e3edf8", flexShrink: "0"}}>
-    <div style={{display: "flex", gap: "24px"}}>
-      <div style={{display: "flex", flexDirection: "column", gap: "2px"}}><span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>Confirmed points</span><span style={{fontFamily: "'Rubik',sans-serif", fontSize: "28px", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(confirmed)}</span></div>
-      <div style={{display: "flex", flexDirection: "column", gap: "2px"}}><span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>On hold</span><span style={{fontFamily: "'Rubik',sans-serif", fontSize: "28px", fontWeight: "700", color: "#b35a0e", fontVariantNumeric: "tabular-nums"}}>{I(held)}</span></div>
-    </div>
-    {note ? <span style={{fontSize: "12px", color: "#647182"}}>{I(note)}</span> : null}
+/** The balance: the wallet's points (no hold since 2026-12-16, lead's decision). */
+export const Balance = ({confirmed}: {confirmed?: string}) => (
+  <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "16px", borderRadius: "14px", background: "#f3f8fd", border: "1px solid #e3edf8", flexShrink: "0"}}>
+    <span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>Points</span>
+    <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "28px", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(confirmed)}</span>
   </div>
 );
 

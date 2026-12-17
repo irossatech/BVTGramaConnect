@@ -45,6 +45,13 @@ tbody tr{transition:background-color .12s ease}
 /* Audit log rows: a light highlight on hover and a clear keyboard focus ring (every width). */
 .sa-audit-row:hover{background:#f7f9fb}
 .sa-audit-row:focus-visible{outline:2px solid #0D3B7A;outline-offset:-2px}
+/* Referral tree: ranks lift on hover and press in; the picked rank's link draws down; its officials rise in turn. */
+@keyframes sa-grow{from{transform:scaleY(0)}to{transform:none}}
+.sa-tree-node,.sa-tree-card{transition:transform .16s cubic-bezier(.23,1,.32,1),background-color .16s ease-out,border-color .16s ease-out,box-shadow .16s ease-out}
+.sa-tree-card>svg{transition:transform .16s cubic-bezier(.23,1,.32,1)}@media (hover:hover){.sa-tree-node:not([aria-pressed=true]):hover{border-color:#8fa3ba!important}.sa-tree-card:not([aria-pressed=true]):hover{background:rgba(10,37,80,.045)!important}.sa-tree-card:hover>svg{transform:translateX(2px)}.sa-tree-opt[aria-checked=false]:hover{background:#f4f6f9!important}}
+.sa-tree-node:active{transform:scale(.98)}.sa-tree-card:active{transform:scale(.99)}
+.sa-tree-link{transform-origin:top;animation:sa-grow .2s cubic-bezier(.23,1,.32,1) both}
+.sa-tree-rise{animation:sa-fade .22s cubic-bezier(.23,1,.32,1) both}
 @media (max-width:900px){
 .sa-shell{grid-template-columns:minmax(0,1fr)!important}
 .sa-side{position:fixed;top:0;bottom:0;left:0;width:min(280px,85vw);z-index:70;transform:translateX(-100%);visibility:hidden;transition:transform .25s var(--ease-out),visibility 0s .25s}

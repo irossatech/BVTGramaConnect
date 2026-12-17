@@ -1,0 +1,186 @@
+// Citizens & wallet, "Referral tree" tab (owner, 16 Dec 2026): every official by rank, one section per role from the
+// Super Admins down to the Panchayat Members, each a numbered list with wallet points; picking one shows their own
+// referrals, as the app's "My referrals" shows them to the official.
+// Calls (BackEnd docs/api-contract.md, sections 4 and 21), all existing:
+//   GET /users/?role={SUPER_ADMIN|DISTRICT_ADMIN|…}&contact=0&page_size=100  (every page, one list per role)
+//   GET /admin/official-wallets/?page_size=100  (every page: points and the referral code by user id)
+//   GET /admin/referrals/?q={code}&referrer_type=official&page_size=100  (the picked official's referrals)
+import type { Paged, ReferralRow, User, OfficialWalletRow } from "../types";
+import { RK, ROLE, sessionEnded, type AdminUser, type FieldChange } from "../model";
+import { codeWaiting, referralTone } from "../walletText";
+import { maskLast4 } from "../mask";
+import type { ConsoleHost } from "./host";
+import { adaptUser } from "./users";
+import { ApiError } from "../api";
+import { officialAsAccount, openAccount } from "./wallet";
+
+/** One role's officials once loaded, or how the load went. */
+type RoleLoad = AdminUser[] | 'loading' | 'failed';
+
+/** The sections, highest rank first (API role key, heading). */
+export const TIERS: readonly (readonly [string, string])[] = [
+  ['SUPER_ADMIN', 'Super Admins'], ['DISTRICT_ADMIN', 'District Admins'], ['MANDAL_ADMIN', 'Mandal Admins'],
+  ['VILLAGE_ADMIN', 'Village Admins'], ['PANCHAYAT_MEMBER', 'Panchayat Members'], ['DISTRIBUTOR', 'Distributors'],
+];
+
+export interface TreeState {
+  /** Each role's officials by API role key. */
+  lists: Record<string, RoleLoad>;
+  /** Each official's wallet by user id (officials without a confirmed email have none yet). */
+  wallets: Record<string, OfficialWalletRow>;
+  walletsLoaded: boolean;
+  /** Ranks showing every name ("Show all"), by API role key. */
+  open: Record<string, boolean>;
+  q: string;
+  /** The list's order and which officials it shows (the Sort and Show filters). */
+  sort: string;
+  show: string;
+  /** The filter menu is open. */
+  menu: boolean;
+  /** The rank whose officials branch out (API role key). */
+  role: string;
+  /** The picked official and their referrals (null: none yet; 'loading'; 'failed'). */
+  sel: AdminUser | null;
+  refs: ReferralRow[] | 'loading' | 'failed' | null;
+}
+
+export const TREE_INITIAL: TreeState = {lists: {}, wallets: {}, walletsLoaded: false, open: {}, q: '', sort: 'points', show: 'all', menu: false, role: 'SUPER_ADMIN', sel: null, refs: null};
+
+const BIG = 100;
+const CHIPS = 30;
+const SORT_OPTS = [{id: 'points', label: 'Most points'}, {id: 'fewest', label: 'Fewest points'}, {id: 'name', label: 'Name A–Z'}] as const;
+const SHOW_OPTS = [{id: 'all', label: 'All'}, {id: 'wallet', label: 'With wallet'}, {id: 'none', label: 'No wallet'}] as const;
+// ponytail: whole lists page by page, at most 50 pages (5,000 officials per role); a server-side endpoint with
+// counts is the upgrade if a role ever has more.
+const MAX_PAGES = 50;
+
+async function all<T>(h: ConsoleHost, url: string, query: Record<string, string | number>): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const d = await h.api.get<Paged<T>>(url, {...query, page, page_size: BIG});
+    out.push(...(d.results || []));
+    if (!d.next || out.length >= (d.count || 0)) break;
+  }
+  return out;
+}
+
+const patch = (h: ConsoleHost, p: Partial<TreeState>, then?: () => void) => h.setState((s) => ({waTree: {...s.waTree, ...p}}), then);
+const setList = (h: ConsoleHost, role: string, v: RoleLoad) => h.setState((s) => ({waTree: {...s.waTree, lists: {...s.waTree.lists, [role]: v}}}));
+
+function loadRole(h: ConsoleHost, role: string) {
+  setList(h, role, 'loading');
+  all<User>(h, '/users/', {role, contact: '0'})
+    .then((us) => setList(h, role, us.map((u) => adaptUser(h, u)).sort((a, b) => a.name.localeCompare(b.name))))
+    .catch((e: unknown) => {
+      // 400: a role this server does not have yet (Distributors before the backend adds it): an empty rank, not an error.
+      setList(h, role, e instanceof ApiError && e.status === 400 ? [] : 'failed');
+      if (sessionEnded(e)) h.fail(e);
+    });
+}
+
+/** The tab opens: every role's list and every official's wallet. */
+export function loadTree(h: ConsoleHost) {
+  for (const [role] of TIERS) loadRole(h, role);
+  all<OfficialWalletRow>(h, '/admin/official-wallets/', {})
+    .then((ws) => patch(h, {wallets: Object.fromEntries(ws.map((w) => [String(w.id), w])), walletsLoaded: true}))
+    .catch((e: unknown) => {
+      patch(h, {walletsLoaded: true});
+      if (sessionEnded(e)) h.fail(e);
+    });
+}
+
+/** Picking an official: their referrals, found by their referral code (the code is on one side of each row). */
+function pick(h: ConsoleHost, u: AdminUser) {
+  const w = h.state.waTree.wallets[u.id];
+  const latest = h.ticket('waTreeRefs');
+  if (!w || !w.referral_code) {
+    patch(h, {sel: u, refs: []});
+    return;
+  }
+  patch(h, {sel: u, refs: 'loading'});
+  h.api.get<Paged<ReferralRow>>('/admin/referrals/', {q: w.referral_code, referrer_type: 'official', page_size: BIG})
+    .then((d) => latest() && patch(h, {refs: (d.results || []).filter((r) => String(r.referrer?.id) === String(u.id))}))
+    .catch((e: unknown) => {
+      if (!latest()) return;
+      patch(h, {refs: 'failed'});
+      h.fail(e);
+    });
+}
+
+/** The tab's renderVals() values (screens/CitizensWallet.tsx, ReferralTree). */
+export function treeView(h: ConsoleHost) {
+  const t = h.state.waTree;
+  const q = t.q.trim().toLowerCase();
+  const has = (u: AdminUser) => !!t.wallets[u.id];
+  const match = (u: AdminUser) => (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
+    && (t.show === 'all' || (t.show === 'wallet') === has(u));
+  const hits = (role: string) => { const l = t.lists[role]; return Array.isArray(l) ? l.filter(match).length : 0; };
+  // While searching, a picked rank without a match gives way to the first rank that has one.
+  const picked = q && !hits(t.role) ? (TIERS.find(([r]) => hits(r) > 0) || [t.role])[0] : t.role;
+  const tiers = TIERS.map(([role, label]) => {
+    const key = RK[role] || 'system', look = ROLE[key] || ROLE.system;
+    const load = t.lists[role];
+    const people = Array.isArray(load) ? load : [];
+    // Most or fewest points (officials without a wallet always last), or by name.
+    const pts = (u: AdminUser) => t.wallets[u.id]?.confirmed_points ?? -1;
+    const byName = (a: AdminUser, b: AdminUser) => a.name.localeCompare(b.name);
+    const shown = people.filter(match).sort(t.sort === 'name' ? byName : (a, b) =>
+      (+has(b) - +has(a)) || (t.sort === 'fewest' ? pts(a) - pts(b) : pts(b) - pts(a)) || byName(a, b));
+    return {
+      key: role, label, dot: look.bg, tint: look.tbg, ink: look.tc,
+      count: Array.isArray(load) ? String(shown.length) : load === 'failed' ? '—' : '…',
+      dim: !!q && !shown.length,
+      toggle: () => patch(h, {open: {...t.open, [role]: !t.open[role]}}),
+      note: load === 'loading' || load === undefined ? 'Loading…' : load === 'failed' ? 'Couldn’t load'
+        : !people.length ? 'None yet' : !shown.length ? 'No match' : '',
+      retry: load === 'failed' ? () => loadRole(h, role) : undefined,
+      rows: shown.map((u, i) => {
+        const w = t.wallets[u.id];
+        // The card shows only the official's own area (village, mandal or district); the full path is its tooltip.
+        return {key: u.id, n: String(i + 1), name: u.name, initials: u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase(), place: u.village || u.mandal || u.district || '', path: [u.village, u.mandal, u.district].filter(Boolean).join(' · '),
+          points: w ? w.confirmed_points.toLocaleString('en-IN') : '—',
+          on: t.sel?.id === u.id, pick: () => pick(h, u)};
+      }),
+      // The first 30 names, the rest behind "Show all".
+      more: !q && !t.open[role] && shown.length > CHIPS ? 'Show all ' + shown.length : '',
+      cap: q || t.open[role] ? Infinity : CHIPS,
+      on: picked === role,
+      show: () => patch(h, {role}),
+    };
+  });
+
+  // The picked official: their wallet and referrals.
+  const sel = t.sel, w = sel ? t.wallets[sel.id] : undefined;
+  const refs = Array.isArray(t.refs) ? t.refs : [];
+  const place = sel ? [sel.village, sel.mandal, sel.district].filter(Boolean).join(' · ') : '';
+  return {
+    treeQ: t.q,
+    onTreeQ: (e: FieldChange) => patch(h, {q: e.target.value}),
+    treeSort: t.sort, treeSortOpts: SORT_OPTS, setTreeSort: (id: string) => patch(h, {sort: id}),
+    treeShow: t.show, treeShowOpts: SHOW_OPTS, setTreeShow: (id: string) => patch(h, {show: id}),
+    treeFiltered: t.sort !== 'points' || t.show !== 'all',
+    treeMenu: t.menu, toggleTreeMenu: () => patch(h, {menu: !t.menu}), closeTreeMenu: () => patch(h, {menu: false}),
+    clearTreeFilters: () => patch(h, {sort: 'points', show: 'all'}),
+    treeTiers: tiers,
+    treeRank: tiers.find((x) => x.key === picked) || tiers[0],
+    // Everyone in the lists loaded so far, once (an official may hold two roles); a list that failed (Distributors, before
+    // the backend has the role) is left out rather than holding the total back.
+    treeTotal: TIERS.some(([r]) => t.lists[r] === undefined || t.lists[r] === 'loading') ? '…'
+      : String(new Set(Object.values(t.lists).flatMap((x) => (Array.isArray(x) ? x.map((u) => u.id) : []))).size),
+    treeSel: sel ? {
+      name: sel.name, role: (ROLE[sel.role] || {label: sel.role}).label, dot: (ROLE[RK[sel.role] || 'system'] || ROLE.system).bg, place,
+      // Same layout with or without a wallet: 0 points, no code yet, and "No referrals yet" in the list's place.
+      code: w?.referral_code || '', codeWaiting: t.walletsLoaded ? codeWaiting(w) : 'Loading…', confirmed: w ? w.confirmed_points.toLocaleString('en-IN') : '0',
+      openWallet: w ? () => patch(h, {sel: null}, () => openAccount(h, officialAsAccount(w))) : undefined,
+      close: () => patch(h, {sel: null, refs: null}),
+      refsText: t.refs === 'loading' ? 'Loading referrals…' : t.refs === 'failed' ? 'Couldn’t load referrals' : '',
+      refCount: Array.isArray(t.refs) || (t.walletsLoaded && !w?.referral_code) ? String(refs.length) : '',
+      refsEmpty: (Array.isArray(t.refs) && !refs.length) || (t.walletsLoaded && !w?.referral_code),
+      refRows: refs.map((r) => {
+        const tone = referralTone(r.status);
+        return {rowKey: r.id, friend: r.referee?.name || 'Deleted account', last4: r.referee?.mobile_last4 ? maskLast4(r.referee.mobile_last4) : '',
+          joined: h.fmt(r.pending_at, false).replace(/\s+\d{1,2}:\d{2}$/, ''), statusLabel: tone.label, sbg: tone.bg, scolor: tone.color};
+      }),
+    } : null,
+  };
+}

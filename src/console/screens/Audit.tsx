@@ -3,8 +3,8 @@ import { I, css, list, val } from "../../shared/dc";
 import type { View } from "../Console";
 import { EmptyState, Pager } from "../ui/parts";
 
-const cellHead = {padding: "12px 16px", fontWeight: "600"} as const;
-const cell = {padding: "8px 16px"} as const;
+const cellHead = {padding: "12px 20px", fontWeight: "600"} as const;
+const cell = {padding: "14px 20px", verticalAlign: "top"} as const;
 const oneLine = {whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"} as const;
 
 export default function Audit({ v }: { v: View }) {
@@ -41,19 +41,18 @@ export default function Audit({ v }: { v: View }) {
       {v.auditEmpty ? <EmptyState title={v.auditEmptyText} hint={v.auditEmptyHint} icon="M9 12h6M9 16h6M9 8h6M5 3h14v18H5z" /> : <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "auto"}}>
         <table style={{width: "100%", minWidth: "820px", fontSize: "13px", tableLayout: "fixed", borderCollapse: "collapse"}}>
           <colgroup>
-            <col style={{width: "24%"}} /><col style={{width: "36%"}} /><col style={{width: "28%"}} /><col style={{width: "12%"}} />
+            <col style={{width: "26%"}} /><col style={{width: "60%"}} /><col style={{width: "14%"}} />
           </colgroup>
           <thead>
             <tr style={{background: "#f7f9fb", color: "#647182", textAlign: "left", fontSize: "12px"}}>
               <th style={cellHead}>Done by</th>
               <th style={cellHead}>What they did</th>
-              <th style={cellHead}>{I(v.auditOnWhat)}</th>
               <th style={{...cellHead, textAlign: "right"}}>Date & time</th>
             </tr>
           </thead>
           <tbody>
             {list(v.auditRows).map((_a, _i1) => (
-              <tr key={_i1} onClick={_a.open} tabIndex={0} aria-label={_a.user + " " + _a.action + (_a.target ? " " + _a.target : "") + ", " + _a.ago} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); _a.open(); } }} className="sa-audit-row" style={{borderTop: "1px solid #f3f5f8", cursor: "pointer", height: "52px"}}>
+              <tr key={_i1} onClick={_a.open} tabIndex={0} aria-label={_a.user + " " + _a.action + (_a.target ? " " + _a.target : "") + ", " + _a.ago} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); _a.open(); } }} className="sa-audit-row" style={{borderTop: "1px solid #f3f5f8", cursor: "pointer"}}>
                 <td style={cell}>
                   <span style={{display: "flex", alignItems: "center", gap: "10px", minWidth: "0"}}>
                     <span aria-hidden="true" style={css(`width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-family:'Rubik',sans-serif;font-size:12px;background: ${_a?.bg ?? ""}`)}>{I(_a?.initial)}</span>
@@ -64,12 +63,12 @@ export default function Audit({ v }: { v: View }) {
                   </span>
                 </td>
                 <td style={cell}>
-                  <span style={{display: "flex", alignItems: "flex-start", gap: "8px", minWidth: "0"}}>
-                    <span style={css(`flex-shrink:0;width:64px;margin-top:1px;text-align:center;padding:2px 0;border-radius:6px;font-size:11px;font-weight:700;background: ${_a?.kbg ?? ""};color: ${_a?.kcolor ?? ""}`)}>{I(_a?.kind)}</span>
-                    <span style={{color: "#17212e", whiteSpace: "normal", lineHeight: "1.4"}}>{I(_a?.actionCap)}</span>
+                  {/* The action, then on what and where in one quiet line; the tabs above already sort by kind. */}
+                  <span style={{display: "flex", flexDirection: "column", gap: "3px", minWidth: "0", lineHeight: "1.4"}}>
+                    <span style={{color: "#0A2550", fontWeight: "600"}}>{I(_a?.actionCap)}</span>
+                    {_a?.detail ? <span style={{fontSize: "12.5px", color: "#647182", overflowWrap: "anywhere"}}>{I(_a?.detail)}</span> : null}
                   </span>
                 </td>
-                <td style={{...cell, color: "#17212e", fontWeight: "600", whiteSpace: "normal", lineHeight: "1.4", overflowWrap: "anywhere"}}>{_a?.target ? I(_a?.target) : <span style={{color: "#a3adb9", fontWeight: "400"}}>—</span>}</td>
                 <td style={{...cell, ...oneLine, color: "#647182", textAlign: "right", fontVariantNumeric: "tabular-nums"}} title={_a.at}>{I(_a?.ago)}</td>
               </tr>
             ))}

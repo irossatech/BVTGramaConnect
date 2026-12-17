@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTone, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, heldProgress, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, typedViewSecs, viewRange, viewSecsBad, viewsText } from "../src/console/walletText.ts";
+import { accountTone, codeWaiting, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, typedViewSecs, viewRange, viewSecsBad, viewsText } from "../src/console/walletText.ts";
 
 test("a full number or email is never searched in a web address (BVTGC-161)", () => {
   for (const personal of ["9876543210", "+91 98765 43210", "98765-43210", "09876543210", "lakshmi@gmail.com", "@gmail", "ravi 9876543210"]) {
@@ -48,9 +48,7 @@ test("states, kinds and reasons read as words", () => {
   assert.equal(accountTone("active").label, "Active");
   assert.equal(accountTone("blocked").label, "Blocked");
   assert.equal(accountTone("deleted").label, "Deleted");
-  assert.equal(referralTone("PENDING").label, "Pending");
   assert.equal(referralTone("REJECTED").label, "Not confirmed");
-  assert.equal(entryTone("HELD").label, "On hold");
   assert.equal(entryKind("WELCOME_BONUS"), "Welcome bonus");
   assert.equal(entryKind("SOMETHING_NEW"), "SOMETHING_NEW");
   assert.equal(reasonWords("not_active"), "not active");
@@ -63,10 +61,6 @@ test("states, kinds and reasons read as words", () => {
 });
 
 test("held points show the friend's active days only when the server sends them (backend plan #21)", () => {
-  assert.equal(heldProgress({active_days: 1, active_days_needed: 2}), "1 of 2 active days");
-  assert.equal(heldProgress({active_days: 3, active_days_needed: 2}), "2 of 2 active days");
-  assert.equal(heldProgress({active_days: 0, active_days_needed: 0}), "");
-  assert.equal(heldProgress({}), "");
 });
 
 test("stay-active bonus: days in months and days, the step points and the preview (BVTGC-218)", () => {
@@ -130,4 +124,13 @@ test("video view seconds follow the server's range, 1 to 60 until it sends one (
   assert.deepEqual(["", "7", "75", "12a", "0"].map((v) => typedViewSecs(v, 60)), ["", 7, 60, 12, 0]);
   const r = {adViewMin: 2, adViewMax: 30};
   assert.deepEqual(["", 0, 1, 2, 30, 31].map((n) => viewSecsBad({...r, adViewSecs: n})), [true, true, true, false, false, true]);
+});
+
+test("codeWaiting names the first step still open for an official's referral code", () => {
+  assert.equal(codeWaiting(null), "No wallet yet");
+  assert.equal(codeWaiting({contact_required: true, email_hint: ""}), "Email and mobile not added yet");
+  assert.equal(codeWaiting({contact_required: true, email_hint: "r***@x.in", email_verified: false}), "Email not confirmed yet");
+  assert.equal(codeWaiting({contact_required: true, email_hint: "r***@x.in", email_verified: true}), "Mobile not confirmed yet");
+  assert.equal(codeWaiting({contact_required: false, email_verified: true, phone_recorded: false}), "Waiting for their first sign-in on the Android app");
+  assert.equal(codeWaiting({contact_required: false, email_verified: true, phone_recorded: true}), "Not given yet");
 });

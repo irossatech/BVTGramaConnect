@@ -2,12 +2,14 @@
 import React from "react";
 import { I, css, list } from "../../shared/dc";
 import type { View } from "../Console";
+import { SegmentTabs } from "../ui/parts";
+import ReportsMore from "./ReportsMore";
 
 export default function Reports({ v }: { v: View }) {
   return (
     <>
       {v.repFailed ? <div role="alert" style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", padding: "12px 16px", borderRadius: "12px", background: "#fde8e6", color: "#b3261e", fontSize: "13px", fontWeight: 600}}><span style={{flex: "1 1 200px"}}>Could not load. Check the connection and try again.</span><button type="button" onClick={v.repRetry} style={{border: "0", borderRadius: "8px", padding: "8px 16px", background: "#b3261e", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit"}}>Retry</button></div> : null}
-      <p style={{margin: "0", fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>{"All numbers cover the last "}{I(v.repDays)}{" days. Export CSV downloads the full report for Excel."}</p>
+      <div style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap"}}><SegmentTabs label="Report period" items={v.repPeriods} /><p style={{margin: "0", fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>{"All numbers cover the last "}{I(v.repDays)}{" days. Export CSV downloads the same period for Excel."}</p></div>
       <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: "16px"}}>
         {list(v.repSummary).map((_k, _i1) => (
           <React.Fragment key={_i1}>
@@ -122,6 +124,7 @@ export default function Reports({ v }: { v: View }) {
           </tbody>
         </table>
       </div>
+      <ReportsMore v={v} />
     </>
   );
 }

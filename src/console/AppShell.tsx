@@ -18,7 +18,7 @@ import Ads from "./screens/Ads";
 import Services from "./screens/Services";
 import Numbers from "./screens/Numbers";
 import SettingsScreen from "./screens/Settings";
-import CitizensWallet from "./screens/CitizensWallet";
+import CitizensWallet, { ReferralTree } from "./screens/CitizensWallet";
 import CitizenAccountPanel from "./panels/CitizenAccountPanel";
 import MyWalletPanel from "./panels/MyWalletPanel";
 import WalletDialog from "./panels/WalletDialog";
@@ -74,6 +74,8 @@ export default function AppShell({ v }: { v: View }) {
             {v.pg?.settings ? <SettingsScreen v={v} /> : null}
             {/* CITIZENS & WALLET (BVTGC-139/140) */}
             {v.pg?.wallet ? <CitizensWallet v={v} /> : null}
+            {/* REFERRAL TREE (owner, 16 Dec 2026): every official by rank and their own referrals */}
+            {v.pg?.referrals ? <ReferralTree v={v} /> : null}
           </div>
           </div>
         </main>

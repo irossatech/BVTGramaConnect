@@ -138,7 +138,7 @@ export function loadSettings(h: ConsoleHost) {
 type WalletNum = 'reward' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
-  {key: 'reward', field: 'referral_reward_points', label: 'Referral reward (points)', help: 'For the citizen who invited, once confirmed. 0 to 10,000.'},
+  {key: 'reward', field: 'referral_reward_points', label: 'Referral reward (points)', help: 'For the citizen who invited, as soon as the friend joins. 0 to 10,000.'},
   {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Officials' reward (× the referral reward)", help: 'An official who invites earns this many times the referral reward; 2 gives 100 for 50. 1 to 10. New referrals only.'},
   {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For a citizen who joins with an invite code, added at sign-up. 0 to 10,000.'},
   // No holding period since 2026-12-16 (lead's decision): the inviter is paid at sign-up; hold and active days are gone.

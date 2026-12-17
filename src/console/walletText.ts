@@ -16,24 +16,18 @@ export function accountTone(status: string): Tone {
   return { label: "Active", bg: "#e4f4df", color: "#1d7a33" };
 }
 
-/** A referral's state: waiting (Pending), confirmed, or not confirmed with its reason. */
+/** A referral's state: confirmed, or not confirmed with its reason. */
 export function referralTone(status: string): Tone {
   if (status === "CONFIRMED") return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
   if (status === "REJECTED") return { label: "Not confirmed", bg: "#eef2f6", color: "#3b4a5c" };
-  return { label: "Pending", bg: "#fff0dc", color: "#b35a0e" };
+  return { label: status, bg: "#eef2f6", color: "#3b4a5c" };
 }
 
 /** An entry's state. */
 export function entryTone(status: string): Tone {
   if (status === "CONFIRMED") return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
   if (status === "CANCELLED") return { label: "Cancelled", bg: "#eef2f6", color: "#3b4a5c" };
-  return { label: "On hold", bg: "#fff0dc", color: "#b35a0e" };
-}
-
-/** Something on hold, with what the server sends (backend plan #21): "1 of 2 active days". Empty when it sends none. */
-export function heldProgress(e: { active_days?: number | null; active_days_needed?: number | null }): string {
-  const n = e.active_days, m = e.active_days_needed;
-  return n == null || !m ? "" : Math.min(n, m) + " of " + m + " active days";
+  return { label: status, bg: "#eef2f6", color: "#3b4a5c" };
 }
 
 const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment", STAY_BONUS: "Stay-active bonus" };
@@ -202,4 +196,13 @@ export function typedViewSecs(raw: string, max: number): number | "" {
 /** Save waits for a number inside the range. */
 export function viewSecsBad(v: {adViewSecs: number | ""; adViewMin: number; adViewMax: number}) {
   return v.adViewSecs === '' || v.adViewSecs < v.adViewMin || v.adViewSecs > v.adViewMax;
+}
+
+/** Why an official has no referral code yet: the first of the server's steps still open (BackEnd accounts/contact.py,
+ *  wallet_open: details added and confirmed, then the phone ID from the Android app). null: no wallet row at all. */
+export function codeWaiting(w: {email_hint?: string; email_verified?: boolean; contact_required?: boolean; phone_recorded?: boolean} | null | undefined): string {
+  if (!w) return "No wallet yet";
+  if (w.contact_required) return !w.email_hint ? "Email and mobile not added yet" : !w.email_verified ? "Email not confirmed yet" : "Mobile not confirmed yet";
+  if (w.phone_recorded === false) return "Waiting for their first sign-in on the Android app";
+  return "Not given yet";
 }

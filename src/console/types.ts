@@ -288,7 +288,7 @@ export interface AuditEntry {
 }
 
 export interface Dashboard {
-  geo: { districts: number };
+  geo: { districts: number; mandals?: number; villages?: number };
   kpis: {
     total_posts: number;
     pending: number;
@@ -298,8 +298,12 @@ export interface Dashboard {
     active_admins: number;
     active_users?: number;
     blocked_users: number;
+    live_villages?: number;
+    inactive_villages?: number;
   };
   escalation_hours?: number;
+  /** Phones that registered for push in the last 30 days, by app build, newest first; "" is builds from before the app sent it (BVTGC-90). */
+  app_versions?: { version: string; phones: number }[];
   posts_per_day: { date: string; submitted: number; published: number }[];
   pending_by_district: { district: Area; name_te?: string; pending: number; oldest_pending_hours: number | null }[];
   recent_activity: AuditEntry[];
@@ -330,6 +334,39 @@ export interface ReportReviewTime {
   avg_hours: number | null;
   reviews: number;
   escalation_hours: number;
+}
+
+/** Reports › Wallet, referrals and banners (BVTGC-243; BackEnd BVTGC-233, BACKEND-CHANGES.md item 2). */
+export interface ReportWallet {
+  days: number;
+  accounts: { new: number; total: number; deleted: number };
+  referrals: { confirmed: number; rejected: number; by_officials: number; by_citizens: number };
+  /** Confirmed points per wallet entry kind (REFERRAL_REWARD, WELCOME_BONUS, STAY_BONUS, ADJUSTMENT). */
+  points_given: Record<string, number>;
+  points_balance: number;
+}
+
+export interface ReportRefMandal { mandal: Area; referrals: number; new_accounts: number; points: number }
+export interface ReportRefDistrict { district: Area; referrals: number; new_accounts: number; points: number; mandals: ReportRefMandal[] }
+
+export interface ReportTopReferrer {
+  name: string;
+  /** A group key such as VILLAGE_ADMIN, or CITIZEN. */
+  role: string;
+  area: Area | null;
+  referrals: number;
+  points: number;
+  referral_code: string;
+}
+
+export interface ReportBanner {
+  id: number;
+  title: string;
+  area: Area | null;
+  kind: 'image' | 'video';
+  views: number;
+  citizen_views: number;
+  official_views: number;
 }
 
 export interface ReportActivity {
@@ -551,7 +588,6 @@ export interface CitizenAccountRow {
   mobile_verified: boolean;
   referral_code: string;
   confirmed_points: number;
-  held_points: number;
   status: "active" | "blocked" | "deleted";
   created_at: string;
   last_active_at: string | null;
@@ -583,7 +619,6 @@ export interface OfficialWalletRow {
   /** null until the email is confirmed. */
   referral_code: string | null;
   confirmed_points: number;
-  held_points: number;
   status: "ACTIVE" | "BLOCKED" | string;
   /** adjust for holders of wallet.adjust_points; empty until the official has a wallet. */
   allowed_actions: string[];
@@ -604,11 +639,10 @@ export interface ReferralRow {
   id: string;
   referrer: ReferralParty;
   referee: ReferralParty;
-  status: "PENDING" | "CONFIRMED" | "REJECTED";
+  status: "CONFIRMED" | "REJECTED" | string;
   reason_key: string | null;
   comment: string;
   pending_at: string;
-  confirm_after: string;
   decided_at: string | null;
   /** null when the hourly job decided. */
   decided_by: { id: string; name: string } | null;
@@ -630,10 +664,6 @@ export interface WalletEntryRow {
   decided_at: string | null;
   created_by: { id: string; name: string } | null;
   referral_id: string | null;
-  /** HELD only: when it is decided; and (backend plan #21) the friend's active days so far and those needed. */
-  release_at?: string | null;
-  active_days?: number | null;
-  active_days_needed?: number | null;
   /** Only in GET /admin/wallet/entries/: whose wallet. */
   /** Whose wallet: a citizen's, or an official's (`is_official`, official wallet); the key keeps its name. */
   citizen?: { id: string; name: string; mobile_last4: string; is_official?: boolean };
@@ -645,9 +675,6 @@ export interface MyReferralRow {
   friend: string | null;
   status: "PENDING" | "CONFIRMED" | "REJECTED";
   decided_at: string | null;
-  release_at?: string | null;
-  active_days?: number | null;
-  active_days_needed?: number | null;
   reason: string | null;
   points: number;
 }
@@ -655,8 +682,6 @@ export interface MyReferralRow {
 /** The balance part of a wallet page, and the answer to an adjustment. */
 export interface WalletSummary {
   confirmed_points: number;
-  held_points: number;
-  next_release_at: string | null;
 }
 
 /** One stay-active bonus step (BVTGC-217): after this many active days, these points. */

@@ -25,7 +25,7 @@ export default function CitizenAccountPanel({ v }: { v: View }) {
       </>}
       foot={list(v.waPointsActs).length ? <><Acts items={v.waPointsActs} /><span style={{flex: "1"}} /><ActButton label="Close" look="secondary" go={v.closeWa} /></> : <><span style={{flex: "1"}} /><ActButton label="Close" look="secondary" go={v.closeWa} /></>}>
       {w?.deleted ? <div style={{background: "#eef2f6", color: "#3b4a5c", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", lineHeight: "1.45"}}>{"Deleted on "}{I(w?.deletedOn)}{". The name, email and number were removed; the wallet history stays."}</div>
-        : <Balance confirmed={w?.confirmed} held={w?.held} note={w?.releaseNote} />}
+        : <Balance confirmed={w?.confirmed} />}
       <PanelHeading>Details</PanelHeading>
       <Facts rows={[
         {label: "Name", value: I(w?.fullName)},

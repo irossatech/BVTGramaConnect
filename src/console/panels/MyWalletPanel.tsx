@@ -20,7 +20,7 @@ export default function MyWalletPanel({ v }: { v: View }) {
           Open the Grama Connect app on your Android phone once, logged in as you. Your wallet and referral code open then: the app records the phone, so nobody can invite themselves.
         </div>
       ) : <>
-        <Balance confirmed={v.myWaConfirmed} held={v.myWaHeld} note={v.myWaRelease} />
+        <Balance confirmed={v.myWaConfirmed} />
         <PanelHeading note="Share the link on WhatsApp or anywhere. A citizen who opens it sees your code beside the app download, to type in when they open a wallet account.">Invite citizens</PanelHeading>
         <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
           <div style={row}>

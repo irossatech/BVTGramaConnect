@@ -9,6 +9,7 @@ import { maskLast4, mobileDigits } from "../mask";
 import { ApiError } from "../api";
 import type { ConsoleHost } from "./host";
 import { adaptPost, postRow } from "./posts";
+import { handOver } from "./distributorHandover";
 
 // Role key (super, district…) to the API's group key (SUPER_ADMIN…).
 const RAPI: Readonly<Partial<Record<string, string>>> = {super:'SUPER_ADMIN',district:'DISTRICT_ADMIN',mandal:'MANDAL_ADMIN',village:'VILLAGE_ADMIN',panchayat:'PANCHAYAT_MEMBER',distributor:'DISTRIBUTOR'};
@@ -32,7 +33,7 @@ function pathParts(area: Area | null | undefined) {
   return r;
 }
 
-function adaptUser(h: ConsoleHost, u: User): AdminUser {
+export function adaptUser(h: ConsoleHost, u: User): AdminUser {
   const ras = (u.role_assignments || []).filter((r) => r.is_active !== false);
   const ra = ras[0] || null;
   const role = ra ? (RK[ra.role] || 'panchayat') : 'panchayat';
@@ -124,11 +125,11 @@ function areaSummary(h: ConsoleHost, f: NewUserForm) {
 export function toggleUser(h: ConsoleHost, u: AdminUser) {
   const R = ROLE;
   h.ask({title: u.active ? 'Block user' : 'Unblock user', body: (u.active ? 'Block ' : 'Unblock ') + u.name + ' (' + R[u.role].label + ', ' + (u.area ? u.area.name : '—') + ')? ' + (u.active ? 'They will be signed out and cannot post or review.' : 'They regain access immediately.'), confirmLabel: u.active ? 'Block' : 'Unblock', bg: u.active ? '#b3261e' : '#1F8A3B',
-    onConfirm: () => h.api.post<UserResponse>('/users/' + u.id + '/' + (u.active ? 'block' : 'unblock') + '/', {}).then((d) => {
+    onConfirm: () => handOver(h, u, u.active ? u.ras : [], 'block', (moves) => h.api.post<UserResponse>('/users/' + u.id + '/' + (u.active ? 'block' : 'unblock') + '/', moves.length ? {move_citizens_to: moves} : {}).then((d) => {
       const nu = adaptUser(h, d && d.user ? d.user : d);
       h.setState((s) => ({users: s.users.map((x) => x.id === u.id ? nu : x), panelUser: s.panelUser && s.panelUser.id === u.id ? nu : s.panelUser}));
-      h.toast(u.name + (u.active ? ' blocked' : ' unblocked'), u.active ? '#E9791E' : '#6cc04a');
-    }).catch((e: unknown) => h.fail(e))});
+      h.toast(u.name + (u.active ? ' blocked' : ' unblocked') + (moves.length ? ' · citizens moved' : ''), u.active ? '#E9791E' : '#6cc04a');
+    }).catch((e: unknown) => h.fail(e)))});
 }
 
 // Block or unblock the ticked users at once (owner, 2026-11-20): one request each, with progress; the ones the
@@ -136,7 +137,7 @@ export function toggleUser(h: ConsoleHost, u: AdminUser) {
 function bulkBlock(h: ConsoleHost, list: AdminUser[], block: boolean) {
   if (!list.length || h.state.bulk) return;
   const n = list.length, what = n + (n === 1 ? ' user' : ' users');
-  h.ask({title: (block ? 'Block ' : 'Unblock ') + what, body: block ? 'They are signed out at once and cannot post or review until unblocked.' : 'They can sign in again straight away.', confirmLabel: (block ? 'Block ' : 'Unblock ') + n, bg: block ? '#b3261e' : '#1d7a33',
+  h.ask({title: (block ? 'Block ' : 'Unblock ') + what, body: block ? 'They are signed out at once and cannot post or review until unblocked.' + (list.some((u) => u.ras.some((r) => r.role === 'DISTRIBUTOR')) ? " Each Distributor's citizens move to another Distributor of their village; to choose who, block Distributors one at a time." : '') : 'They can sign in again straight away.', confirmLabel: (block ? 'Block ' : 'Unblock ') + n, bg: block ? '#b3261e' : '#1d7a33',
     onConfirm: () => { void (async () => {
       let ok = 0, why = '';
       for (let i = 0; i < n; i++) {
@@ -182,11 +183,14 @@ function reassignDialog(h: ConsoleHost, u: AdminUser) {
   h.ask({title: 'Reassign area', body: 'Move ' + u.name + ' (' + R[u.role].label + ') to a different ' + (LEVEL_OF_ROLE[u.role] === 'DISTRICT' ? 'district' : LEVEL_OF_ROLE[u.role] === 'MANDAL' ? 'mandal' : 'village') + '. Posts already waiting for their review stay with the old area.', hasSelect: true, selectLabel: 'New area', options: opts, confirmLabel: 'Reassign', bg: '#0D3B7A', onConfirm: (_t, sel) => {
     const o = opts.find((x) => x.id === sel) || opts[0];
     if (!o) return;
-    h.api.patch('/users/' + u.id + '/role-assignments/' + raId + '/', {area: {level: o.level, id: Number(o.id)}}).then(() => {
-      h.toast(u.name + ' reassigned to ' + o.label.split(' · ')[0]);
+    // A Distributor moving away hands this village's citizens over first; the same village changes nothing.
+    const ra = u.ras.find((x) => x.id === raId);
+    const leaving = ra && ra.area && String(ra.area.id) !== String(o.id) ? [ra] : [];
+    handOver(h, u, leaving, 'reassign', (moves) => h.api.patch('/users/' + u.id + '/role-assignments/' + raId + '/', {area: {level: o.level, id: Number(o.id)}, ...(moves.length ? {move_citizens_to: moves[0].user} : {})}).then(() => {
+      h.toast(u.name + ' reassigned to ' + o.label.split(' · ')[0] + (moves.length ? ' · citizens moved' : ''));
       loadUsers(h, h.state.userPage);
       if (h.state.panel && h.state.panel.type === 'user') h.setState({panel: null});
-    }).catch((e: unknown) => h.fail(e));
+    }).catch((e: unknown) => h.fail(e)));
   }});
 }
 
@@ -232,10 +236,10 @@ export function addRole(h: ConsoleHost, u: AdminUser) {
 export function removeRole(h: ConsoleHost, u: AdminUser, ra: RoleAssignment) {
   const R = ROLE;
   const label = (R[RK[ra.role]] || {label: ra.role}).label;
-  h.ask({title: 'Remove role', body: 'Remove ' + label + ' · ' + (ra.area ? ra.area.name : '') + ' from ' + u.name + '?' + ((u.ras || []).length <= 1 ? ' This is their only role: they will not be able to log in.' : ''), confirmLabel: 'Remove', bg: '#b3261e', onConfirm: () => h.api.del('/users/' + u.id + '/role-assignments/' + ra.id + '/').then(() => {
-    h.toast('Role removed', '#E9791E');
+  h.ask({title: 'Remove role', body: 'Remove ' + label + ' · ' + (ra.area ? ra.area.name : '') + ' from ' + u.name + '?' + ((u.ras || []).length <= 1 ? ' This is their only role: they will not be able to log in.' : ''), confirmLabel: 'Remove', bg: '#b3261e', onConfirm: () => handOver(h, u, [ra], 'remove', (moves) => h.api.del('/users/' + u.id + '/role-assignments/' + ra.id + '/' + (moves.length ? '?move_citizens_to=' + encodeURIComponent(moves[0].user) : '')).then(() => {
+    h.toast('Role removed' + (moves.length ? ' · citizens moved' : ''), '#E9791E');
     refreshUser(h, u.id);
-  }).catch((e: unknown) => h.fail(e))});
+  }).catch((e: unknown) => h.fail(e)))});
 }
 
 export function resetPassword(h: ConsoleHost, u: AdminUser) {
@@ -414,7 +418,7 @@ export function usersView(h: ConsoleHost) {
       });
     },
     // Status pills; counts come with the list (role, district and search applied), the server's own numbers.
-    userTabs: ([['', 'All'], ['active', 'Active'], ['blocked', 'Blocked'], ['not_confirmed', 'Not confirmed']] as const).map(([id, label]) => {
+    userTabs: ([['', 'All'], ['active', 'Active'], ['blocked', 'Blocked'], ['not_confirmed', 'Email or mobile not confirmed']] as const).map(([id, label]) => {
       const c = s.userCounts;
       return {label, on: uf.status === id, count: c ? (id === 'active' ? c.active : id === 'blocked' ? c.blocked : id === 'not_confirmed' ? c.notConfirmed : c.active + c.blocked) : undefined,
         go: () => h.setState((st) => ({uf: {...st.uf, status: id}}), () => loadUsers(h, 1))};

@@ -4,6 +4,7 @@
 import type { Paged, ReportActivity, ReportDistrict, ReportReviewTime, ReportSummary } from "../types";
 import { RK, ROLE, markLoad, type State } from "../model";
 import type { ConsoleHost } from "./host";
+import { loadMoreReports } from "./reportsMore";
 
 export function loadReports(h: ConsoleHost) {
   // Each report fills its own section as it arrives, so one that fails does not blank the other three; the first
@@ -21,18 +22,20 @@ export function loadReports(h: ConsoleHost) {
   };
   const put = (key: string, p: Partial<State['reports']>) => latest() && h.setState((s) => ({...markLoad('rep_' + key, false, {})(s), reports: {...s.reports, ...p}}));
   h.setState((s) => ({loadFailed: {...s.loadFailed, rep_summary: false, rep_byArea: false, rep_reviewTime: false, rep_activity: false}}));
-  h.api.get<ReportSummary>('/admin/reports/summary/').then((summary) => put('summary', {summary})).catch(fail('summary'));
-  h.api.get<ReportDistrict[]>('/admin/reports/posts-by-area/').then((byArea) => put('byArea', {byArea})).catch(fail('byArea'));
-  h.api.get<ReportReviewTime[]>('/admin/reports/review-time/').then((reviewTime) => put('reviewTime', {reviewTime})).catch(fail('reviewTime'));
-  h.api.get<Paged<ReportActivity>>('/admin/reports/admin-activity/', {page_size: 8}).then((activity) => put('activity', {activity: activity.results})).catch(fail('activity'));
+  const days = {days: h.state.repDays};
+  loadMoreReports(h);
+  h.api.get<ReportSummary>('/admin/reports/summary/', days).then((summary) => put('summary', {summary})).catch(fail('summary'));
+  h.api.get<ReportDistrict[]>('/admin/reports/posts-by-area/', days).then((byArea) => put('byArea', {byArea})).catch(fail('byArea'));
+  h.api.get<ReportReviewTime[]>('/admin/reports/review-time/', days).then((reviewTime) => put('reviewTime', {reviewTime})).catch(fail('reviewTime'));
+  h.api.get<Paged<ReportActivity>>('/admin/reports/admin-activity/', {...days, page_size: 8}).then((activity) => put('activity', {activity: activity.results})).catch(fail('activity'));
 }
 
 /** One report as CSV (also the Audit log's Export CSV on any other page). One export at a time. */
-export function exportReport(h: ConsoleHost, name: string) {
+export function exportReport(h: ConsoleHost, name: string, extra: Record<string, string> = {}) {
   const stamp = new Date().toISOString().slice(0, 10);
   if (h.state.exporting) return;
   h.setState({exporting: name});
-  h.api.download('/admin/reports/' + name + '/export/', {format: 'csv'}, 'grama-' + name + '-' + stamp + '.csv').then(() => h.toast('Report exported')).catch((e: unknown) => h.fail(e)).finally(() => h.setState({exporting: null}));
+  h.api.download('/admin/reports/' + name + '/export/', {format: 'csv', days: h.state.repDays, ...extra}, 'grama-' + [name, ...Object.values(extra)].join('-') + '-' + stamp + '.csv').then(() => h.toast('Report exported')).catch((e: unknown) => h.fail(e)).finally(() => h.setState({exporting: null}));
 }
 
 /** The page's renderVals() values (screens/Reports.tsx). */
@@ -48,7 +51,7 @@ export function reportsView(h: ConsoleHost) {
     d.mandals.forEach((m) => byArea.push({name: m.mandal.name, indent: '20px', weight: 500, total: m.total, pub: m.published, pend: m.pending, rej: m.rejected}));
   });
   const SM = RP.summary;
-  const days = SM ? SM.days : 30;
+  const days = SM ? SM.days : s.repDays;
   const repSummary = ([['Posts sent in', 'total', '#0A2550', 'Any status'], ['Published', 'published', '#1F8A3B', 'Now live'], ['Pending', 'pending', '#b35a0e', 'Not reviewed yet'], ['Rejected', 'rejected', '#647182', 'Discarded, taken down or blocked']] as const)
     .map(([label, k, color, sub]) => ({label, value: SM ? SM[k] : '…', color, sub}));
   const LV: Readonly<Partial<Record<string, readonly [string, string]>>> = {VILLAGE: ['Village Admins', '#1F8A3B'], MANDAL: ['Mandal Admins', '#07818e'], DISTRICT: ['District Admins', '#E9791E'], STATE: ['Super Admins', '#0D3B7A']};
@@ -64,7 +67,7 @@ export function reportsView(h: ConsoleHost) {
   const adminActivity = (RP.activity || []).map((a) => ({name: a.user.name, role: (ROLE[RK[a.user.role]] || ROLE.village).label, area: a.area ? a.area.name : '—', reviewed: a.reviewed, pub: a.published, re: a.recheck, dis: a.discarded, avg: a.avg_review_hours == null ? '—' : a.avg_review_hours + ' h', last: h.fmtLast(a.last_active_at)}));
   return {
     repFailed: (['summary', 'byArea', 'reviewTime', 'activity'] as const).some(failed), repRetry: () => loadReports(h),
-    repSummary, byArea, reviewTime, adminActivity, exporting: s.exporting, repDays: days, repLimitH: limitH,
+    repSummary, byArea, reviewTime, adminActivity, exporting: s.exporting, repDays: days, repPeriods: [7, 30, 90].map((d) => ({label: d + ' days', on: s.repDays === d, go: () => h.setState({repDays: d, reports: {summary: null, byArea: null, reviewTime: null, activity: null}}, () => loadReports(h))})), repLimitH: limitH,
     byAreaEmpty: !RP.byArea ? waiting('byArea') : byArea.some((r) => r.total) ? '' : 'No posts in the last ' + days + ' days.',
     activityEmpty: !RP.activity ? waiting('activity') : adminActivity.length ? '' : 'No District, Mandal or Village Admins yet.',
     reviewLoading: !RP.reviewTime, reviewWaiting: waiting('reviewTime'),

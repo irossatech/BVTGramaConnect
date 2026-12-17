@@ -17,10 +17,11 @@
 import { ApiError } from "../api";
 import type { CitizenAccountRow, MyReferralRow, User, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
 import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
-import { accountTone, activeDaysLabel, contactLine, entryKind, entryTone, findBody, heldProgress, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
+import { accountTone, activeDaysLabel, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
 import type { ActLook } from "../ui/parts";
+import { treeView } from "./referralTree";
 
 const ACCOUNTS = '/admin/citizen-accounts/';
 const NAVY = '#0D3B7A', RED = '#b3261e', GREEN = '#1F8A3B';
@@ -58,7 +59,7 @@ function loadSummary(h: ConsoleHost, open: Tab[]) {
       .catch((e: unknown) => { if (sessionEnded(e)) h.fail(e); });
   if (open.includes('accounts')) void count(ACCOUNTS, {}, 'accounts');
   if (open.includes('officials')) void count('/admin/official-wallets/', {}, 'officials');
-  if (open.includes('entries')) void count('/admin/wallet/entries/', {status: 'HELD'}, 'held');
+  if (open.includes('entries')) void count('/admin/wallet/entries/', {}, 'entries');
 }
 
 function loadTab(h: ConsoleHost, tab: Tab) {
@@ -93,9 +94,9 @@ export function loadOfficials(h: ConsoleHost, page: number) {
 const roleWords = (roles: string[]) => roles.map((r) => (ROLE[RK[r] || ''] || {label: r}).label).join(', ') || 'No role';
 
 /** An official's row in the account panel's shape, so the panel, its history and Adjust points serve both. */
-function officialAsAccount(o: OfficialWalletRow): CitizenAccountRow {
+export function officialAsAccount(o: OfficialWalletRow): CitizenAccountRow {
   return {id: o.id, name: o.name, village: null, mobile_last4: o.mobile_last4, mobile_missing: !o.mobile_last4, email_hint: o.email_hint, email_verified: o.email_verified,
-    mobile_verified: false, referral_code: o.referral_code || '', confirmed_points: o.confirmed_points, held_points: o.held_points,
+    mobile_verified: false, referral_code: o.referral_code || '', confirmed_points: o.confirmed_points,
     status: String(o.status).toUpperCase() === 'BLOCKED' ? 'blocked' : 'active', created_at: '', last_active_at: null, deleted_at: null,
     allowed_actions: o.allowed_actions || [], official: {roles: o.roles || []}};
 }
@@ -118,30 +119,6 @@ export function loadReferrals(h: ConsoleHost, page: number) {
       h.setState(markLoad('waRefs', true, {waRefLoading: false}));
       h.fail(e);
     });
-}
-
-/** Confirm or reject: the row as the server answers it; a referral the hourly job or another Super Admin decided
- *  first (409 already_decided) shows as it is now, with a toast. Either way the counts reload. */
-function decideReferral(h: ConsoleHost, d: WalletDialog) {
-  const r = d.referral;
-  if (!r) return;
-  const how = d.kind === 'confirm' ? 'confirm' : 'reject';
-  patchDialog(h, {busy: true, err: {}});
-  h.api.post<ReferralRow>('/admin/referrals/' + r.id + '/' + how + '/', {comment: d.reason.trim()}).then((row) => {
-    h.setState((s) => ({waRefs: s.waRefs.map((x) => (x.id === row.id ? row : x)), waDlg: null}));
-    h.toast(how === 'confirm' ? 'Referral confirmed · both points confirmed' : 'Referral not confirmed · both citizens see your comment', how === 'confirm' ? undefined : '#E9791E');
-    loadReferrals(h, h.state.waRefPage);
-  }).catch((e: unknown) => {
-    const now = e instanceof ApiError && e.code === 'already_decided' ? e.body.referral : undefined;
-    if (now && typeof now === 'object') {
-      const row = now as ReferralRow;
-      h.setState((s) => ({waRefs: s.waRefs.map((x) => (x.id === row.id ? row : x)), waDlg: null}));
-      h.toast('Already decided: ' + referralTone(row.status).label.toLowerCase() + (row.decided_by ? ' by ' + row.decided_by.name : ' by the hourly job'), '#E9791E');
-      loadReferrals(h, h.state.waRefPage);
-      return;
-    }
-    dialogError(h, e);
-  });
 }
 
 // ---- Wallet entries tab (BVTGC-140, the endpoint of BVTGC-151) ----
@@ -186,7 +163,7 @@ function adjustPoints(h: ConsoleHost, d: WalletDialog) {
   const points = d.sign === '-' ? -n : n;
   patchDialog(h, {busy: true, err: {}});
   h.api.post<WalletSummary>('/admin/wallets/' + a.id + '/adjust/', {points, reason: d.reason.trim()}).then((sum) => {
-    const row = {...a, confirmed_points: sum.confirmed_points, held_points: sum.held_points};
+    const row = {...a, confirmed_points: sum.confirmed_points};
     putAccount(h, row);
     h.setState({waDlg: null, waBalance: sum});
     h.toast((points > 0 ? 'Added ' : 'Took away ') + Math.abs(points) + (Math.abs(points) === 1 ? ' point' : ' points'));
@@ -250,7 +227,7 @@ export function loadHistory(h: ConsoleHost, id: string) {
   if (!h.can('wallet.view_wallets')) return;
   const latest = h.ticket('waHistory');
   h.api.get<Paged<WalletEntryRow> & WalletSummary>('/admin/wallets/' + id + '/', {page_size: PAGE_SIZE})
-    .then((d) => latest() && h.setState({waHistory: d.results || [], waHistoryCount: d.count || 0, waBalance: {confirmed_points: d.confirmed_points, held_points: d.held_points, next_release_at: d.next_release_at}, waHistoryLoading: false}))
+    .then((d) => latest() && h.setState({waHistory: d.results || [], waHistoryCount: d.count || 0, waBalance: {confirmed_points: d.confirmed_points}, waHistoryLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
       h.setState({waHistoryLoading: false});
@@ -262,7 +239,7 @@ export function loadHistory(h: ConsoleHost, id: string) {
 export function putAccount(h: ConsoleHost, row: CitizenAccountRow) {
   h.setState((s) => ({waAccounts: s.waAccounts.map((a) => (a.id === row.id ? row : a)), waOpen: s.waOpen && s.waOpen.id === row.id ? row : s.waOpen,
     // An official's wallet (Adjust points): the new balance in the Officials' wallets list too.
-    waOff: s.waOff.map((o) => (o.id === row.id ? {...o, confirmed_points: row.confirmed_points, held_points: row.held_points} : o))}));
+    waOff: s.waOff.map((o) => (o.id === row.id ? {...o, confirmed_points: row.confirmed_points} : o))}));
 }
 
 // ---- the dialogs: help after a call-back, block, unblock, delete, find ----
@@ -328,10 +305,6 @@ export function submitDialog(h: ConsoleHost) {
     adjustPoints(h, d);
     return;
   }
-  if (d.kind === 'confirm' || d.kind === 'reject') {
-    decideReferral(h, d);
-    return;
-  }
   const call = accountCall(h, d);
   if (!call) return;
   patchDialog(h, {busy: true, err: {}});
@@ -368,26 +341,15 @@ function dialogText(d: WalletDialog): {title: string; warn: string; info: string
       info: 'Every session of this account ends at once and its phones stop getting wallet notifications. Points and referrals stay. You can unblock it later.'};
     case 'unblock': return {title: 'Unblock ' + name + '?', warn: '', reasonLabel: audit, confirm: 'Unblock', bg: GREEN, info: 'The citizen can log in again with their password.'};
     case 'delete': return {title: 'Delete the account of ' + name + '?', info: '', reasonLabel: 'Reason, for example fraud or a legal request (saved in the audit log)', confirm: 'Delete account', bg: RED,
-      warn: 'The account closes at once. The name, email and mobile number are removed and points on hold are cancelled. Confirmed points and referrals stay in the records without the person’s details. This cannot be undone.'};
+      warn: 'The account closes at once. The name, email and mobile number are removed. Points and referrals stay in the records without the person’s details. This cannot be undone.'};
     case 'find': return {title: 'Find a citizen’s account', warn: '', reasonLabel: '', confirm: 'Find', bg: NAVY, info: 'Type the full mobile number or email the caller gives. Only an exact match is shown.'};
     case 'adjust': {
       const n = parsePoints(d.points);
       const sign = d.sign === '-' ? 'Take away ' : 'Add ';
       return {title: 'Adjust points for ' + name, reasonLabel: 'Reason', bg: d.sign === '-' ? RED : GREEN,
         confirm: n === null ? sign.trim() + ' points' : sign + n + (n === 1 ? ' point' : ' points'),
-        info: 'Confirmed now: ' + (d.account?.confirmed_points ?? 0) + ' · on hold: ' + (d.account?.held_points ?? 0) + '. Only confirmed points change, at most 100,000 at a time; the balance never goes below zero.',
+        info: 'Points now: ' + (d.account?.confirmed_points ?? 0) + '. At most 100,000 at a time; the balance never goes below zero.',
         warn: (d.account?.official ? 'The official' : 'The citizen') + ' sees this reason in their wallet.'};
-    }
-    case 'confirm':
-    case 'reject': {
-      const r = d.referral;
-      const who = r ? r.referrer.name + ' ' + maskLast4(r.referrer.mobile_last4) + ' invited ' + r.referee.name + ' ' + maskLast4(r.referee.mobile_last4) + '.' : '';
-      return d.kind === 'confirm'
-        ? {title: 'Confirm this referral?', reasonLabel: 'Comment', confirm: 'Confirm', bg: GREEN, warn: '',
-          info: who + ' Their points on hold are confirmed now, before the hold ends.'}
-        : {title: 'Reject this referral?', reasonLabel: 'Comment', confirm: 'Reject', bg: RED,
-          info: who + ' Their points on hold are cancelled.',
-          warn: 'Both citizens see this comment in their wallet. Write it for them, without anyone’s number or email.'};
     }
     default: return {title: '', warn: '', info: '', reasonLabel: audit, confirm: 'Save', bg: NAVY};
   }
@@ -434,7 +396,7 @@ export function walletDialogView(h: ConsoleHost) {
 // ---- the page and the panel ----
 
 /** Officials' wallets filter (2026-12-11): officials still to confirm their details, or confirmed with no phone recorded. */
-const OFFICIAL_SHOW_OPTS = [{id: '', label: 'All'}, {id: 'not_confirmed', label: 'Not confirmed'}, {id: 'no_phone', label: 'No phone recorded'}] as const;
+const OFFICIAL_SHOW_OPTS = [{id: '', label: 'All'}, {id: 'not_confirmed', label: 'Email or mobile not confirmed'}, {id: 'no_phone', label: 'Not signed in on Android yet'}] as const;
 const STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'active', label: 'Active'}, {id: 'blocked', label: 'Blocked'}, {id: 'deleted', label: 'Deleted'}] as const;
 
 /** The pilot mandals' villages, for the village filter (each mandal's villages load once, when the page opens). */
@@ -453,17 +415,10 @@ const counted = (n: number, one: string, many: string) => n ? n.toLocaleString('
 
 const TAB_LABEL: Readonly<Record<Tab, string>> = {accounts: 'Accounts', officials: "Officials' wallets", referrals: 'Referrals', entries: 'Wallet entries'};
 const REF_TYPE_OPTS = [{id: '', label: 'Referred by: Anyone'}, {id: 'official', label: 'Referred by: Officials'}, {id: 'citizen', label: 'Referred by: Citizens'}] as const;
-const REF_TABS = [{id: 'PENDING', label: 'Pending'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'REJECTED', label: 'Not confirmed'}] as const;
+// No hold since 2026-12-16 (lead's decision): referrals are confirmed at sign-up; nothing waits for a decision.
+const REF_TABS = [{id: 'CONFIRMED', label: 'Confirmed'}, {id: 'REJECTED', label: 'Not confirmed'}] as const;
 const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'STAY_BONUS', label: 'Stay-active bonus'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
-const ENTRY_STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'HELD', label: 'On hold'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'CANCELLED', label: 'Cancelled'}] as const;
-
-/** When a waiting referral is decided by the hourly job: "Decided automatically in 3 days" (today, tomorrow). */
-function dueWords(iso?: string | null): string {
-  const t = iso ? Date.parse(iso) : NaN;
-  if (Number.isNaN(t)) return '';
-  const days = Math.ceil((t - Date.now()) / 86400000);
-  return days <= 0 ? 'Decided automatically today' : days === 1 ? 'Decided automatically tomorrow' : 'Decided automatically in ' + days + ' days';
-}
+const ENTRY_STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'CANCELLED', label: 'Cancelled'}] as const;
 
 /** A date without its time: "02 Dec". */
 const day = (h: ConsoleHost, iso?: string | null) => h.fmt(iso, false).replace(/\s+\d{1,2}:\d{2}$/, '');
@@ -477,7 +432,6 @@ function party<K extends 'referrer' | 'referee'>(k: K, p: ReferralRow['referrer'
 /** The Referrals and Wallet entries tabs' renderVals() values. */
 function referralsAndEntries(h: ConsoleHost) {
   const s = h.state;
-  const canDecide = h.can('wallet.review_referrals');
   return {
     waIsReferrals: s.waTab === 'referrals',
     waRefTabs: REF_TABS.map((t) => ({label: t.label, count: s.waRefCounts[t.id], on: s.waRefStatus === t.id, go: () => h.setState({waRefStatus: t.id}, () => loadReferrals(h, 1))})),
@@ -488,24 +442,19 @@ function referralsAndEntries(h: ConsoleHost) {
       h.setState({waRefQ: e.target.value});
       h.later('waRefs', () => loadReferrals(h, 1), 300);
     },
-    waRefInbox: s.waRefStatus === 'PENDING',
     waRefRows: s.waRefs.map((r) => {
       const tone = referralTone(r.status), why = r.status === 'REJECTED' && r.reason_key !== 'rejected' ? reasonWords(r.reason_key) : '';
-      const can = (x: string) => canDecide && (r.allowed_actions || []).includes(x);
       return {rowKey: r.id, ...party('referrer', r.referrer), referrerOfficial: !!r.referrer.is_official, multiplier: (r.reward_multiplier || 1) > 1 ? '× ' + r.reward_multiplier : '',
         ...party('referee', r.referee),
-        joined: day(h, r.pending_at), decideAfter: day(h, r.confirm_after), due: dueWords(r.confirm_after),
+        joined: day(h, r.pending_at),
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color,
         why: why ? why.charAt(0).toUpperCase() + why.slice(1) : '',
-        decidedBy: r.decided_at ? (r.decided_by ? r.decided_by.name : 'Hourly job') + ' · ' + day(h, r.decided_at) : '',
-        comment: r.comment || '',
-        canConfirm: can('confirm'), canReject: can('reject'),
-        confirm: () => openDialog(h, 'confirm', {referral: r}), reject: () => openDialog(h, 'reject', {referral: r})};
+        decidedBy: r.decided_at && r.decided_by ? r.decided_by.name + ' · ' + day(h, r.decided_at) : '',
+        comment: r.comment || ''};
     }),
-    waRefActs: s.waRefs.some((r) => canDecide && (r.allowed_actions || []).some((x) => x === 'confirm' || x === 'reject')),
     waRefEmpty: !s.waRefs.length,
-    waRefEmptyText: s.waRefLoading ? 'Loading…' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waRefs ? LOAD_FAILED : s.waRefQ.trim() ? 'No referrals match “' + s.waRefQ.trim() + '”' : s.waRefStatus === 'PENDING' ? 'No referrals waiting' : 'No referrals here yet',
-    waRefEmptyHint: s.waRefLoading ? '' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waRefs || s.waRefQ.trim() ? '' : 'Waiting referrals are decided by the hourly job when their hold ends. You may confirm or reject one earlier, with a comment.',
+    waRefEmptyText: s.waRefLoading ? 'Loading…' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_TEXT : s.loadFailed.waRefs ? LOAD_FAILED : s.waRefQ.trim() ? 'No referrals match “' + s.waRefQ.trim() + '”' : 'No referrals here yet',
+    waRefEmptyHint: s.waRefLoading ? '' : tooPersonalToSearch(s.waRefQ) ? PERSONAL_SEARCH_HINT : s.loadFailed.waRefs || s.waRefQ.trim() ? '' : '',
     waRefCountText: counted(s.waRefCount, 'referral', 'referrals'),
     waRefPager: pager(s.waRefPage, s.waRefPages, (p) => loadReferrals(h, p)),
     exportRefs: () => exportWallet(h, 'referrals'), exportingRefs: s.exporting === 'wallet-referrals',
@@ -538,17 +487,18 @@ export function walletView(h: ConsoleHost) {
   const open = tabs(h);
   return {
     ...referralsAndEntries(h),
-    waTabs: open.map((t) => ({label: TAB_LABEL[t], count: t === 'referrals' ? s.waRefCounts.PENDING : undefined, on: s.waTab === t,
+    ...treeView(h),
+    waTabs: open.map((t) => ({label: TAB_LABEL[t], count: undefined, on: s.waTab === t,
       go: () => h.setState({waTab: t, waOpen: null}, () => {
         loadTab(h, t);
         if (t === 'accounts' && !s.waPilot.length) loadPilot(h);
       })})),
     // The sections as pills with their numbers (2026-12-12, the status pills' look); a pill opens its section.
     waCards: open.map((t) => ({
-      label: {accounts: 'Citizen accounts', officials: "Officials' wallets", referrals: 'Needs your decision', entries: 'Points on hold'}[t],
-      count: {accounts: s.waSum.accounts, officials: s.waSum.officials, referrals: s.waRefCounts.PENDING, entries: s.waSum.held}[t],
+      label: {accounts: 'Citizen accounts', officials: "Officials' wallets", referrals: 'Referrals', entries: 'Wallet entries'}[t],
+      count: {accounts: s.waSum.accounts, officials: s.waSum.officials, referrals: Object.values(s.waRefCounts).reduce<number>((a, n) => a + (n || 0), 0) || undefined, entries: s.waSum.entries}[t],
       on: s.waTab === t,
-      go: () => h.setState({waTab: t, waOpen: null, ...(t === 'referrals' ? {waRefStatus: 'PENDING'} : t === 'entries' ? {waEntStatus: 'HELD'} : {})}, () => {
+      go: () => h.setState({waTab: t, waOpen: null}, () => {
         loadTab(h, t);
         if (t === 'accounts' && !s.waPilot.length) loadPilot(h);
       })})),
@@ -568,7 +518,7 @@ export function walletView(h: ConsoleHost) {
     waRows: s.waAccounts.map((a) => {
       const tone = accountTone(a.status);
       return {rowKey: a.id, name: a.name, village: a.village?.name || '—', mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? '' : maskLast4(a.mobile_last4), noNumber: a.status !== 'deleted' && a.mobile_missing,
-        email: a.email_hint || '—', points: a.status === 'deleted' ? '—' : String(a.confirmed_points), held: a.held_points > 0 ? '+' + a.held_points : '',
+        email: a.email_hint || '—', points: a.status === 'deleted' ? '—' : String(a.confirmed_points),
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, on: !!s.waOpen && s.waOpen.id === a.id, open: () => openAccount(h, a)};
     }),
     waEmpty: !s.waAccounts.length,
@@ -591,7 +541,7 @@ export function walletView(h: ConsoleHost) {
       const blocked = String(o.status).toUpperCase() === 'BLOCKED';
       const tone = accountTone(blocked ? 'blocked' : 'active');
       return {rowKey: o.id, name: o.name, roles: roleWords(o.roles || []), mobile: o.mobile_last4 ? maskLast4(o.mobile_last4) : '—', email: o.email_hint || '—',
-        unconfirmed: !o.email_verified, code: o.referral_code || '—', points: String(o.confirmed_points), held: o.held_points > 0 ? '+' + o.held_points : '',
+        unconfirmed: !o.email_verified, code: o.referral_code || '—', points: String(o.confirmed_points),
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, on: !!s.waOpen && s.waOpen.id === o.id, open: () => openAccount(h, officialAsAccount(o))};
     }),
     waOffEmpty: !s.waOff.length,
@@ -629,8 +579,7 @@ export function walletPanelView(h: ConsoleHost) {
     wa: orEmpty(a ? {name: a.name, statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, deleted: a.status === 'deleted',
       // An official's wallet (official wallet): their roles instead of a village; no account dates.
       official: !!a.official, roles: a.official ? roleWords(a.official.roles) : '',
-      confirmed: String(bal ? bal.confirmed_points : a.confirmed_points), held: String(bal ? bal.held_points : a.held_points),
-      releaseNote: bal?.next_release_at ? 'Next points decided ' + h.fmt(bal.next_release_at, false) : '',
+      confirmed: String(bal ? bal.confirmed_points : a.confirmed_points),
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),
       mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : maskLast4(a.mobile_last4),
       mobileVerified: a.mobile_verified ? 'confirmed' : 'not confirmed yet', mobileOk: a.mobile_verified, email: a.email_hint || '—', emailVerified: a.email_verified ? 'confirmed' : 'not confirmed yet', emailOk: a.email_verified,
@@ -650,10 +599,8 @@ export function walletPanelView(h: ConsoleHost) {
 function entryLine(h: ConsoleHost, e: WalletEntryRow) {
   const et = entryTone(e.status);
   const who = e.kind === 'ADJUSTMENT' && e.created_by ? ' · by ' + e.created_by.name : '';
-  // On hold: the friend's active days and the expected day, when the server sends them (backend plan #21).
-  const held = e.status === 'HELD' ? [heldProgress(e), e.release_at ? 'expected ' + h.fmt(e.release_at, false) : ''] : [];
-  return {rowKey: e.id, label: entryKind(e.kind) + (e.kind === 'STAY_BONUS' && e.reason_key ? ' · ' + reasonWords(e.reason_key) : '') + who, sub: [et.label, ...held, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
-    points: signed(e.points), color: e.status === 'CANCELLED' ? '#9aa6b2' : e.status === 'HELD' ? '#b35a0e' : e.points < 0 ? RED : GREEN};
+  return {rowKey: e.id, label: entryKind(e.kind) + (e.kind === 'STAY_BONUS' && e.reason_key ? ' · ' + reasonWords(e.reason_key) : '') + who, sub: [et.label, h.fmt(e.created_at, false), e.reason || ''].filter(Boolean).join(' · '),
+    points: signed(e.points), color: e.status === 'CANCELLED' ? '#9aa6b2' : e.points < 0 ? RED : GREEN};
 }
 
 // ---- My wallet (profile menu, official wallet): the signed-in Super Admin's own code, invite link and points ----
@@ -676,7 +623,7 @@ function openMyWallet(h: ConsoleHost) {
     .then((c) => put({mine: c.referral_reward_points == null ? null : c.referral_reward_points * (c.official_referral_multiplier || 2), friend: c.welcome_bonus_points ?? null}))
     .catch(() => undefined); // only the reward words: the panel still works without them
   h.api.get<{results?: WalletEntryRow[]} & WalletSummary>('/wallet/')
-    .then((d) => put({loading: false, entries: d.results || [], balance: {confirmed_points: d.confirmed_points, held_points: d.held_points, next_release_at: d.next_release_at}}))
+    .then((d) => put({loading: false, entries: d.results || [], balance: {confirmed_points: d.confirmed_points}}))
     .catch((e: unknown) => {
       put({loading: false});
       h.fail(e);
@@ -697,11 +644,9 @@ export function myWalletView(h: ConsoleHost) {
     myWaRefs: (w?.refs || []).map((r) => ({
       rowKey: r.id,
       label: r.friend || 'Deleted account',
-      sub: r.status === 'CONFIRMED' ? 'Confirmed ' + h.fmt(r.decided_at, false)
-        : r.status === 'REJECTED' ? r.reason || 'Not confirmed'
-        : ['On hold', heldProgress(r), r.release_at ? 'expected ' + h.fmt(r.release_at, false) : ''].filter(Boolean).join(' · '),
+      sub: r.status === 'REJECTED' ? r.reason || 'Not confirmed' : 'Confirmed ' + h.fmt(r.decided_at, false),
       points: signed(r.points),
-      color: r.status === 'REJECTED' ? '#9aa6b2' : r.status === 'PENDING' ? '#b35a0e' : GREEN,
+      color: r.status === 'REJECTED' ? '#9aa6b2' : GREEN,
     })),
     myWaRefsMsg: w?.refsMsg || '',
     closeMyWa: () => h.setState({myWa: null}),
@@ -712,8 +657,6 @@ export function myWalletView(h: ConsoleHost) {
     myWaReward: w?.mine != null && w.friend != null ? w.mine + ' points for you, ' + w.friend + ' for your friend, when a citizen joins with your code.'
       : 'You get points when a citizen joins with your code.',
     myWaConfirmed: bal ? String(bal.confirmed_points) : '—',
-    myWaHeld: bal ? String(bal.held_points) : '—',
-    myWaRelease: bal?.next_release_at ? 'Next points decided ' + h.fmt(bal.next_release_at, false) : '',
     myWaHist: (w?.entries || []).map((e) => entryLine(h, e)),
     myWaHistEmpty: !w?.entries.length,
     myWaHistText: w?.loading ? 'Loading…' : 'No points yet',

@@ -1,10 +1,9 @@
 // Citizens & wallet (BVTGC-139/140; redesign approved by the owner 2026-12-12): four tabs, Accounts, Officials'
-// wallets, Referrals and Wallet entries, each a toolbar (search, filters, Clear, Export), the count and a table. A
-// decision queue on every other tab leads to the referrals waiting for a Super Admin. Rows open the account panel
-// on a click anywhere. No full email or mobile number: the masked email and the last 4 digits only.
+// wallets, Referrals and Wallet entries, each a toolbar (search, filters, Clear, Export), the count and
+// a table. Rows open the account panel on a click anywhere. No full email or mobile number: the masked email and the last 4 digits only.
 import { I, list } from "../../shared/dc";
 import type { View } from "../Console";
-import { EmptyState, Filter, OpenButton, OpenRow, Pager, PillButton, SearchBox, SearchSelect, SrOnly, StatusPills, TableFrame, Tag, Tone, ctl, strong, sub, td, th } from "../ui/parts";
+import { Balance, EmptyState, Filter, OpenButton, OpenRow, PanelHeading, Pager, PillButton, SearchBox, SearchSelect, SidePanel, SrOnly, StatusPills, TableFrame, Tag, Tone, ctl, strong, sub, td, th } from "../ui/parts";
 
 const WALLET = "M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01";
 const REFER = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6";
@@ -12,7 +11,6 @@ const bar = {display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap
 const head = {background: "#f7f9fb", color: "#647182", textAlign: "left", fontSize: "12px"} as const;
 const num = {...td, textAlign: "right", fontFamily: "'Rubik',sans-serif", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap"} as const;
 const cell = {padding: "11px 16px", color: "#3b4a5c", verticalAlign: "middle"} as const;
-const small = {height: "30px", padding: "0 12px", borderRadius: "999px", fontWeight: "700", cursor: "pointer", fontSize: "12px", whiteSpace: "nowrap", border: "0", color: "#fff"} as const;
 
 export default function CitizensWallet({ v }: { v: View }) {
   return (
@@ -60,7 +58,7 @@ function Accounts({ v }: { v: View }) {
               </td>
               <td style={td}>{I(r?.village)}</td>
               <td style={td}>{I(r?.email)}</td>
-              <td style={num}>{I(r?.points)}{r?.held ? <Tag warn title="Points on hold">{I(r?.held)}</Tag> : null}</td>
+              <td style={num}>{I(r?.points)}</td>
               <td style={td}><Tone label={r?.statusLabel} bg={r?.sbg} color={r?.scolor} /></td>
               <td style={{...td, textAlign: "right"}}><OpenButton open={r?.open} label={"Open the account of " + (r?.name || "")} /></td>
             </OpenRow>
@@ -103,7 +101,7 @@ function Officials({ v }: { v: View }) {
               <td style={td}>{I(r?.roles)}</td>
               <td style={td}>{I(r?.email)}{r?.unconfirmed ? <Tag warn>Not confirmed</Tag> : null}</td>
               <td style={{...td, letterSpacing: ".04em"}}>{I(r?.code)}</td>
-              <td style={num}>{I(r?.points)}{r?.held ? <Tag warn title="Points on hold">{I(r?.held)}</Tag> : null}</td>
+              <td style={num}>{I(r?.points)}</td>
               <td style={td}><Tone label={r?.statusLabel} bg={r?.sbg} color={r?.scolor} /></td>
               <td style={{...td, textAlign: "right"}}><OpenButton open={r?.open} label={"Open the wallet of " + (r?.name || "")} /></td>
             </OpenRow>
@@ -124,7 +122,7 @@ function Referrals({ v }: { v: View }) {
         <SearchBox value={v.waRefQ} onChange={v.onWaRefQ} label="Search referrals" placeholder="Name, last 4 digits or code" />
         <PillButton onClick={v.exportRefs} busy={v.exportingRefs}>{v.exportingRefs ? "Exporting…" : "Export CSV"}</PillButton>
       </div>
-      {v.waRefEmpty ? <EmptyState title={v.waRefEmptyText} hint={v.waRefEmptyHint} icon={REFER} /> : v.waRefInbox ? <Inbox v={v} /> : <TableFrame count={v.waRefCountText} minWidth="1000px" fixed>
+      {v.waRefEmpty ? <EmptyState title={v.waRefEmptyText} hint={v.waRefEmptyHint} icon={REFER} /> : <TableFrame count={v.waRefCountText} minWidth="1000px" fixed>
         <thead>
           <tr style={head}>
             <th style={{...th, width: "250px"}}>Invited by</th>
@@ -132,7 +130,6 @@ function Referrals({ v }: { v: View }) {
             <th style={{...th, width: "220px"}}>New citizen</th>
             <th style={{...th, width: "90px"}}>Joined</th>
             <th style={th}>Outcome</th>
-            {v.waRefActs ? <th style={{...th, width: "170px"}}><SrOnly>Decision</SrOnly></th> : null}
           </tr>
         </thead>
         <tbody>
@@ -150,17 +147,168 @@ function Referrals({ v }: { v: View }) {
                   {r?.comment ? <span style={{color: "#3b4a5c", fontStyle: "italic", overflowWrap: "anywhere"}}>{"“"}{I(r?.comment)}{"”"}</span> : null}
                 </div>
               </td>
-              {v.waRefActs ? <td style={{...cell, textAlign: "right"}}>
-                <span style={{display: "inline-flex", gap: "6px"}}>
-                  {r?.canConfirm ? <button onClick={r?.confirm} style={{...small, background: "#1F8A3B"}}>Confirm</button> : null}
-                  {r?.canReject ? <button onClick={r?.reject} style={{...small, background: "#b3261e"}}>Reject</button> : null}
-                </span>
-              </td> : null}
             </tr>
           ))}
         </tbody>
       </TableFrame>}
       {v.waRefPager?.show ? <Pager p={v.waRefPager} /> : null}
+    </>
+  );
+}
+
+// Referral tree (owner, 16 Dec 2026): a top-down org chart, from All officials to the six ranks to the picked rank's
+// officials; picking one opens their wallet and referrals in a side panel, as the app's "My referrals" shows them.
+type Tier = View['treeTiers'][number];
+const LINE = "#e6ebf1";
+const NAVY = "#0A2550";
+const GAP = 14;
+
+/** The org chart, top down: All officials, the six ranks in a row joined by a branch line, and the picked rank's
+ *  officials as numbered cards under it, linked to their rank by a stub in its colour. */
+function Chart({ tiers, rank, total, tools }: { tiers: readonly Tier[]; rank: Tier; total: string; tools: React.ReactNode }) {
+  const cols = {display: "grid", gridTemplateColumns: "repeat(" + tiers.length + ", minmax(0, 1fr))", columnGap: GAP + "px"} as const;
+  const stub = (color: string, grow = false) => <span aria-hidden="true" className={grow ? "sa-tree-link" : undefined} style={{display: "block", width: "2px", height: "20px", margin: "0 auto", background: color, transition: "background-color .16s ease-out"}} />;
+  const rows = rank.rows.slice(0, rank.cap);
+  // The branch line runs from the first rank's centre to the last one's: half a column in from each side.
+  const edge = "calc((100% - " + (tiers.length - 1) * GAP + "px) / " + tiers.length * 2 + ")";
+  return (
+    <div style={{padding: "8px 0 24px"}}>
+      <div style={{display: "flex", justifyContent: "center"}}>
+        <div style={{display: "inline-flex", alignItems: "baseline", gap: "10px", padding: "12px 22px", borderRadius: "14px", background: "#0A2550", color: "#fff"}}>
+          <span style={{fontSize: "13px", fontWeight: "600", opacity: ".85"}}>All officials</span>
+          <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "22px", fontWeight: "700", fontVariantNumeric: "tabular-nums"}}>{total}</span>
+        </div>
+      </div>
+      {stub(LINE)}
+      <div style={{position: "relative"}}>
+        <span aria-hidden="true" style={{position: "absolute", top: "0", height: "2px", background: LINE, left: edge, right: edge}} />
+        <ol aria-label="Ranks" style={{...cols, listStyle: "none", margin: "0", padding: "0"}}>
+          {tiers.map((t) => (
+            <li key={t.key}>
+              {stub(t.on ? t.dot : LINE)}
+              <button className="sa-tree-node" aria-pressed={t.on} onClick={t.show} style={{width: "100%", height: "92px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "6px", padding: "10px 10px", borderRadius: "14px", cursor: "pointer", font: "inherit", border: "1px solid " + (t.on ? t.dot : "#dfe5ec"), background: t.on ? t.tint : "#fff", opacity: t.dim ? ".45" : "1"}}>
+                <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "24px", fontWeight: "700", color: NAVY, lineHeight: "1", fontVariantNumeric: "tabular-nums"}}>{t.count}</span>
+                {/* The whole name, centred; on a narrow screen it wraps evenly onto two lines instead of being cut. */}
+                <span style={{maxWidth: "100%", fontSize: "12.5px", lineHeight: "1.3", fontWeight: "700", textAlign: "center", textWrap: "balance", color: t.on ? t.ink : "#3b4a5c"}}>{t.label}</span>
+              </button>
+              {t.on ? <span key={t.key}>{stub(t.dot, true)}</span> : null}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <section aria-label={rank.label} style={{borderTop: "1px solid " + LINE, paddingTop: "18px"}}>
+        {/* Which rank this is, and what a card does. */}
+        <div style={{display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "14px"}}>
+          <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>{rank.label}</span>
+          <div style={{marginLeft: "auto", display: "flex", alignItems: "center", gap: "8px"}}>{tools}</div>
+        </div>
+        {rank.note ? <div style={{display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", padding: "8px 0", fontSize: "13px", color: "#647182"}}>{rank.note}{rank.retry ? <PillButton onClick={rank.retry}>Try again</PillButton> : null}</div> : null}
+        {/* A two-column list, read down each column: one row per official, split by hairlines. Number, initials, name with the place under
+            it (both wrap, never cut), points on the right. Only the initials and the picked row carry the rank's colour. */}
+        {rows.length ? <ol key={rank.key} style={{listStyle: "none", margin: "0", padding: "0", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: "repeat(" + Math.ceil(rows.length / 2) + ", auto)", gridAutoFlow: "column", columnGap: "32px"}}>
+          {rows.map((r, i) => (
+            <li key={r.key} className="sa-tree-rise" style={{animationDelay: Math.min(i, 12) * 18 + "ms", borderBottom: "1px solid #e3e8ee"}}>
+              <button className="sa-tree-card" aria-pressed={r.on} onClick={r.pick} title={r.path ? r.name + " · " + r.path : r.name}
+                aria-label={r.n + ". " + r.name + (r.points === "—" ? ", no wallet yet" : ", " + r.points + " points") + ". Show their referrals"}
+                style={{width: "100%", display: "grid", gridTemplateColumns: "22px 36px minmax(0, 1fr) auto 14px", alignItems: "center", gap: "12px", margin: "4px 0", padding: "10px 12px 10px 8px", border: "none", borderRadius: "10px", cursor: "pointer", font: "inherit", textAlign: "left", background: r.on ? rank.tint : "transparent"}}>
+                <span aria-hidden="true" style={{fontSize: "12px", fontWeight: "700", color: "#9aa6b2", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{r.n}</span>
+                <span aria-hidden="true" style={{width: "36px", height: "36px", borderRadius: "50%", background: rank.tint, color: rank.ink, fontSize: "13px", fontWeight: "800", display: "inline-flex", alignItems: "center", justifyContent: "center"}}>{r.initials}</span>
+                <span style={{minWidth: "0", display: "flex", flexDirection: "column", gap: "2px"}}>
+                  <span style={{fontWeight: "700", fontSize: "14px", lineHeight: "1.35", color: r.points === "—" ? "#5b6b7d" : "#0A2550", overflowWrap: "anywhere"}}>{r.name}</span>
+                  {r.place ? <span style={{fontSize: "12.5px", lineHeight: "1.35", color: "#647182", overflowWrap: "anywhere"}}>{r.place}</span> : null}
+                </span>
+                {r.points === "—"
+                  ? <span style={{fontSize: "12px", color: "#9aa6b2", whiteSpace: "nowrap"}}>No wallet</span>
+                  : <span style={{display: "inline-flex", alignItems: "baseline", gap: "5px", whiteSpace: "nowrap"}}>
+                      <span style={{fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontSize: "16px", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{r.points}</span>
+                      <span style={{fontSize: "11.5px", color: "#647182"}}>points</span>
+                    </span>}
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={r.on ? rank.dot : "#9aa6b2"} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
+            </li>
+          ))}
+        </ol> : null}
+        {rank.more ? <div style={{display: "flex", justifyContent: "center", paddingTop: "14px"}}><PillButton onClick={rank.toggle}>{rank.more}</PillButton></div> : null}
+      </section>
+    </div>
+  );
+}
+
+/** One group of choices in the tree's filter menu: plain rows, a tick on the chosen one. */
+function TreeOpts({title, value, opts, pick}: {title: string; value: string; opts: readonly {id: string; label: string}[]; pick: (id: string) => void}) {
+  return (
+    <div role="radiogroup" aria-label={title}>
+      <div style={{padding: "6px 10px 4px", fontSize: "12px", fontWeight: "700", color: "#647182"}}>{title}</div>
+      {opts.map((o) => {
+        const on = o.id === value;
+        return (
+          <button key={o.id} role="radio" aria-checked={on} onClick={() => pick(o.id)} className="sa-tree-opt" style={{width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 10px", border: "none", borderRadius: "8px", background: on ? "#eef3f9" : "transparent", font: "inherit", fontSize: "14px", fontWeight: on ? "700" : "500", color: "#0A2550", textAlign: "left", cursor: "pointer"}}>
+            {o.label}
+            {on ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0A2550" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ReferralTree({ v }: { v: View }) {
+  const sel = v.treeSel;
+  const tiers = list(v.treeTiers);
+  return (
+    <>
+      <Chart tiers={tiers} rank={v.treeRank} total={v.treeTotal} tools={<>
+        <SearchBox value={v.treeQ} onChange={v.onTreeQ} label="Search officials in the tree" placeholder="Search officials" />
+        {/* The filter icon opens Sort and Show; a dot on it while either is changed. */}
+        <div style={{position: "relative"}} onKeyDown={(e) => { if (e.key === "Escape") v.closeTreeMenu(); }}>
+          <button aria-label="Sort and filter" aria-expanded={v.treeMenu} onClick={v.toggleTreeMenu} style={{position: "relative", width: "38px", height: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid " + (v.treeMenu ? "#0A2550" : "#cfd8e3"), borderRadius: "10px", background: "#fff", cursor: "pointer"}}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0A2550" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            {v.treeFiltered ? <span aria-hidden="true" style={{position: "absolute", top: "6px", right: "6px", width: "7px", height: "7px", borderRadius: "50%", background: "#E8730C"}} /> : null}
+          </button>
+          {v.treeMenu ? <>
+            <button aria-label="Close" tabIndex={-1} onClick={v.closeTreeMenu} style={{position: "fixed", inset: "0", border: "none", background: "transparent", cursor: "default", zIndex: "20"}} />
+            <div role="group" aria-label="Sort and filter" className="sa-tree-rise" style={{position: "absolute", right: "0", top: "44px", zIndex: "21", width: "220px", display: "flex", flexDirection: "column", gap: "8px", padding: "8px", background: "#fff", border: "1px solid #e6ebf1", borderRadius: "12px", boxShadow: "0 12px 28px rgba(10,37,80,.12)"}}>
+              <TreeOpts title="Sort" value={v.treeSort} opts={v.treeSortOpts} pick={v.setTreeSort} />
+              <TreeOpts title="Show" value={v.treeShow} opts={v.treeShowOpts} pick={v.setTreeShow} />
+              {v.treeFiltered ? <button onClick={v.clearTreeFilters} style={{alignSelf: "flex-start", margin: "2px 0 0 10px", padding: "0", border: "none", background: "none", font: "inherit", fontSize: "13px", fontWeight: "700", color: "#0D3B7A", cursor: "pointer", textDecoration: "underline"}}>Clear filters</button> : null}
+            </div>
+          </> : null}
+        </div>
+      </>} />
+      {sel ? <SidePanel label={"Referrals of " + sel.name} close={sel.close}
+        head={<>
+          <div style={{display: "flex", alignItems: "center", gap: "8px"}}>
+            <span aria-hidden="true" style={{width: "10px", height: "10px", borderRadius: "50%", background: sel.dot, flexShrink: "0"}} />
+            <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "18px", fontWeight: "700", color: "#0A2550"}}>{sel.name}</span>
+          </div>
+          <div style={{fontSize: "12.5px", color: "#647182", marginTop: "2px"}}>{sel.role}{sel.place ? " · " + sel.place : ""}</div>
+        </>}>
+        <Balance confirmed={sel.confirmed} />
+        <div style={{display: "flex", alignItems: "center", gap: "10px"}}>
+          <span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>Referral code</span>
+          {sel.code
+            ? <span style={{fontFamily: "'Rubik',sans-serif", fontWeight: "700", color: "#0A2550", letterSpacing: ".08em"}}>{sel.code}</span>
+            : <span style={{fontSize: "13px", fontWeight: "600", color: "#b35a0e"}}>{sel.codeWaiting}</span>}
+          <span style={{flex: "1"}} />
+          {sel.openWallet ? <PillButton onClick={sel.openWallet}>Open wallet</PillButton> : null}
+        </div>
+        <PanelHeading note={sel.refsText}>{"Referrals"}{sel.refCount ? <span style={{marginLeft: "8px", color: "#647182", fontWeight: "600"}}>{sel.refCount}</span> : null}</PanelHeading>
+        {sel.refsEmpty ? <div style={{border: "1px solid #eef2f6", borderRadius: "14px", padding: "28px 16px", textAlign: "center", flexShrink: "0"}}>
+          <div style={{fontWeight: "700", fontSize: "14px", color: "#0A2550"}}>No referrals yet</div>
+          <div style={{fontSize: "12.5px", color: "#647182", marginTop: "4px"}}>Citizens who join with their referral code show here.</div>
+        </div> : null}
+        {list(sel.refRows).length ? <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
+          {list(sel.refRows).map((x, i) => (
+            <div key={x.rowKey} style={{display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", borderTop: i ? "1px solid #f3f5f8" : "0"}}>
+              <span style={{flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px"}}>
+                <span style={{fontWeight: "700", color: "#0A2550", fontSize: "13px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"}}>{x.friend}</span>
+                <span style={{fontSize: "12px", color: "#647182", fontVariantNumeric: "tabular-nums"}}>{x.last4 ? x.last4 + " · " : ""}{x.joined}</span>
+              </span>
+              <Tone label={x.statusLabel} bg={x.sbg} color={x.scolor} />
+            </div>
+          ))}
+        </div> : null}
+      </SidePanel> : null}
     </>
   );
 }
@@ -175,38 +323,6 @@ function Person({ name, sub: line, official, multiplier }: { name?: string; sub?
       </div>
       {line ? <div style={{...sub, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>{I(line)}</div> : null}
     </>
-  );
-}
-
-/** Waiting referrals as a decision inbox: who invited whom, when the hourly job decides it, and the two decisions. */
-function Inbox({ v }: { v: View }) {
-  return (
-    <div style={{display: "flex", flexDirection: "column", gap: "10px"}}>
-      {v.waRefCountText ? <span aria-live="polite" style={{fontSize: "12.5px", color: "#647182"}}>{v.waRefCountText}{" waiting. Confirm early to give both citizens their points now, or reject with a comment they will see."}</span> : null}
-      {list(v.waRefRows).map((r, i) => (
-        <article key={r?.rowKey ?? i} style={{display: "flex", alignItems: "center", gap: "20px", padding: "16px 18px", background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px"}}>
-          <div style={{flex: "1", minWidth: "0", display: "grid", gridTemplateColumns: "1fr 24px 1fr", alignItems: "center", gap: "12px"}}>
-            <div style={{minWidth: "0"}}>
-              <div style={{fontSize: "11.5px", fontWeight: "700", color: "#647182", textTransform: "uppercase", letterSpacing: ".04em"}}>Invited by</div>
-              <div style={{marginTop: "2px"}}><Person name={r?.referrer} sub={r?.referrerSub} official={r?.referrerOfficial} multiplier={r?.multiplier} /></div>
-            </div>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9aa6b2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-            <div style={{minWidth: "0"}}>
-              <div style={{fontSize: "11.5px", fontWeight: "700", color: "#647182", textTransform: "uppercase", letterSpacing: ".04em"}}>New citizen</div>
-              <div style={{marginTop: "2px"}}><Person name={r?.referee} sub={r?.refereeSub ? r.refereeSub + " · joined " + r.joined : "joined " + (r?.joined || "")} /></div>
-            </div>
-          </div>
-          <div style={{width: "190px", flexShrink: "0", fontSize: "12.5px", color: "#7a4a0e", fontWeight: "600"}}>
-            {I(r?.due)}
-            <div style={{...sub, fontWeight: "400"}}>{"on "}{I(r?.decideAfter)}</div>
-          </div>
-          <span style={{display: "inline-flex", gap: "8px", flexShrink: "0"}}>
-            {r?.canReject ? <button onClick={r?.reject} style={{height: "36px", padding: "0 16px", borderRadius: "999px", fontWeight: "700", cursor: "pointer", fontSize: "13px", background: "#fff", color: "#b3261e", border: "1px solid #e8b4b0"}}>Reject</button> : null}
-            {r?.canConfirm ? <button onClick={r?.confirm} style={{height: "36px", padding: "0 18px", borderRadius: "999px", fontWeight: "700", cursor: "pointer", fontSize: "13px", background: "#1F8A3B", color: "#fff", border: "0"}}>Confirm</button> : null}
-          </span>
-        </article>
-      ))}
-    </div>
   );
 }
 
