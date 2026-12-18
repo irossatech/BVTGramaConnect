@@ -88,7 +88,7 @@ export function dashboardView(h: ConsoleHost) {
     const n = A[x.key] || 0;
     return {...x, value: n.toLocaleString('en-IN'), on: n > 0, aria: x.label + ': ' + n + '. ' + x.sub + '. Open the list.'};
   });
-  // Coverage and app builds: numbers the dashboard call already carries.
+  // Coverage: numbers the dashboard call already carries.
   const num = (n: number | undefined) => n === undefined ? '—' : n.toLocaleString('en-IN');
   const coverage = D ? [
     {label: 'Districts', value: num(D.geo.districts)},
@@ -97,10 +97,6 @@ export function dashboardView(h: ConsoleHost) {
     {label: 'Switched-off villages', value: num(D.kpis.inactive_villages)},
     {label: 'Active admins', value: num(D.kpis.active_admins), note: 'District, Mandal and Village'},
   ] : [];
-  const builds = D?.app_versions || [];
-  const phones = builds.reduce((n, b) => n + b.phones, 0);
-  const versions = builds.map((b, i) => ({label: b.version || 'Older builds', newest: i === 0 && !!b.version, phones: b.phones.toLocaleString('en-IN'),
-    share: phones ? Math.round(b.phones / phones * 100) + '%' : '0%'}));
   const recent = (D ? D.recent_activity : []).map((a) => ({...auditRow(h, a), where: a.area ? 'in ' + a.area.name : ''}));
   return {
     dashFailed: failed, dashRetry: () => loadDash(h),
@@ -109,7 +105,6 @@ export function dashboardView(h: ConsoleHost) {
     pendingByDistrict, distQ: s.distQ, onDistQ: (e: FieldChange) => h.setState({distQ: e.target.value}), limitH,
     distEmptyText: !D ? waiting : s.distQ.trim() ? 'No district matches “' + s.distQ.trim() + '”.' : 'Nothing waiting for review.',
     attention, coverage, coverageWaiting: D ? '' : waiting,
-    versions, versionsTotal: phones.toLocaleString('en-IN'), versionsEmpty: !D ? waiting : builds.length ? '' : 'No phones registered in the last 30 days.',
     recent, recentEmptyText: !D ? waiting : recent.length ? '' : 'No activity yet.', noDistricts: !s.geo.length,
   };
 }

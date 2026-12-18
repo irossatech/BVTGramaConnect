@@ -8,6 +8,21 @@ const PHONE = "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 
 const th = {padding: "12px 16px", fontWeight: "600"} as const;
 const td = {padding: "12px 16px"} as const;
 const select = {height: "38px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", background: "#fff", fontSize: "13px", minWidth: "160px"} as const;
+/** A row action as a small round icon button; its name shows on hover and is read out (18 Dec 2026). */
+const ACT = {
+  verify: {d: "M5 12.5l4.5 4.5L19 7.5", color: "#1d7a33", hover: "#e4f4df"},
+  edit: {d: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4", color: "#0D3B7A", hover: "#e3f0fb"},
+  remove: {d: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3", color: "#b3261e", hover: "#fdecea"},
+} as const;
+function IconAct({kind, label, onClick}: {kind: keyof typeof ACT; label: string; onClick?: () => void}) {
+  const a = ACT[kind];
+  return (
+    <button type="button" onClick={onClick} title={label} aria-label={label} className="sa-icon-act" style={{"--h": a.hover, width: "32px", height: "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #e1e7ee", borderRadius: "8px", background: "#fff", color: a.color, cursor: "pointer"}}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={a.d} /></svg>
+    </button>
+  );
+}
+
 const pill = (color: string) => ({height: "30px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color, fontWeight: "700", cursor: "pointer", fontSize: "12px"}) as const;
 const plus = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true" style={{verticalAlign: "-2px", marginRight: "6px"}}><path d="M12 5v14M5 12h14" /></svg>;
 const primary = {height: "40px", padding: "0 18px", border: "0", borderRadius: "999px", background: "#0D3B7A", color: "#fff", fontWeight: "700", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap"} as const;
@@ -111,10 +126,11 @@ export default function Numbers({ v }: { v: View }) {
                       <span style={css(`padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background: ${_c?.sbg ?? ""};color: ${_c?.scolor ?? ""}`)}>{I(_c?.status)}</span>
                     </td>
                     <td style={{...td, textAlign: "right", whiteSpace: "nowrap"}}>
+                      {/* Mark as checked only when the number needs a check (never checked, or not for 180 days). */}
                       <span style={{display: "inline-flex", gap: "6px"}}>
-                        {_c?.canVerify ? <button onClick={_c?.verify} style={pill("#1d7a33")}>Verify</button> : null}
-                        {_c?.canEdit ? <button onClick={_c?.edit} style={pill("#0D3B7A")}>Edit</button> : null}
-                        {_c?.canRemove ? <button onClick={_c?.remove} style={pill("#b3261e")}>Remove</button> : null}
+                        {_c?.canVerify ? <IconAct kind="verify" label={"Mark " + (_c?.name || "") + " as checked today"} onClick={_c?.verify} /> : null}
+                        {_c?.canEdit ? <IconAct kind="edit" label={"Edit " + (_c?.name || "")} onClick={_c?.edit} /> : null}
+                        {_c?.canRemove ? <IconAct kind="remove" label={"Remove " + (_c?.name || "")} onClick={_c?.remove} /> : null}
                       </span>
                     </td>
                   </tr>

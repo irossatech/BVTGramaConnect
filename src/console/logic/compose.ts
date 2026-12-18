@@ -156,6 +156,8 @@ function pickCFMedia(h: ConsoleHost, e: React.ChangeEvent<HTMLInputElement>) {
   const isPhoto = (x: File) => /^image\/(jpeg|png|webp)$/.test(x.type);
   const isVideo = (x: File) => /^video\/(mp4|quicktime)$/.test(x.type);
   const both = 'A post has up to ' + maxPhotos(h) + ' photos or one video, not both.';
+  // Files already on the post are counted by position: after one went up, the set cannot change.
+  if (f.uploaded) return setErr(SENT_LOCKED);
   if (f.kinds.includes('video') || f.checking) return setErr(both + ' Remove the video first.');
   if (picked.some((x) => !isPhoto(x) && !isVideo(x))) return setErr('Choose JPG, PNG or WebP photos, or an MP4 or MOV video.');
   const videos = picked.filter(isVideo), photos = picked.filter(isPhoto);
@@ -189,9 +191,15 @@ function pickCFMedia(h: ConsoleHost, e: React.ChangeEvent<HTMLInputElement>) {
   added.forEach((x) => addCFItem(h, x, 'image', URL.createObjectURL(x), 0, null));
 }
 
+const SENT_LOCKED = 'Some files are already on the post, so they cannot be changed now. Tap Retry to finish, or close and start a new post.';
+
 function removeCFPhoto(h: ConsoleHost, i: number) {
   const f = h.state.cf;
   if (!f || f.saving) return;
+  if (f.uploaded) {
+    h.setState({cf: {...f, photoErr: SENT_LOCKED}});
+    return;
+  }
   URL.revokeObjectURL(f.previews[i]);
   const keep = (_: unknown, k: number) => k !== i;
   h.setState({cf: {...f, files: f.files.filter(keep), previews: f.previews.filter(keep), kinds: f.kinds.filter(keep), durs: f.durs.filter(keep), posters: f.posters.filter(keep), photoErr: ''}});
@@ -217,9 +225,11 @@ function saveCompose(h: ConsoleHost) {
   const setF = (p: Partial<ComposeForm>) => h.setState((x) => ({cf: x.cf && {...x.cf, ...p}}));
   const count = f.files.length;
   setF({saving: true, step: 'Saving…'});
+  const fields = {category: f.cat, language: cfLang(f), title: f.title.trim(), body: f.body.trim(), targets: [target], event: cfEvent(f), is_urgent: f.urgent};
+  // A retry: the draft is already on the server; what was changed since the failure goes with PATCH first.
   const created: Promise<Post> = f.postId
-    ? Promise.resolve({id: f.postId} as Post)
-    : h.api.post<Post>('/posts/', {category: f.cat, language: cfLang(f), title: f.title.trim(), body: f.body.trim(), targets: [target], event: cfEvent(f), is_urgent: f.urgent, submit: !count, client_ref: f.clientRef});
+    ? h.api.patch<Post>('/posts/' + f.postId + '/', fields).then(() => ({id: f.postId} as Post))
+    : h.api.post<Post>('/posts/', {...fields, submit: !count, client_ref: f.clientRef});
   created.then(async (p) => {
     if (!count) return p;
     setF({postId: p.id});

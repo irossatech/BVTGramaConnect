@@ -783,13 +783,22 @@ export default class Component extends React.Component<Props, State> {
     const vol = s.cpVoluntary;
     this.authSending = true;
     this.setState({authBusy: true});
-    this.api.post('/auth/password/change/', {current_password: s.cpCurrent, new_password: s.cpNext}).then(() => this.api.get<Me>('/me/')).then((me) => {
-      this.authDone();
-      if (vol) this.setState({me, screen: 'app', cpCurrent: '', cpNext: '', cpVoluntary: false});
-      else if (me.contact_required) this.openContact(me);
-      else this.enter(me);
+    this.api.post('/auth/password/change/', {current_password: s.cpCurrent, new_password: s.cpNext}).then(() => {
+      // Changed: from here on the new password is the one. A failed read of /me/ afterwards must not say otherwise
+      // (the old password, tried again, would count as a wrong one), so it is only asked again.
       this.toast(vol ? 'Password changed · your other sessions are signed out' : 'Password changed');
-    }).catch((e: unknown) => {
+      const enterWith = (me: Me) => {
+        this.authDone();
+        if (vol) this.setState({me, screen: 'app', cpCurrent: '', cpNext: '', cpVoluntary: false});
+        else if (me.contact_required) this.openContact(me);
+        else this.enter(me);
+      };
+      return this.api.get<Me>('/me/').then(enterWith, () => this.api.get<Me>('/me/').then(enterWith, () => {
+        this.authDone();
+        this.setState({cpCurrent: '', cpNext: ''});
+        this.toast('Password changed. Reload the page to go on.', '#E9791E');
+      }));
+    }, (e: unknown) => {
       this.authDone();
       this.setState({cpCurrent: '', cpNext: ''});
       this.fail(e);
@@ -797,7 +806,12 @@ export default class Component extends React.Component<Props, State> {
   }
 
   private logout(leave?: boolean) {
-    this.api.logout().finally(() => {
+    this.api.logout().then((out) => {
+      if (!out) {
+        // Not reached: the session cookie still works, so the next person to open the console would be signed in.
+        this.toast('Could not sign out: no connection. Try again.', '#b3261e');
+        return;
+      }
       if (leave) {
         window.location.replace('/');
         return;
@@ -1038,7 +1052,7 @@ export default class Component extends React.Component<Props, State> {
     const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password' || s.screen === 'contact', login: s.screen === 'login', changePassword: s.screen === 'change_password', contact: s.screen === 'contact', app: s.screen === 'app'};
     const pg: Partial<Record<PageKey, boolean>> = {};
     pg[s.page] = true;
-    const titles: Readonly<Record<NavKey, string>> = {referrals: 'Referral tree', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography · Master Data', users: 'Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
+    const titles: Readonly<Record<NavKey, string>> = {referrals: 'Referral tree', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography · Master Data', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
     const pendingN = s.pendingCount;
     const navItems = C.PAGES.filter((k) => this.navOk(k)).map((k) => {
       const on = s.page === k;

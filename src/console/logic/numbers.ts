@@ -105,7 +105,7 @@ function saveNumber(h: ConsoleHost) {
 
 function verifyNumber(h: ConsoleHost, c: AdminContact) {
   h.api.patch('/admin/contacts/' + c.id + '/', {verified: true}).then(() => {
-    h.toast('Marked verified · ' + c.name);
+    h.toast('Checked today · ' + c.name);
     loadNumbers(h, h.state.numPage);
   }).catch((e: unknown) => h.fail(e));
 }
@@ -222,8 +222,8 @@ export function numbersView(h: ConsoleHost) {
     const al = c.allowed_actions || [];
     const rc = c.needs_recheck;
     return {rowKey: String(c.id), canSel: al.includes('remove'), sel: s.numSel.includes(c.id), toggleSel: () => h.toggleSel('numSel', c.id), type: c.custom_type || c.type.name, name: c.name, te: c.name_te && c.name_te !== c.name ? c.name_te : '',
-      phone: c.phone_kind === 'MOBILE' ? '+91 ' + c.phone.slice(0, 5) + ' ' + c.phone.slice(5) : c.phone, email: c.email || '', area: c.area ? (c.area.path || c.area.name) : '—', status: rc ? 'Needs check' : 'Verified ' + h.fmt(c.verified_at, true).slice(0, 11),
-      sbg: rc ? '#fff0dc' : '#e4f4df', scolor: rc ? '#b35a0e' : '#1d7a33', canEdit: al.includes('edit'), canVerify: al.includes('verify'), canRemove: al.includes('remove'), edit: () => openNumber(h, c), verify: () => verifyNumber(h, c), remove: () => removeNumber(h, c)};
+      phone: c.phone_kind === 'MOBILE' ? '+91 ' + c.phone.slice(0, 5) + ' ' + c.phone.slice(5) : c.phone, email: c.email || '', area: c.area ? (c.area.path || c.area.name) : '—', status: rc ? 'Needs check' : 'Checked ' + h.fmt(c.verified_at, true).slice(0, 11),
+      sbg: rc ? '#fff0dc' : '#e4f4df', scolor: rc ? '#b35a0e' : '#1d7a33', canEdit: al.includes('edit'), canVerify: al.includes('verify') && rc, canRemove: al.includes('remove'), edit: () => openNumber(h, c), verify: () => verifyNumber(h, c), remove: () => removeNumber(h, c)};
   });
   // "Other" is not a type: not listed
   const typeRows = s.ctypesAdmin.filter((t) => !t.is_other).map((t) => ({key: t.key, section: t.section === 'HELPLINE' ? 'Government helplines' : 'For villages', en: t.name_en, te: t.name_te, count: t.contact_count, on: !!t.is_active, ...sw(t.is_active), toggle: () => toggleType(h, t), edit: () => editType(h, t), del: () => deleteType(h, t)}));

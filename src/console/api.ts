@@ -143,13 +143,16 @@ const GC_API = {
   start: <T>() => csrf(true).then(() => request<T>("GET", "/me/")),
   login: <T>(username: string, password: string) =>
     csrf(true).then(() => request<T>("POST", "/auth/session/login/", { body: { username, password } })),
-  logout: async (): Promise<void> => {
+  // False only when the server could not be reached: then the session may still be alive in this browser.
+  logout: async (): Promise<boolean> => {
     try {
       await request<null>("POST", "/auth/session/logout/", { body: {} });
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 0) return false;
       /* already gone */
     }
     csrfReady = null;
+    return true;
   },
 };
 

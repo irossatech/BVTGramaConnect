@@ -142,38 +142,22 @@ export default function Dashboard({ v }: { v: View }) {
           </React.Fragment>
         ))}
       </div>
-      {/* Coverage and the app builds in use: both from the dashboard call. */}
-      <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px"}}>
-        <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "12px"}}>
-          <span style={{display: "flex", flexDirection: "column", gap: "4px"}}>
-            <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>Coverage</span>
-            <span style={{fontSize: "12px", color: "#647182"}}>Where Grama Connect runs today. Villages are switched on and off in Geography.</span>
-          </span>
-          {v.coverageWaiting ? <div style={{padding: "20px 8px", textAlign: "center", color: "#647182", fontSize: "13px"}}>{I(v.coverageWaiting)}</div> : null}
-          <dl style={{margin: "0", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "14px 18px"}}>
-            {list(v.coverage).map((_c) => (
-              <div key={_c.label} style={{display: "flex", flexDirection: "column", gap: "4px"}}>
-                <dt style={{fontSize: "12px", color: "#647182", fontWeight: "600"}}>{I(_c.label)}</dt>
-                <dd style={{margin: "0", fontFamily: "'Rubik',sans-serif", fontSize: "22px", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(_c.value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "12px"}}>
-          <div style={{display: "flex", flexWrap: "wrap", gap: "4px 12px", justifyContent: "space-between", alignItems: "baseline"}}>
-            <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>App versions</span>
-            <span style={{fontSize: "12px", color: "#647182"}}>{I(v.versionsTotal)} phones, last 30 days</span>
-          </div>
-          <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.5", marginTop: "-6px"}}>Check this before asking everyone to update the app.</span>
-          {v.versionsEmpty ? <div style={{padding: "20px 8px", textAlign: "center", color: "#647182", fontSize: "13px"}}>{I(v.versionsEmpty)}</div> : null}
-          {list(v.versions).map((_b) => (
-            <div key={_b.label} style={{display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: "4px 12px", alignItems: "baseline"}}>
-              <span style={{fontSize: "13px", fontWeight: "700", color: "#0A2550"}}>{I(_b.label)}{_b.newest ? <span style={{marginLeft: "8px", fontSize: "11px", fontWeight: "700", color: "#1d7a33"}}>Newest</span> : null}</span>
-              <span style={{fontSize: "13px", color: "#3b4a5c", fontVariantNumeric: "tabular-nums"}}>{I(_b.phones)} · {I(_b.share)}</span>
-              <span aria-hidden="true" style={{gridColumn: "1 / -1", height: "6px", borderRadius: "999px", background: "#eef2f6", overflow: "hidden"}}><span style={{display: "block", height: "100%", width: _b.share, background: _b.newest ? "#1F8A3B" : "#0D3B7A", borderRadius: "999px"}} /></span>
+      {/* Coverage: from the dashboard call. */}
+      <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "12px"}}>
+        <span style={{display: "flex", flexDirection: "column", gap: "4px"}}>
+          <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>Coverage</span>
+          <span style={{fontSize: "12px", color: "#647182"}}>Where Grama Connect runs today. Villages are switched on and off in Geography.</span>
+        </span>
+        {v.coverageWaiting ? <div style={{padding: "20px 8px", textAlign: "center", color: "#647182", fontSize: "13px"}}>{I(v.coverageWaiting)}</div> : null}
+        <dl style={{margin: "0", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "14px 18px"}}>
+          {list(v.coverage).map((_c) => (
+            <div key={_c.label} style={{display: "flex", flexDirection: "column", gap: "4px"}}>
+              <dt style={{fontSize: "12px", color: "#647182", fontWeight: "600"}}>{I(_c.label)}</dt>
+              <dd style={{margin: "0", fontFamily: "'Rubik',sans-serif", fontSize: "22px", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(_c.value)}</dd>
+              {_c.note ? <dd style={{margin: "0", fontSize: "12px", color: "#647182"}}>{I(_c.note)}</dd> : null}
             </div>
           ))}
-        </div>
+        </dl>
       </div>
     </>
   );

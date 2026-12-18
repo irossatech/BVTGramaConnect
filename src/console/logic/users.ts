@@ -4,7 +4,7 @@
 // still built in Console.tsx, which calls the actions exported here. Calls /users/ (.claude/api.md).
 import type React from "react";
 import type { Area, AreaLevel, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
-import { markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option } from "../model";
+import { markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option, type AreaOption } from "../model";
 import { maskLast4, mobileDigits } from "../mask";
 import { ApiError } from "../api";
 import type { ConsoleHost } from "./host";
@@ -60,12 +60,28 @@ export function loadUsers(h: ConsoleHost, page: number) {
   // their email and mobile (contact_details=not_confirmed), active or blocked.
   const notConfirmed = uf.status === 'not_confirmed';
   h.api.get<Paged<User> & {counts?: {active: number; blocked: number; contact_not_confirmed?: number}}>('/users/', {role: uf.role ? RAPI[uf.role] : '', district: uf.district, status: uf.status && !notConfirmed ? uf.status.toUpperCase() : '', ...(notConfirmed ? {contact_details: 'not_confirmed'} : {}), q: uf.q, contact: '0', page, page_size: PAGE_SIZE})
-    .then((d) => latest() && h.setState({users: d.results.map((u) => adaptUser(h, u)), userCount: d.count, userCounts: d.counts ? {active: d.counts.active, blocked: d.counts.blocked, notConfirmed: d.counts.contact_not_confirmed} : null, userPage: page, userPages: pageCount(d.count), usersLoading: false}))
+    .then((d) => {
+      if (!latest()) return;
+      h.setState({users: d.results.map((u) => adaptUser(h, u)), userCount: d.count, userCounts: uf.role ? null : d.counts ? {active: d.counts.active, blocked: d.counts.blocked, notConfirmed: d.counts.contact_not_confirmed} : null, userPage: page, userPages: pageCount(d.count), usersLoading: false});
+      if (uf.role) roleCounts(h, uf, latest);
+    })
     .catch((e: unknown) => {
       if (!latest()) return;
       h.setState(markLoad('users', true, {usersLoading: false}));
       h.fail(e);
     });
+}
+
+/** The server's `counts` leave the role out (contract: every filter but role, status and contact_details), so with a
+ *  role picked the pills would still count everyone. Three one-row calls count that role instead (18 Dec 2026);
+ *  ponytail: one request once the backend counts with the role too (BACKEND-CHANGES item 6). A failure keeps the
+ *  server's numbers. */
+function roleCounts(h: ConsoleHost, uf: {role: string; district: string; q: string}, latest: () => boolean) {
+  const base = {role: RAPI[uf.role], district: uf.district, q: uf.q, contact: '0', page_size: 1};
+  const n = (q: Record<string, string>) => h.api.get<Paged<User>>('/users/', {...base, ...q}).then((d) => d.count);
+  Promise.all([n({status: 'ACTIVE'}), n({status: 'BLOCKED'}), n({contact_details: 'not_confirmed'})])
+    .then(([active, blocked, notConfirmed]) => { if (latest()) h.setState({userCounts: {active, blocked, notConfirmed}}); })
+    .catch(() => { /* the server's numbers stay */ });
 }
 
 // The server lists what this admin may do to the user (allowed_actions); no list means no buttons.
@@ -129,7 +145,8 @@ export function toggleUser(h: ConsoleHost, u: AdminUser) {
       const nu = adaptUser(h, d && d.user ? d.user : d);
       h.setState((s) => ({users: s.users.map((x) => x.id === u.id ? nu : x), panelUser: s.panelUser && s.panelUser.id === u.id ? nu : s.panelUser}));
       h.toast(u.name + (u.active ? ' blocked' : ' unblocked') + (moves.length ? ' · citizens moved' : ''), u.active ? '#E9791E' : '#6cc04a');
-    }).catch((e: unknown) => h.fail(e)))});
+      return true;
+    }).catch((e: unknown) => { h.fail(e); return false; }))});
 }
 
 // Block or unblock the ticked users at once (owner, 2026-11-20): one request each, with progress; the ones the
@@ -159,12 +176,39 @@ function bulkBlock(h: ConsoleHost, list: AdminUser[], block: boolean) {
 }
 
 // A village role's dialog lists every village: load them all first (once), then open it.
-function withAllVillagesFor(h: ConsoleHost, role: string, open: () => void) {
-  if (LEVEL_OF_ROLE[role] === 'VILLAGE' && !h.state.geoAll) {
-    void h.loadAllVillages().then(() => { if (h.state.geoAll) open(); });
+/** A village for a village-level role, district → mandal → village, one short list at a time (a single list of
+ *  every village froze the dialog), starting on [u]'s own area: a Village Admin given the Distributor role finds
+ *  their own village already picked. Only the picked mandal's villages are loaded. */
+function pickVillage(h: ConsoleHost, u: AdminUser, title: string, confirmLabel: string, done: (o: AreaOption) => void, skipId?: string) {
+  const later = (f: () => void) => setTimeout(f, 0);
+  const districts = h.state.geo.filter((d) => d.active && d.mandals.some((m) => m.active));
+  if (!districts.length) {
+    h.toast('Add areas in Geography first.', '#E9791E');
     return;
   }
-  open();
+  const dSel = districts.find((d) => d.name === u.district) || districts[0];
+  h.ask({title, body: 'Step 1 of 3: the district.', hasSelect: true, selectLabel: 'District', options: districts.map((d) => ({id: String(d.id), label: h.nl(d)})), sel: String(dSel.id), confirmLabel: 'Next', bg: '#0D3B7A', onConfirm: (_t, dId) => {
+    const d = districts.find((x) => String(x.id) === dId) || dSel;
+    const mandals = d.mandals.filter((m) => m.active);
+    const mSel = mandals.find((m) => m.name === u.mandal) || mandals[0];
+    later(() => h.ask({title, body: 'Step 2 of 3: the mandal in ' + d.name + '.', hasSelect: true, selectLabel: 'Mandal', options: mandals.map((m) => ({id: String(m.id), label: h.nl(m)})), sel: String(mSel.id), confirmLabel: 'Next', bg: '#0D3B7A', onConfirm: (_t2, mId) => {
+      const m = mandals.find((x) => String(x.id) === mId) || mSel;
+      void h.loadVillages(m.id).then(() => {
+        const fresh = h.state.geo.find((x) => x.id === d.id)?.mandals.find((x) => x.id === m.id);
+        // Reassign leaves out the village they are in now: moving there changes nothing.
+        const villages = (fresh?.villages || []).filter((v) => v.active && String(v.id) !== skipId);
+        if (!villages.length) {
+          h.toast((skipId ? 'No other villages in ' : 'No villages in ') + m.name + (skipId ? '.' : ' yet.'), '#E9791E');
+          return;
+        }
+        const vSel = villages.find((v) => u.area && u.area.level === 'VILLAGE' && v.id === u.area.id) || villages.find((v) => v.name === u.village) || villages[0];
+        later(() => h.ask({title, body: 'Step 3 of 3: the village in ' + m.name + '.', hasSelect: true, selectLabel: 'Village', options: villages.map((v) => ({id: String(v.id), label: h.nl(v)})), sel: String(vSel.id), confirmLabel, bg: '#0D3B7A', onConfirm: (_t3, vId) => {
+          const v = villages.find((x) => String(x.id) === vId) || vSel;
+          done({id: String(v.id), label: h.nl(v), level: 'VILLAGE'});
+        }}));
+      });
+    }}));
+  }});
 }
 
 export function reassignUser(h: ConsoleHost, u: AdminUser) {
@@ -172,26 +216,37 @@ export function reassignUser(h: ConsoleHost, u: AdminUser) {
     h.toast('This user has no role to move.', '#E9791E');
     return;
   }
-  withAllVillagesFor(h, u.role, () => reassignDialog(h, u));
+  const now = u.ras.find((x) => x.id === u.raId)?.area;
+  if (LEVEL_OF_ROLE[u.role] === 'VILLAGE') pickVillage(h, u, 'Reassign area · ' + ROLE[u.role].label, 'Reassign', (o) => reassignTo(h, u, o), now ? String(now.id) : undefined);
+  else reassignDialog(h, u);
 }
 
 function reassignDialog(h: ConsoleHost, u: AdminUser) {
   const R = ROLE;
-  const opts = h.areaOptions(u.role);
-  if (!u.raId) return;
-  const raId = u.raId;
+  const now = u.ras.find((x) => x.id === u.raId)?.area;
+  const opts = h.areaOptions(u.role).filter((o) => !now || o.id !== String(now.id)); // not where they are now
+  if (!opts.length) {
+    h.toast('There is no other area to move them to.', '#E9791E');
+    return;
+  }
   h.ask({title: 'Reassign area', body: 'Move ' + u.name + ' (' + R[u.role].label + ') to a different ' + (LEVEL_OF_ROLE[u.role] === 'DISTRICT' ? 'district' : LEVEL_OF_ROLE[u.role] === 'MANDAL' ? 'mandal' : 'village') + '. Posts already waiting for their review stay with the old area.', hasSelect: true, selectLabel: 'New area', options: opts, confirmLabel: 'Reassign', bg: '#0D3B7A', onConfirm: (_t, sel) => {
     const o = opts.find((x) => x.id === sel) || opts[0];
-    if (!o) return;
-    // A Distributor moving away hands this village's citizens over first; the same village changes nothing.
-    const ra = u.ras.find((x) => x.id === raId);
-    const leaving = ra && ra.area && String(ra.area.id) !== String(o.id) ? [ra] : [];
-    handOver(h, u, leaving, 'reassign', (moves) => h.api.patch('/users/' + u.id + '/role-assignments/' + raId + '/', {area: {level: o.level, id: Number(o.id)}, ...(moves.length ? {move_citizens_to: moves[0].user} : {})}).then(() => {
-      h.toast(u.name + ' reassigned to ' + o.label.split(' · ')[0] + (moves.length ? ' · citizens moved' : ''));
-      loadUsers(h, h.state.userPage);
-      if (h.state.panel && h.state.panel.type === 'user') h.setState({panel: null});
-    }).catch((e: unknown) => h.fail(e)));
+    if (o) reassignTo(h, u, o);
   }});
+}
+
+function reassignTo(h: ConsoleHost, u: AdminUser, o: AreaOption) {
+  if (!u.raId) return;
+  const raId = u.raId;
+  // A Distributor moving away hands this village's citizens over first; the same village changes nothing.
+  const ra = u.ras.find((x) => x.id === raId);
+  const leaving = ra && ra.area && String(ra.area.id) !== String(o.id) ? [ra] : [];
+  handOver(h, u, leaving, 'reassign', (moves) => h.api.patch('/users/' + u.id + '/role-assignments/' + raId + '/', {area: {level: o.level, id: Number(o.id)}, ...(moves.length ? {move_citizens_to: moves[0].user} : {})}).then(() => {
+    h.toast(u.name + ' reassigned to ' + o.label.split(' · ')[0] + (moves.length ? ' · citizens moved' : ''));
+    loadUsers(h, h.state.userPage);
+    if (h.state.panel && h.state.panel.type === 'user') h.setState({panel: null});
+    return true;
+  }).catch((e: unknown) => { h.fail(e); return false; }));
 }
 
 function refreshUser(h: ConsoleHost, id: string) {
@@ -209,28 +264,36 @@ export function addRole(h: ConsoleHost, u: AdminUser) {
     h.toast('You cannot add roles.', '#E9791E');
     return;
   }
-  h.ask({title: 'Add role', body: 'Give ' + u.name + ' another role. They choose which role to use after login.', hasSelect: true, selectLabel: 'Role', options: roles, confirmLabel: 'Next', bg: '#0D3B7A', onConfirm: (_t, role) => withAllVillagesFor(h, role, () => {
+  h.ask({title: 'Add role', body: 'Give ' + u.name + ' another role. They choose which role to use after login.', hasSelect: true, selectLabel: 'Role', options: roles, confirmLabel: 'Next', bg: '#0D3B7A', onConfirm: (_t, role) => {
+    if (LEVEL_OF_ROLE[role] === 'VILLAGE') {
+      setTimeout(() => pickVillage(h, u, 'Add role · ' + R[role].label, 'Add role', (o) => giveRole(h, u, role, o)), 0);
+      return;
+    }
     const opts = h.areaOptions(role);
     if (!opts.length) {
       h.toast('Add areas in Geography first.', '#E9791E');
       return;
     }
-    setTimeout(() => h.ask({title: 'Add role · ' + R[role].label, body: 'Choose the area for this role.', hasSelect: true, selectLabel: 'Area', options: opts, confirmLabel: 'Add role', bg: '#0D3B7A', onConfirm: (_t2, areaId) => {
-      const o = opts.find((x) => x.id === areaId) || opts[0];
-      const send = (currentPassword?: string) => h.api.post('/users/' + u.id + '/role-assignments/', {role: RAPI[role], area: {level: o.level, id: Number(o.id)}, ...(currentPassword ? {current_password: currentPassword} : {})}).then(() => {
-        h.toast('Role added · ' + R[role].label + ' · ' + o.label);
-        refreshUser(h, u.id);
-      }).catch((e: unknown) => h.fail(e));
-      if (role !== 'super') {
-        send();
-        return;
-      }
-      // Making someone a Super Admin needs the actor's own password, as in Add User (backend check_giving_peer_role).
-      setTimeout(() => h.ask({title: 'Make ' + u.name + ' a Super Admin', body: u.name + ' will be able to see and change everything, including other Super Admins. Enter your own password to confirm.', hasInput: true, noGen: true, password: true, inputLabel: 'Your password', inputPh: 'Your password', confirmLabel: 'Add Super Admin', bg: '#b3261e', onConfirm: (t) => {
-        if (t) send(t);
-      }}), 0);
-    }}), 0);
-  })});
+    // Keep the area they already serve picked when it fits (a District Admin given a mandal role starts nowhere).
+    const own = u.area && opts.find((x) => x.level === u.area!.level && x.id === String(u.area!.id));
+    setTimeout(() => h.ask({title: 'Add role · ' + R[role].label, body: 'Choose the area for this role.', hasSelect: true, selectLabel: 'Area', options: opts, sel: own ? own.id : undefined, confirmLabel: 'Add role', bg: '#0D3B7A', onConfirm: (_t2, areaId) => giveRole(h, u, role, opts.find((x) => x.id === areaId) || opts[0])}), 0);
+  }});
+}
+
+function giveRole(h: ConsoleHost, u: AdminUser, role: string, o: AreaOption) {
+  const R = ROLE;
+  const send = (currentPassword?: string) => h.api.post('/users/' + u.id + '/role-assignments/', {role: RAPI[role], area: {level: o.level, id: Number(o.id)}, ...(currentPassword ? {current_password: currentPassword} : {})}).then(() => {
+    h.toast('Role added · ' + R[role].label + ' · ' + o.label);
+    refreshUser(h, u.id);
+  }).catch((e: unknown) => h.fail(e));
+  if (role !== 'super') {
+    send();
+    return;
+  }
+  // Making someone a Super Admin needs the actor's own password, as in Add User (backend check_giving_peer_role).
+  setTimeout(() => h.ask({title: 'Make ' + u.name + ' a Super Admin', body: u.name + ' will be able to see and change everything, including other Super Admins. Enter your own password to confirm.', hasInput: true, noGen: true, password: true, inputLabel: 'Your password', inputPh: 'Your password', confirmLabel: 'Add Super Admin', bg: '#b3261e', onConfirm: (t) => {
+    if (t) send(t);
+  }}), 0);
 }
 
 export function removeRole(h: ConsoleHost, u: AdminUser, ra: RoleAssignment) {
@@ -239,7 +302,8 @@ export function removeRole(h: ConsoleHost, u: AdminUser, ra: RoleAssignment) {
   h.ask({title: 'Remove role', body: 'Remove ' + label + ' · ' + (ra.area ? ra.area.name : '') + ' from ' + u.name + '?' + ((u.ras || []).length <= 1 ? ' This is their only role: they will not be able to log in.' : ''), confirmLabel: 'Remove', bg: '#b3261e', onConfirm: () => handOver(h, u, [ra], 'remove', (moves) => h.api.del('/users/' + u.id + '/role-assignments/' + ra.id + '/' + (moves.length ? '?move_citizens_to=' + encodeURIComponent(moves[0].user) : '')).then(() => {
     h.toast('Role removed' + (moves.length ? ' · citizens moved' : ''), '#E9791E');
     refreshUser(h, u.id);
-  }).catch((e: unknown) => h.fail(e)))});
+    return true;
+  }).catch((e: unknown) => { h.fail(e); return false; }))});
 }
 
 export function resetPassword(h: ConsoleHost, u: AdminUser) {
@@ -417,7 +481,7 @@ export function usersView(h: ConsoleHost) {
         h.later('users', () => loadUsers(h, 1), name === 'q' ? 300 : 0);
       });
     },
-    // Status pills; counts come with the list (role, district and search applied), the server's own numbers.
+    // Status pills: the list's counts (district and search applied; a picked role through roleCounts).
     userTabs: ([['', 'All'], ['active', 'Active'], ['blocked', 'Blocked'], ['not_confirmed', 'Email or mobile not confirmed']] as const).map(([id, label]) => {
       const c = s.userCounts;
       return {label, on: uf.status === id, count: c ? (id === 'active' ? c.active : id === 'blocked' ? c.blocked : id === 'not_confirmed' ? c.notConfirmed : c.active + c.blocked) : undefined,

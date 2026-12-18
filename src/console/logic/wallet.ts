@@ -215,8 +215,11 @@ export function openAccount(h: ConsoleHost, a: CitizenAccountRow) {
   h.setState({waOpen: a, waHistory: [], waHistoryCount: 0, waBalance: null, waHistoryLoading: h.can('wallet.view_wallets')});
   loadHistory(h, a.id);
   // An official's login name for Details (the wallet id is the user id). Quiet when the user cannot be read.
-  if (a.official) h.api.get<User>('/users/' + a.id + '/')
-    .then((u) => u.username && h.setState((s) => (s.waOpen?.id === a.id ? {waOpen: {...s.waOpen, username: u.username}} : null)))
+  // The users list leaves out the signed-in official, so their own name comes from /me/.
+  const me = h.state.me;
+  if (a.official && me && String(me.id) === String(a.id)) h.setState((s) => (s.waOpen?.id === a.id ? {waOpen: {...s.waOpen, username: me.username || '—'}} : null));
+  else if (a.official) h.api.get<User>('/users/' + a.id + '/')
+    .then((u) => h.setState((s) => (s.waOpen?.id === a.id ? {waOpen: {...s.waOpen, username: u.username || '—'}} : null)))
     .catch((e: unknown) => {
       if (sessionEnded(e)) h.fail(e);
       else h.setState((s) => (s.waOpen?.id === a.id ? {waOpen: {...s.waOpen, username: '—'}} : null));
@@ -582,7 +585,7 @@ export function walletPanelView(h: ConsoleHost) {
       confirmed: String(bal ? bal.confirmed_points : a.confirmed_points),
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),
       mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : maskLast4(a.mobile_last4),
-      mobileVerified: a.mobile_verified ? 'confirmed' : 'not confirmed yet', mobileOk: a.mobile_verified, email: a.email_hint || '—', emailVerified: a.email_verified ? 'confirmed' : 'not confirmed yet', emailOk: a.email_verified,
+      mobileVerified: a.mobile_verified ? 'Confirmed' : 'Not confirmed', mobileOk: a.mobile_verified, email: a.email_hint || '—', emailVerified: a.email_verified ? 'Confirmed' : 'Not confirmed', emailOk: a.email_verified,
       code: a.referral_code, fullName: a.status === 'deleted' ? '—' : a.name, username: a.username || '', joined: h.fmt(a.created_at, true), lastActive: h.fmtLast(a.last_active_at),
       // BVTGC-218: all-time days the app was opened, in months and days; '—' until the server sends it (BVTGC-217).
       activeFor: a.active_days_total != null ? activeDaysLabel(a.active_days_total) : '— active days', deletedOn: a.deleted_at ? h.fmt(a.deleted_at, true) : ''} : null),

@@ -49,6 +49,8 @@ test("states, kinds and reasons read as words", () => {
   assert.equal(accountTone("blocked").label, "Blocked");
   assert.equal(accountTone("deleted").label, "Deleted");
   assert.equal(referralTone("REJECTED").label, "Not confirmed");
+  assert.equal(referralTone("PENDING").label, "Confirmed", "no hold: points are given at sign-up");
+  assert.equal(entryTone("HELD").label, "Confirmed");
   assert.equal(entryKind("WELCOME_BONUS"), "Welcome bonus");
   assert.equal(entryKind("SOMETHING_NEW"), "SOMETHING_NEW");
   assert.equal(reasonWords("not_active"), "not active");

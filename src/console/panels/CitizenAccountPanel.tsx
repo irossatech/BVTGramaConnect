@@ -13,7 +13,7 @@ const Acts = ({items}: {items?: View["waHelpActs"]}) => (
 
 export default function CitizenAccountPanel({ v }: { v: View }) {
   const w = v.wa;
-  const verified = (ok?: boolean, words?: string) => <Tag warn={!ok}>{words}</Tag>;
+  const verified = (ok?: boolean, words?: string) => <Tag warn={!ok} ok={ok}>{words}</Tag>;
   return (
     <SidePanel label={"Wallet account of " + (w?.name || "")} close={v.closeWa}
       head={<>

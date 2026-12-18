@@ -467,6 +467,8 @@ export interface WalletForm {
 }
 
 export interface SettingsState {
+  /** The settings version last read or saved (2026-12-18), sent with every PATCH. */
+  version?: number;
   escalation: number;
   /** '' while the box is empty. */
   citizenPerDay: number | "";

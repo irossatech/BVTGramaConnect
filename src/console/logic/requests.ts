@@ -65,7 +65,15 @@ function patchRequest(h: ConsoleHost, r: ServiceRequest, body: {status?: string;
     h.setState((x) => ({rq: x.rq && {...x.rq, r: n || x.rq.r}}));
     h.toast(msg);
     loadRequests(h, h.state.reqPage);
-  }).catch((e: unknown) => h.fail(e));
+  }).catch((e: unknown) => {
+    h.fail(e);
+    // Changed meanwhile (the citizen cancelled it: 409), or the official picked was removed (400 on assigned_to):
+    // the panel and its assignee list show the request as it is now, so the same refusal is not tried again.
+    if (isStatus(e, 409) || isStatus(e, 400)) {
+      openRequestRow(h, r);
+      loadRequests(h, h.state.reqPage);
+    }
+  });
 }
 
 // A note only when the request is closed: why it was rejected, or what to do now it is done.

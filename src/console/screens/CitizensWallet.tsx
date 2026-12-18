@@ -1,6 +1,7 @@
 // Citizens & wallet (BVTGC-139/140; redesign approved by the owner 2026-12-12): four tabs, Accounts, Officials'
 // wallets, Referrals and Wallet entries, each a toolbar (search, filters, Clear, Export), the count and
 // a table. Rows open the account panel on a click anywhere. No full email or mobile number: the masked email and the last 4 digits only.
+import React from "react";
 import { I, list } from "../../shared/dc";
 import type { View } from "../Console";
 import { Balance, EmptyState, Filter, OpenButton, OpenRow, PanelHeading, Pager, PillButton, SearchBox, SearchSelect, SidePanel, SrOnly, StatusPills, TableFrame, Tag, Tone, ctl, strong, sub, td, th } from "../ui/parts";
@@ -209,12 +210,12 @@ function Chart({ tiers, rank, total, tools }: { tiers: readonly Tier[]; rank: Ti
           {rows.map((r, i) => (
             <li key={r.key} className="sa-tree-rise" style={{animationDelay: Math.min(i, 12) * 18 + "ms", borderBottom: "1px solid #e3e8ee"}}>
               <button className="sa-tree-card" aria-pressed={r.on} onClick={r.pick} title={r.path ? r.name + " · " + r.path : r.name}
-                aria-label={r.n + ". " + r.name + (r.points === "—" ? ", no wallet yet" : ", " + r.points + " points") + ". Show their referrals"}
+                aria-label={(r.n ? r.n + ". " : "") + r.name + (r.me ? " (me)" : "") + (r.points === "—" ? ", no wallet yet" : ", " + r.points + " points") + ". Show their referrals"}
                 style={{width: "100%", display: "grid", gridTemplateColumns: "22px 36px minmax(0, 1fr) auto 14px", alignItems: "center", gap: "12px", margin: "4px 0", padding: "10px 12px 10px 8px", border: "none", borderRadius: "10px", cursor: "pointer", font: "inherit", textAlign: "left", background: r.on ? rank.tint : "transparent"}}>
                 <span aria-hidden="true" style={{fontSize: "12px", fontWeight: "700", color: "#9aa6b2", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{r.n}</span>
                 <span aria-hidden="true" style={{width: "36px", height: "36px", borderRadius: "50%", background: rank.tint, color: rank.ink, fontSize: "13px", fontWeight: "800", display: "inline-flex", alignItems: "center", justifyContent: "center"}}>{r.initials}</span>
                 <span style={{minWidth: "0", display: "flex", flexDirection: "column", gap: "2px"}}>
-                  <span style={{fontWeight: "700", fontSize: "14px", lineHeight: "1.35", color: r.points === "—" ? "#5b6b7d" : "#0A2550", overflowWrap: "anywhere"}}>{r.name}</span>
+                  <span style={{fontWeight: "700", fontSize: "14px", lineHeight: "1.35", color: r.points === "—" ? "#5b6b7d" : "#0A2550", overflowWrap: "anywhere"}}>{r.name}{r.me ? <Tag>Me</Tag> : null}</span>
                   {r.place ? <span style={{fontSize: "12.5px", lineHeight: "1.35", color: "#647182", overflowWrap: "anywhere"}}>{r.place}</span> : null}
                 </span>
                 {r.points === "—"
@@ -234,45 +235,58 @@ function Chart({ tiers, rank, total, tools }: { tiers: readonly Tier[]; rank: Ti
   );
 }
 
-/** One group of choices in the tree's filter menu: plain rows, a tick on the chosen one. */
+/** One row of the tree's filter menu: a label and a small segmented choice. */
 function TreeOpts({title, value, opts, pick}: {title: string; value: string; opts: readonly {id: string; label: string}[]; pick: (id: string) => void}) {
   return (
-    <div role="radiogroup" aria-label={title}>
-      <div style={{padding: "6px 10px 4px", fontSize: "12px", fontWeight: "700", color: "#647182"}}>{title}</div>
-      {opts.map((o) => {
-        const on = o.id === value;
-        return (
-          <button key={o.id} role="radio" aria-checked={on} onClick={() => pick(o.id)} className="sa-tree-opt" style={{width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 10px", border: "none", borderRadius: "8px", background: on ? "#eef3f9" : "transparent", font: "inherit", fontSize: "14px", fontWeight: on ? "700" : "500", color: "#0A2550", textAlign: "left", cursor: "pointer"}}>
-            {o.label}
-            {on ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0A2550" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}
-          </button>
-        );
-      })}
+    <div role="radiogroup" aria-label={title} style={{display: "flex", flexDirection: "column", gap: "6px"}}>
+      <span style={{fontSize: "12px", fontWeight: "700", color: "#647182"}}>{title}</span>
+      <div style={{display: "flex", gap: "2px", padding: "2px", background: "#f1f4f8", borderRadius: "8px"}}>
+        {opts.map((o) => {
+          const on = o.id === value;
+          return (
+            <button key={o.id} role="radio" aria-checked={on} onClick={() => pick(o.id)} className="sa-tree-opt" style={{flex: "1", padding: "6px 8px", border: "none", borderRadius: "6px", background: on ? "#fff" : "transparent", boxShadow: on ? "0 1px 2px rgba(10,37,80,.12)" : "none", font: "inherit", fontSize: "12.5px", fontWeight: on ? "700" : "500", color: on ? "#0A2550" : "#3b4a5c", whiteSpace: "nowrap", cursor: "pointer"}}>{o.label}</button>
+          );
+        })}
+      </div>
     </div>
   );
+}
+
+/** Closes the tree's filter menu on a press anywhere outside it. */
+function useOutside(open: boolean, close: () => void) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const shut = React.useRef(close);
+  shut.current = close;
+  React.useEffect(() => {
+    if (!open) return;
+    const on = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) shut.current(); };
+    document.addEventListener("pointerdown", on);
+    return () => document.removeEventListener("pointerdown", on);
+  }, [open]);
+  return ref;
 }
 
 export function ReferralTree({ v }: { v: View }) {
   const sel = v.treeSel;
   const tiers = list(v.treeTiers);
+  const menuRef = useOutside(!!v.treeMenu, v.closeTreeMenu);
   return (
     <>
       <Chart tiers={tiers} rank={v.treeRank} total={v.treeTotal} tools={<>
         <SearchBox value={v.treeQ} onChange={v.onTreeQ} label="Search officials in the tree" placeholder="Search officials" />
         {/* The filter icon opens Sort and Show; a dot on it while either is changed. */}
-        <div style={{position: "relative"}} onKeyDown={(e) => { if (e.key === "Escape") v.closeTreeMenu(); }}>
-          <button aria-label="Sort and filter" aria-expanded={v.treeMenu} onClick={v.toggleTreeMenu} style={{position: "relative", width: "38px", height: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid " + (v.treeMenu ? "#0A2550" : "#cfd8e3"), borderRadius: "10px", background: "#fff", cursor: "pointer"}}>
+        <div ref={menuRef} style={{position: "relative"}} onKeyDown={(e) => { if (e.key === "Escape") v.closeTreeMenu(); }}>
+          <button aria-label={v.treeFiltered ? "Sort and filter (changed)" : "Sort and filter"} aria-expanded={v.treeMenu} onClick={v.toggleTreeMenu} style={{position: "relative", width: "38px", height: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid " + (v.treeMenu ? "#0A2550" : "#cfd8e3"), borderRadius: "10px", background: "#fff", cursor: "pointer"}}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0A2550" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
             {v.treeFiltered ? <span aria-hidden="true" style={{position: "absolute", top: "6px", right: "6px", width: "7px", height: "7px", borderRadius: "50%", background: "#E8730C"}} /> : null}
           </button>
-          {v.treeMenu ? <>
-            <button aria-label="Close" tabIndex={-1} onClick={v.closeTreeMenu} style={{position: "fixed", inset: "0", border: "none", background: "transparent", cursor: "default", zIndex: "20"}} />
-            <div role="group" aria-label="Sort and filter" className="sa-tree-rise" style={{position: "absolute", right: "0", top: "44px", zIndex: "21", width: "220px", display: "flex", flexDirection: "column", gap: "8px", padding: "8px", background: "#fff", border: "1px solid #e6ebf1", borderRadius: "12px", boxShadow: "0 12px 28px rgba(10,37,80,.12)"}}>
-              <TreeOpts title="Sort" value={v.treeSort} opts={v.treeSortOpts} pick={v.setTreeSort} />
+          {v.treeMenu ? (
+            <div role="group" aria-label="Sort and filter" className="sa-tree-rise" style={{position: "absolute", right: "0", top: "44px", zIndex: "21", width: "264px", display: "flex", flexDirection: "column", gap: "12px", padding: "12px", background: "#fff", border: "1px solid #e6ebf1", borderRadius: "12px", boxShadow: "0 12px 28px rgba(10,37,80,.12)"}}>
+              <TreeOpts title="Sort by" value={v.treeSort} opts={v.treeSortOpts} pick={v.setTreeSort} />
               <TreeOpts title="Show" value={v.treeShow} opts={v.treeShowOpts} pick={v.setTreeShow} />
-              {v.treeFiltered ? <button onClick={v.clearTreeFilters} style={{alignSelf: "flex-start", margin: "2px 0 0 10px", padding: "0", border: "none", background: "none", font: "inherit", fontSize: "13px", fontWeight: "700", color: "#0D3B7A", cursor: "pointer", textDecoration: "underline"}}>Clear filters</button> : null}
+              {v.treeFiltered ? <button onClick={v.clearTreeFilters} style={{alignSelf: "flex-start", padding: "0", border: "none", background: "none", font: "inherit", fontSize: "12.5px", fontWeight: "700", color: "#0D3B7A", cursor: "pointer"}}>Reset</button> : null}
             </div>
-          </> : null}
+          ) : null}
         </div>
       </>} />
       {sel ? <SidePanel label={"Referrals of " + sel.name} close={sel.close}

@@ -16,18 +16,17 @@ export function accountTone(status: string): Tone {
   return { label: "Active", bg: "#e4f4df", color: "#1d7a33" };
 }
 
-/** A referral's state: confirmed, or not confirmed with its reason. */
+/** A referral's state: confirmed, or not confirmed with its reason. Points are given at sign-up with no hold
+ *  (owner, 18 Dec 2026; BACKEND-CHANGES.md item 9), so nothing shows as waiting. */
 export function referralTone(status: string): Tone {
-  if (status === "CONFIRMED") return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
   if (status === "REJECTED") return { label: "Not confirmed", bg: "#eef2f6", color: "#3b4a5c" };
-  return { label: status, bg: "#eef2f6", color: "#3b4a5c" };
+  return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
 }
 
-/** An entry's state. */
+/** An entry's state: confirmed (given at once, no hold), or cancelled. */
 export function entryTone(status: string): Tone {
-  if (status === "CONFIRMED") return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
   if (status === "CANCELLED") return { label: "Cancelled", bg: "#eef2f6", color: "#3b4a5c" };
-  return { label: status, bg: "#eef2f6", color: "#3b4a5c" };
+  return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
 }
 
 const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment", STAY_BONUS: "Stay-active bonus" };
@@ -121,7 +120,7 @@ export function fillPoints(welcome: number, count: number, multiplier: number, m
   return Array.from({ length: count }, (_, i) => Math.max(1, Math.min(100000, stayPoints(welcome, multiplier, max, i + 1))));
 }
 
-/** The most one invited citizen can earn: the welcome bonus and every step (empty boxes count 0). */
+/** The most one citizen can earn (an invited one gets the welcome bonus too): the welcome bonus and every step (empty boxes count 0). */
 export function stayTotal(welcome: number, points: readonly (number | "")[]): number {
   return points.reduce<number>((sum, p) => sum + (Number(p) || 0), welcome);
 }

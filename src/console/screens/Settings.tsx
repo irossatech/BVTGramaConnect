@@ -186,7 +186,7 @@ export default function Settings({ v }: { v: View }) {
               <span style={{fontSize: "13px", color: "#3b4a5c"}}>{v.stayOn ? "On" : "Paused"}</span>
               <Switch on={v.stayOn} onClick={v.toggleStay} label="Stay-active bonus on" />
             </div>
-            <span style={{...help, marginTop: "-6px"}}>Extra points for a citizen who joined with an invite code, after this many active days (days they opened the app; 30 active days is not a calendar month). Each step has its own points: adding or removing a step never changes the others. Paid steps never change. While paused, days still count and due steps are paid when it is back on.</span>
+            <span style={{...help, marginTop: "-6px"}}>Extra points for every citizen, with or without an invite code, after this many active days since they signed up (days they opened the app; 30 active days is not a calendar month). Each step has its own points: adding or removing a step never changes the others. Paid steps never change. While paused, days still count and due steps are paid when it is back on.</span>
             <div role="table" aria-label="Bonus steps" style={{display: "flex", flexDirection: "column", border: "1px solid #eef2f6", borderRadius: "10px"}}>
               {v.stayEmpty ? <span style={{fontSize: "13px", color: "#647182", padding: "12px"}}>No steps</span> : null}
               {list(v.stayRows).map((_r, _i1) => (

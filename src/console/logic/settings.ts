@@ -123,10 +123,26 @@ function loadStaySummary(h: ConsoleHost) {
     .catch((e: unknown) => { if (!(e instanceof ApiError && e.status === 404)) h.fail(e); });
 }
 
+/** PATCH /admin/settings/ with the version last read (2026-12-18). When another Super Admin saved since, the server
+ * saves nothing and answers 409 conflict: Settings reloads and the toast says so. */
+function patchSettings(h: ConsoleHost, body: Record<string, unknown>): Promise<Settings> {
+  const version = h.state.settings.version;
+  return h.api.patch<Settings>('/admin/settings/', version === undefined ? body : {...body, version}).then((st) => {
+    if (typeof st?.version === 'number') h.setState((s) => ({settings: {...s.settings, version: st.version}}));
+    return st;
+  }, (e: unknown) => {
+    if (e instanceof ApiError && e.status === 409 && e.code === 'conflict') {
+      loadSettings(h);
+      throw new ApiError('Someone else saved Settings first. This page now shows their values: make your change again.', 409, 'conflict', e.body);
+    }
+    throw e;
+  });
+}
+
 export function loadSettings(h: ConsoleHost) {
   loadAdminCategories(h);
   loadStaySummary(h);
-  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
+  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, version: st.version, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
   if (h.can('notifications.manage_templates')) h.api.get<ListOrPage<NotificationTemplate>>('/admin/notification-templates/').then((d) => {
     const templates = rows(d);
     h.setState((s) => ({settings: {...s.settings, templates}}));
@@ -186,7 +202,7 @@ function saveWallet(h: ConsoleHost) {
   const body: Record<string, unknown> = {wallet_pilot_mandals: w.pilot, stay_bonus_enabled: w.stayOn,
     stay_bonus_steps: w.staySteps.map((x) => ({days: x.days, points: Number(x.points)})), stay_bonus_multiplier: Number(w.stayMult), stay_bonus_max_points: Number(w.stayMax)};
   for (const n of walletNums(w)) body[n.field] = Number(w[n.key]) || 0;
-  const send = (confirm: boolean) => h.api.patch<Settings>('/admin/settings/', confirm ? {...body, confirm_stay_payout: true} : body).then((st) => {
+  const send = (confirm: boolean) => patchSettings(h, confirm ? {...body, confirm_stay_payout: true} : body).then((st) => {
     if (st) h.setState((s) => ({settings: {...s.settings, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}));
     h.toast('Wallet settings saved · phones follow within about 5 minutes');
     loadStaySummary(h);
@@ -224,7 +240,7 @@ function walletSettingsView(h: ConsoleHost) {
     walletOn: w.enabled,
     toggleWallet: () => {
       const on = !w.enabled;
-      const save = () => h.api.patch('/admin/settings/', {wallet_enabled: on}).then(() => {
+      const save = () => patchSettings(h, {wallet_enabled: on}).then(() => {
         setWallet(h, {enabled: on});
         h.toast(on ? 'Citizen wallet switched on' : 'Citizen wallet switched off', on ? '#6cc04a' : '#E9791E');
       }).catch((e: unknown) => walletRefused(h, e));
@@ -293,7 +309,7 @@ function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
       const pts = fillPoints(welcome, w.staySteps.length, mult, max);
       setSteps(w.staySteps.map((x, i) => ({...x, points: pts[i]})));
     },
-    stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen (welcome ' + welcome.toLocaleString('en-IN') + ' + all steps)',
+    stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen (welcome ' + welcome.toLocaleString('en-IN') + ' + all steps); ' + stayTotal(0, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' without an invite code (steps only)',
     stayPaidMonth: w.staySum ? 'Paid this month: ' + w.staySum.points_this_month.toLocaleString('en-IN') + ' points' : '',
     stayErrSteps: err.stay_bonus_steps || '', stayErrMult: err.stay_bonus_multiplier || multLive, stayErrMax: err.stay_bonus_max_points || '',
   };
@@ -319,7 +335,7 @@ export function settingsView(h: ConsoleHost) {
         h.toast('Telugu is the default language and cannot be disabled', '#E9791E');
         return;
       }
-      const save = () => h.api.patch('/admin/settings/', {languages: {en: !on}}).then(() => {
+      const save = () => patchSettings(h, {languages: {en: !on}}).then(() => {
         h.setState((st) => ({settings: {...st.settings, langs: {...st.settings.langs, en: !on}}}));
         h.toast('English ' + (on ? 'disabled' : 'enabled'));
       }).catch((e: unknown) => h.fail(e));
@@ -353,7 +369,7 @@ export function settingsView(h: ConsoleHost) {
     ...walletSettingsView(h),
     settings: s.settings, catRows, langRows, templates, badge36: {size: 36},
     canAddCat: h.can('posts.manage_categories'), addCat: () => addCategory(h),
-    onEscalation: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, escalation: Number(e.target.value) || 0}})), saveSettings: () => h.api.patch('/admin/settings/', {review_escalation_hours: s.settings.escalation}).then(() => h.toast('Settings saved · review time limit ' + s.settings.escalation + ' h')).catch((e: unknown) => h.fail(e)),
+    onEscalation: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, escalation: Number(e.target.value) || 0}})), saveSettings: () => patchSettings(h, {review_escalation_hours: s.settings.escalation}).then(() => h.toast('Settings saved · review time limit ' + s.settings.escalation + ' h')).catch((e: unknown) => h.fail(e)),
     // − and + beside the numbers, as the app's Settings: 6 hours a step (6 to 168), one post a step (0 to 1000).
     escLess: () => h.setState((st) => ({settings: {...st.settings, escalation: Math.max(6, (Number(st.settings.escalation) || 6) - 6)}})),
     escMore: () => h.setState((st) => ({settings: {...st.settings, escalation: Math.min(168, (Number(st.settings.escalation) || 0) + 6)}})),
@@ -369,7 +385,7 @@ export function settingsView(h: ConsoleHost) {
     onAdsLimit: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, adsLimit: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
     saveAdsLimit: () => {
       const n = Number(s.settings.adsLimit) || 0;
-      h.api.patch('/admin/settings/', {ads_banner_limit: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' banner' : ' banners') + ' per village' : 'Settings saved · no banner limit')).catch((e: unknown) => h.fail(e));
+      patchSettings(h, {ads_banner_limit: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' banner' : ' banners') + ' per village' : 'Settings saved · no banner limit')).catch((e: unknown) => h.fail(e));
     },
     // When a video banner counts as seen (BVTGC-221): typed or stepped, in the server's range; a picture counts at once.
     viewSecs: s.settings.adViewSecs,
@@ -383,12 +399,12 @@ export function settingsView(h: ConsoleHost) {
     saveViewSecs: () => {
       if (viewSecsBad(s.settings)) return;
       const n = Number(s.settings.adViewSecs);
-      h.api.patch('/admin/settings/', {ad_video_view_seconds: n}).then(() => h.toast('Settings saved · a video view counts after ' + n + ' seconds')).catch((e: unknown) => h.fail(e));
+      patchSettings(h, {ad_video_view_seconds: n}).then(() => h.toast('Settings saved · a video view counts after ' + n + ' seconds')).catch((e: unknown) => h.fail(e));
     },
     onCitizenPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, citizenPerDay: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
     saveCitizenPerDay: () => {
       const n = Number(s.settings.citizenPerDay) || 0;
-      h.api.patch('/admin/settings/', {citizen_posts_per_day: n}).then(() => h.toast(n ? 'Settings saved · ' + n + ' citizen posts per phone a day' : 'Settings saved · no daily limit for citizen posts')).catch((e: unknown) => h.fail(e));
+      patchSettings(h, {citizen_posts_per_day: n}).then(() => h.toast(n ? 'Settings saved · ' + n + ' citizen posts per phone a day' : 'Settings saved · no daily limit for citizen posts')).catch((e: unknown) => h.fail(e));
     },
   };
 }

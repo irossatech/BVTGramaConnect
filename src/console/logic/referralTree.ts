@@ -48,7 +48,7 @@ export const TREE_INITIAL: TreeState = {lists: {}, wallets: {}, walletsLoaded: f
 
 const BIG = 100;
 const CHIPS = 30;
-const SORT_OPTS = [{id: 'points', label: 'Most points'}, {id: 'fewest', label: 'Fewest points'}, {id: 'name', label: 'Name A–Z'}] as const;
+const SORT_OPTS = [{id: 'points', label: 'Most points'}, {id: 'fewest', label: 'Fewest'}, {id: 'name', label: 'A–Z'}] as const;
 const SHOW_OPTS = [{id: 'all', label: 'All'}, {id: 'wallet', label: 'With wallet'}, {id: 'none', label: 'No wallet'}] as const;
 // ponytail: whole lists page by page, at most 50 pages (5,000 officials per role); a server-side endpoint with
 // counts is the upgrade if a role ever has more.
@@ -67,10 +67,19 @@ async function all<T>(h: ConsoleHost, url: string, query: Record<string, string 
 const patch = (h: ConsoleHost, p: Partial<TreeState>, then?: () => void) => h.setState((s) => ({waTree: {...s.waTree, ...p}}), then);
 const setList = (h: ConsoleHost, role: string, v: RoleLoad) => h.setState((s) => ({waTree: {...s.waTree, lists: {...s.waTree.lists, [role]: v}}}));
 
+/** GET /users/ lists the people you manage, never yourself (BackEnd authz.manageable_users): the signed-in official
+ *  is added to each rank they hold, so the Super Admin finds their own points and referrals in the tree too. */
+function withMe(h: ConsoleHost, role: string, us: User[]): User[] {
+  const me = h.state.me;
+  if (!me || !(me.groups || []).some((g) => g.key === role) || us.some((u) => String(u.id) === String(me.id))) return us;
+  return [...us, {id: me.id, username: me.username, name: me.name, name_te: me.name_te, is_active: true,
+    role_assignments: [{id: '', role, area: null}]}];
+}
+
 function loadRole(h: ConsoleHost, role: string) {
   setList(h, role, 'loading');
   all<User>(h, '/users/', {role, contact: '0'})
-    .then((us) => setList(h, role, us.map((u) => adaptUser(h, u)).sort((a, b) => a.name.localeCompare(b.name))))
+    .then((us) => setList(h, role, withMe(h, role, us).map((u) => adaptUser(h, u)).sort((a, b) => a.name.localeCompare(b.name))))
     .catch((e: unknown) => {
       // 400: a role this server does not have yet (Distributors before the backend adds it): an empty rank, not an error.
       setList(h, role, e instanceof ApiError && e.status === 400 ? [] : 'failed');
@@ -124,8 +133,10 @@ export function treeView(h: ConsoleHost) {
     // Most or fewest points (officials without a wallet always last), or by name.
     const pts = (u: AdminUser) => t.wallets[u.id]?.confirmed_points ?? -1;
     const byName = (a: AdminUser, b: AdminUser) => a.name.localeCompare(b.name);
-    const shown = people.filter(match).sort(t.sort === 'name' ? byName : (a, b) =>
-      (+has(b) - +has(a)) || (t.sort === 'fewest' ? pts(a) - pts(b) : pts(b) - pts(a)) || byName(a, b));
+    // The signed-in Super Admin always first, marked "Me"; then the chosen order.
+    const meId = String(h.state.me?.id ?? ''), isMe = (u: AdminUser) => String(u.id) === meId;
+    const shown = people.filter(match).sort((a, b) => (+isMe(b) - +isMe(a)) || (t.sort === 'name' ? byName(a, b)
+      : (+has(b) - +has(a)) || (t.sort === 'fewest' ? pts(a) - pts(b) : pts(b) - pts(a)) || byName(a, b)));
     return {
       key: role, label, dot: look.bg, tint: look.tbg, ink: look.tc,
       count: Array.isArray(load) ? String(shown.length) : load === 'failed' ? '—' : '…',
@@ -134,12 +145,13 @@ export function treeView(h: ConsoleHost) {
       note: load === 'loading' || load === undefined ? 'Loading…' : load === 'failed' ? 'Couldn’t load'
         : !people.length ? 'None yet' : !shown.length ? 'No match' : '',
       retry: load === 'failed' ? () => loadRole(h, role) : undefined,
+      // Ranks number the others; the pinned "Me" row has none, so it never reads as first place.
       rows: shown.map((u, i) => {
         const w = t.wallets[u.id];
         // The card shows only the official's own area (village, mandal or district); the full path is its tooltip.
-        return {key: u.id, n: String(i + 1), name: u.name, initials: u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase(), place: u.village || u.mandal || u.district || '', path: [u.village, u.mandal, u.district].filter(Boolean).join(' · '),
+        return {key: u.id, n: isMe(u) ? '' : String(i + (shown.some(isMe) ? 0 : 1)), name: u.name, initials: u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase(), place: u.village || u.mandal || u.district || '', path: [u.village, u.mandal, u.district].filter(Boolean).join(' · '),
           points: w ? w.confirmed_points.toLocaleString('en-IN') : '—',
-          on: t.sel?.id === u.id, pick: () => pick(h, u)};
+          me: isMe(u), on: t.sel?.id === u.id, pick: () => pick(h, u)};
       }),
       // The first 30 names, the rest behind "Show all".
       more: !q && !t.open[role] && shown.length > CHIPS ? 'Show all ' + shown.length : '',

@@ -5,6 +5,9 @@ import type { View } from "../Console";
 import { SegmentTabs } from "../ui/parts";
 import ReportsMore from "./ReportsMore";
 
+/** A count grouped the Indian way (1,23,456), as the other reports; anything else as it is. */
+const N = (x: unknown): React.ReactNode => typeof x === "number" ? x.toLocaleString("en-IN") : I(x as React.ReactNode);
+
 export default function Reports({ v }: { v: View }) {
   return (
     <>
@@ -15,7 +18,7 @@ export default function Reports({ v }: { v: View }) {
           <React.Fragment key={_i1}>
             <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "18px 20px", boxShadow: "0 2px 8px rgba(0,64,126,.06)", display: "flex", flexDirection: "column", gap: "8px"}}>
               <span style={{fontSize: "13px", color: "#647182", fontWeight: "600"}}>{I(_k?.label)}</span>
-              <span style={css(`font-family:'Rubik',sans-serif;font-size:32px;font-weight:700;line-height:1;color: ${_k?.color ?? ""}`)}>{I(_k?.value)}</span>
+              <span style={css(`font-family:'Rubik',sans-serif;font-size:32px;font-weight:700;line-height:1;color: ${_k?.color ?? ""}`)}>{N(_k?.value)}</span>
               <span style={{fontSize: "12px", color: "#647182"}}>{I(_k?.sub)}</span>
             </div>
           </React.Fragment>
@@ -48,10 +51,10 @@ export default function Reports({ v }: { v: View }) {
                 <React.Fragment key={_i1}>
                   <tr>
                     <td style={css(`padding:9px 0;border-bottom:1px solid #f3f5f8;font-weight: ${_r?.weight ?? ""};color:#0A2550;padding-left: ${_r?.indent ?? ""}`)}>{I(_r?.name)}</td>
-                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.total) ? "#0A2550" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{I(_r?.total)}</td>
-                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.pub) ? "#1d7a33" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{I(_r?.pub)}</td>
-                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.pend) ? "#b35a0e" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{I(_r?.pend)}</td>
-                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.rej) ? "#647182" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{I(_r?.rej)}</td>
+                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.total) ? "#0A2550" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{N(_r?.total)}</td>
+                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.pub) ? "#1d7a33" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{N(_r?.pub)}</td>
+                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.pend) ? "#b35a0e" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{N(_r?.pend)}</td>
+                    <td style={{padding: "9px 0 9px 16px", borderBottom: "1px solid #f3f5f8", textAlign: "right", color: Number(_r?.rej) ? "#647182" : "#a3adb9", fontVariantNumeric: "tabular-nums"}}>{N(_r?.rej)}</td>
                   </tr>
                 </React.Fragment>
               ))}
@@ -112,10 +115,10 @@ export default function Reports({ v }: { v: View }) {
                 <tr style={{borderTop: "1px solid #f3f5f8"}}>
                   <td style={{padding: "10px 12px", fontWeight: "700", color: "#0A2550"}}>{I(_r?.name)}</td>
                   <td style={{padding: "10px 12px", color: "#3b4a5c"}}>{I(_r?.role)}{" · "}{I(_r?.area)}</td>
-                  <td style={{padding: "10px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{I(_r?.reviewed)}</td>
-                  <td style={{padding: "10px 12px", textAlign: "right", color: "#1d7a33", fontVariantNumeric: "tabular-nums"}}>{I(_r?.pub)}</td>
-                  <td style={{padding: "10px 12px", textAlign: "right", color: "#8f4bb4", fontVariantNumeric: "tabular-nums"}}>{I(_r?.re)}</td>
-                  <td style={{padding: "10px 12px", textAlign: "right", color: "#647182", fontVariantNumeric: "tabular-nums"}}>{I(_r?.dis)}</td>
+                  <td style={{padding: "10px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{N(_r?.reviewed)}</td>
+                  <td style={{padding: "10px 12px", textAlign: "right", color: "#1d7a33", fontVariantNumeric: "tabular-nums"}}>{N(_r?.pub)}</td>
+                  <td style={{padding: "10px 12px", textAlign: "right", color: "#8f4bb4", fontVariantNumeric: "tabular-nums"}}>{N(_r?.re)}</td>
+                  <td style={{padding: "10px 12px", textAlign: "right", color: "#647182", fontVariantNumeric: "tabular-nums"}}>{N(_r?.dis)}</td>
                   <td style={{padding: "10px 12px", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{I(_r?.avg)}</td>
                   <td style={{padding: "10px 12px", color: "#647182"}}>{I(_r?.last)}</td>
                 </tr>

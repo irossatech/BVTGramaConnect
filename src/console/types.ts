@@ -387,6 +387,8 @@ export interface ReportActivity {
 // ---- settings ----
 
 export interface Settings extends WalletSettings {
+  /** Raised by one on every save; a PATCH with an older one answers 409 conflict (2026-12-18). */
+  version?: number;
   review_escalation_hours: number;
   citizen_posts_per_day?: number | null;
   /** Banners a citizen's Home shows, newest first; 0 is no limit (Jira BVTGC-92). */

@@ -199,9 +199,9 @@ export const Tone = ({label, bg, color}: {label?: string; bg?: string; color?: s
   <span style={css(`display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;background: ${bg ?? ""};color: ${color ?? ""}`)}>{I(label)}</span>
 );
 
-/** A small mark beside a value: Official (blue), No number / Not confirmed (orange). */
-export const Tag = ({children, warn, title}: {children: React.ReactNode; warn?: boolean; title?: string}) => (
-  <span title={title} style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", whiteSpace: "nowrap", background: warn ? "#fff0dc" : "#e3f0fb", color: warn ? "#b35a0e" : "#0D3B7A"}}>{children}</span>
+/** A small mark beside a value: Official (blue), confirmed (green, as My profile), No number / Not confirmed (orange). */
+export const Tag = ({children, warn, ok, title}: {children: React.ReactNode; warn?: boolean; ok?: boolean; title?: string}) => (
+  <span title={title} style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", whiteSpace: "nowrap", background: warn ? "#fff0dc" : ok ? "#e4f4df" : "#e3f0fb", color: warn ? "#b35a0e" : ok ? "#1d7a33" : "#0D3B7A"}}>{children}</span>
 );
 
 /** The white frame around a table, with the count of what it shows above it. */
