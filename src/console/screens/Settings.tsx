@@ -92,6 +92,19 @@ export default function Settings({ v }: { v: View }) {
               <button onClick={v.saveCitizenPerDay} aria-label="Save citizen posts per day" style={save}>Save</button>
             </div>
             <div style={rowLine}>
+              <label htmlFor="set-requests" style={{flex: "1", minWidth: "0"}}>
+                <span style={name}>Service requests per day</span>
+                <span style={help}>Per phone, in 24 hours. Cancelled requests count too. 0 means no limit.</span>
+              </label>
+              <span style={stepper}>
+                <button type="button" onClick={v.srLess} disabled={!v.canSrLess} aria-label="One request less" style={{...stepBtn, opacity: v.canSrLess ? "1" : ".35", cursor: v.canSrLess ? "pointer" : "default"}}>−</button>
+                <input id="set-requests" type="text" inputMode="numeric" value={val(v.settings?.srPerDay, "")} onChange={v.onSrPerDay} style={num} />
+                <button type="button" onClick={v.srMore} disabled={!v.canSrMore} aria-label="One request more" style={{...stepBtn, opacity: v.canSrMore ? "1" : ".35", cursor: v.canSrMore ? "pointer" : "default"}}>+</button>
+              </span>
+              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>{Number(v.settings?.srPerDay) === 0 ? "none" : "a day"}</span>
+              <button onClick={v.saveSrPerDay} aria-label="Save service requests per day" style={save}>Save</button>
+            </div>
+            <div style={rowLine}>
               <label htmlFor="set-ads" style={{flex: "1", minWidth: "0"}}>
                 <span style={name}>Banners per village</span>
                 <span style={help}>How many banners a citizen’s Home shows, newest first. 0 means no limit.</span>

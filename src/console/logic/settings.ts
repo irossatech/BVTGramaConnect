@@ -142,7 +142,7 @@ function patchSettings(h: ConsoleHost, body: Record<string, unknown>): Promise<S
 export function loadSettings(h: ConsoleHost) {
   loadAdminCategories(h);
   loadStaySummary(h);
-  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, version: st.version, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
+  h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, version: st.version, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, srPerDay: st.service_requests_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
   if (h.can('notifications.manage_templates')) h.api.get<ListOrPage<NotificationTemplate>>('/admin/notification-templates/').then((d) => {
     const templates = rows(d);
     h.setState((s) => ({settings: {...s.settings, templates}}));
@@ -377,6 +377,15 @@ export function settingsView(h: ConsoleHost) {
     citLess: () => h.setState((st) => ({settings: {...st.settings, citizenPerDay: Math.max(0, (Number(st.settings.citizenPerDay) || 0) - 1)}})),
     citMore: () => h.setState((st) => ({settings: {...st.settings, citizenPerDay: Math.min(1000, (Number(st.settings.citizenPerDay) || 0) + 1)}})),
     canCitLess: (Number(s.settings.citizenPerDay) || 0) > 0, canCitMore: (Number(s.settings.citizenPerDay) || 0) < 1000,
+    // Service requests per phone in 24 hours (2026-12-26): 0 = no limit, one request a step (0 to 1000).
+    srLess: () => h.setState((st) => ({settings: {...st.settings, srPerDay: Math.max(0, (Number(st.settings.srPerDay) || 0) - 1)}})),
+    srMore: () => h.setState((st) => ({settings: {...st.settings, srPerDay: Math.min(1000, (Number(st.settings.srPerDay) || 0) + 1)}})),
+    canSrLess: (Number(s.settings.srPerDay) || 0) > 0, canSrMore: (Number(s.settings.srPerDay) || 0) < 1000,
+    onSrPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, srPerDay: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
+    saveSrPerDay: () => {
+      const n = Number(s.settings.srPerDay) || 0;
+      patchSettings(h, {service_requests_per_day: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' service request' : ' service requests') + ' per phone a day' : 'Settings saved · no daily limit for service requests')).catch((e: unknown) => h.fail(e));
+    },
     // Banners per village on a citizen's Home (Jira BVTGC-92): 0 = no limit, any other number = at most that many,
     // newest first. The server cuts the list; the app follows the same number.
     adsLess: () => h.setState((st) => ({settings: {...st.settings, adsLimit: Math.max(0, (Number(st.settings.adsLimit) || 0) - 1)}})),
