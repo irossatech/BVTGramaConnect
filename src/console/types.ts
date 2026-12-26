@@ -391,6 +391,8 @@ export interface Settings extends WalletSettings {
   version?: number;
   review_escalation_hours: number;
   citizen_posts_per_day?: number | null;
+  /** Service requests one phone may send in 24 hours; 0 is no limit (2026-12-26). */
+  service_requests_per_day?: number | null;
   /** Banners a citizen's Home shows, newest first; 0 is no limit (Jira BVTGC-92). */
   ads_banner_limit?: number | null;
   languages?: { te?: boolean; en?: boolean } | null;

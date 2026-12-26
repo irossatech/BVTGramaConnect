@@ -472,6 +472,8 @@ export interface SettingsState {
   escalation: number;
   /** '' while the box is empty. */
   citizenPerDay: number | "";
+  /** Service requests per phone in 24 hours, 0 = no limit (2026-12-26); '' while the box is empty. */
+  srPerDay: number | "";
   /** Banners per village on a citizen's Home, 0 = no limit; '' while the box is empty. */
   adsLimit: number | "";
   /** Seconds of a video banner that count as a view (BVTGC-221); '' while the box is empty. In the server's range

@@ -43,7 +43,7 @@ function humanAction(k: string) {
 
 // "On what" for the actions that record no target_label, from the few fields of `data` that hold no personal
 // data (settings, report names, import counts). Everything else in `data` is dropped on load (audit WEB-DP-001).
-const SETTING: Readonly<Record<string, string>> = {review_escalation_hours: 'Review time limit', citizen_posts_per_day: 'Citizen posts per day', ads_banner_limit: 'Banners per village'};
+const SETTING: Readonly<Record<string, string>> = {review_escalation_hours: 'Review time limit', citizen_posts_per_day: 'Citizen posts per day', service_requests_per_day: 'Service requests per day', ads_banner_limit: 'Banners per village'};
 const REPORT: Readonly<Record<string, string>> = {audit: 'Audit log', 'posts-by-area': 'Posts by area', 'review-time': 'How fast posts are reviewed', 'admin-activity': 'Admin activity', summary: 'Report summary'};
 const inWords = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 /** [name]: a service's or bill's name from its key (the console's lists, logic/services.ts). */
