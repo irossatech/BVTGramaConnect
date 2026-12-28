@@ -22,7 +22,7 @@ export function loadRequests(h: ConsoleHost, page: number, quiet = false) {
   // contact=0: the rows come without the citizen's phone, email and address (audit WEB-DP-001); openRequestRow reads them.
   // The once-a-minute refresh (quiet) is an automatic check: it must not keep the session alive (BVTGC-72).
   (quiet ? h.api.getBackground : h.api.get)<ServiceRequestsPage>('/service-requests/', {status: s.reqFilter === 'ALL' ? '' : s.reqFilter, q: s.reqQ, contact: '0', page, page_size: PAGE_SIZE})
-    .then((d) => latest() && h.setState({reqs: d.results || [], reqCount: d.count || 0, reqCounts: d.status_counts || {}, reqPage: page, reqPages: pageCount(d.count), reqLoading: false, reqUnavailable: false}))
+    .then((d) => latest() && h.setState((s) => ({dashAttn: d.status_counts && !s.reqQ.trim() ? {...s.dashAttn, requests: d.status_counts.NEW || 0, inProgress: (d.status_counts.APPROVED || 0) + (d.status_counts.IN_PROGRESS || 0)} : s.dashAttn, reqs: d.results || [], reqCount: d.count || 0, reqCounts: d.status_counts || {}, reqPage: page, reqPages: pageCount(d.count), reqLoading: false, reqUnavailable: false})))
     .catch((e: unknown) => {
       if (!latest()) return;
       // The quiet refresh keeps the list on screen on a failure, except when the session has ended (BVTGC-102).
@@ -108,9 +108,11 @@ export function requestsView(h: ConsoleHost) {
     },
     reqRows: s.reqs.map((r) => {
       const st = SVC_STATUS[r.status] || SVC_STATUS.NEW;
+      // Open requests show how long they have been open; 3 days or more in red, the ones a citizen is chasing.
+      const openD = ['NEW', 'APPROVED', 'IN_PROGRESS'].includes(r.status) ? Math.floor((Date.now() - Date.parse(r.created_at)) / 86400000) : NaN;
       // Citizen column: the name only; phone and address are in the panel (the list is fetched without them).
       return {rowKey: String(r.id), time: h.fmt(r.created_at, false), service: r.service_name || r.service, ref: String(r.id).slice(-6).toUpperCase(), name: r.name,
-        place: [r.village && r.village.name, r.mandal && r.mandal.name].filter(Boolean).join(', ') || '—', status: st.label, sbg: st.bg, scolor: st.color, assignee: r.assigned_to ? r.assigned_to.name : 'Not assigned', assigned: !!r.assigned_to, open: () => openRequestRow(h, r)};
+        place: [r.village && r.village.name, r.mandal && r.mandal.name].filter(Boolean).join(', ') || '—', status: st.label, sbg: st.bg, scolor: st.color, assignee: r.assigned_to ? r.assigned_to.name : 'Not assigned', assigned: !!r.assigned_to, age: Number.isNaN(openD) ? '' : openD < 1 ? 'Open today' : 'Open ' + openD + (openD === 1 ? ' day' : ' days'), late: openD >= 3, open: () => openRequestRow(h, r)};
     }),
     reqEmpty: !s.reqs.length, reqEmptyText: s.reqLoading ? 'Loading…' : s.reqUnavailable ? 'Requests will show here once the server is updated.' : s.loadFailed.reqs ? LOAD_FAILED : s.reqQ.trim() ? 'No requests match “' + s.reqQ.trim() + '”' : s.reqFilter === 'ALL' ? 'No requests yet' : 'No ' + SVC_STATUS[s.reqFilter].label.toLowerCase() + ' requests',
     // Says where requests come from, only when the list is truly empty (not while loading or searching).

@@ -65,7 +65,7 @@ export function StatusPills({ items, label }: { items?: readonly {label: string;
 /** A page's sections as a switch (Services: Citizen requests / Services list; Important numbers); a count shows as a badge. */
 export function SegmentTabs({ items, label }: { items?: readonly {label: string; on: boolean; go: () => void; count?: number; countLabel?: string}[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} style={{display: "inline-flex", alignSelf: "flex-start", flexWrap: "wrap", gap: "4px", padding: "4px", borderRadius: "12px", background: "#eef2f6"}}>
+    <div role="tablist" aria-label={label} className="sa-seg" style={{display: "inline-flex", alignSelf: "flex-start", flexWrap: "wrap", gap: "4px", padding: "4px", borderRadius: "12px", background: "#eef2f6"}}>
       {list(items).map((t, i) => (
         <button key={i} role="tab" aria-selected={t.on} onClick={t.go} style={css(`height:36px;padding:0 18px;border:0;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;background: ${t.on ? "#fff" : "transparent"};color: ${t.on ? "#0A2550" : "#647182"};box-shadow: ${t.on ? "0 1px 3px rgba(10,37,80,.12)" : "none"}`)}>
           {t.label}
@@ -77,7 +77,7 @@ export function SegmentTabs({ items, label }: { items?: readonly {label: string;
 }
 
 /** An empty list: an icon, what is (not) there, and one line on what to do. */
-export function EmptyState({ title, hint, icon }: { title?: string; hint?: string; icon: string }) {
+export function EmptyState({ title, hint, icon, retry }: { title?: string; hint?: string; icon: string; retry?: () => void }) {
   return (
     <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "48px 24px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", textAlign: "center"}}>
       <span style={{width: "48px", height: "48px", borderRadius: "14px", background: "#eef4fb", color: "#0D3B7A", display: "flex", alignItems: "center", justifyContent: "center"}}>
@@ -85,6 +85,7 @@ export function EmptyState({ title, hint, icon }: { title?: string; hint?: strin
       </span>
       <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "15px", fontWeight: "700", color: "#0A2550"}}>{I(title)}</span>
       {hint ? <span style={{fontSize: "13px", color: "#647182", maxWidth: "420px", lineHeight: "1.5"}}>{I(hint)}</span> : null}
+      {retry ? <PillButton onClick={retry}>Try again</PillButton> : null}
     </div>
   );
 }
@@ -204,20 +205,22 @@ export const Tag = ({children, warn, ok, title}: {children: React.ReactNode; war
   <span title={title} style={{marginLeft: "6px", padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", whiteSpace: "nowrap", background: warn ? "#fff0dc" : ok ? "#e4f4df" : "#e3f0fb", color: warn ? "#b35a0e" : ok ? "#1d7a33" : "#0D3B7A"}}>{children}</span>
 );
 
-/** The white frame around a table, with the count of what it shows above it. */
-export const TableFrame = ({count, minWidth, fixed, children}: {count?: string; minWidth: string; fixed?: boolean; children: React.ReactNode}) => (
+/** The white frame around a table, with the count of what it shows above it. `tight`: many columns, closer together. */
+export const TableFrame = ({count, minWidth, fixed, tight, children}: {count?: string; minWidth: string; fixed?: boolean; tight?: boolean; children: React.ReactNode}) => (
   <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden"}}>
     {count ? <div aria-live="polite" style={{padding: "10px 16px", fontSize: "12.5px", color: "#647182", borderBottom: "1px solid #eef2f6"}}>{count}</div> : null}
     <div style={{overflow: "auto"}}>
-      <table style={{width: "100%", fontSize: "13px", minWidth, borderCollapse: "collapse", tableLayout: fixed ? "fixed" : "auto"}}>{children}</table>
+      <table className={"sa-stack" + (tight ? " sa-close" : "")} style={{width: "100%", fontSize: "13px", minWidth, borderCollapse: "collapse", tableLayout: fixed ? "fixed" : "auto"}}>{children}</table>
     </div>
   </div>
 );
 
-/** A table row that opens its panel on a click anywhere; the Open button keeps it reachable by keyboard. */
-export const OpenRow = ({on, open, children}: {on?: boolean; open?: () => void; children: React.ReactNode}) => (
-  <tr onClick={open} style={{borderTop: "1px solid #f3f5f8", cursor: "pointer", background: on ? "#f3f8fd" : "transparent"}}>{children}</tr>
+/** A table row that opens its panel: a click anywhere, or Enter / Space on the focused row. `GoCell` ends it. */
+export const OpenRow = ({on, open, label, top, children}: {on?: boolean; open?: () => void; label: string; top?: boolean; children: React.ReactNode}) => (
+  <tr onClick={open} tabIndex={0} aria-label={label} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open?.(); } }} style={{borderTop: "1px solid #f3f5f8", cursor: "pointer", background: on ? "#f3f8fd" : "transparent", verticalAlign: top ? "top" : undefined}}>{children}</tr>
 );
+/** The arrow cell at the end of a row that opens. */
+export const GoCell = () => <td className="sa-go" style={{padding: "12px 16px 12px 10px", width: "14px", textAlign: "right", verticalAlign: "middle"}}><span style={{display: "inline-block", verticalAlign: "-2px"}}><Chevron /></span></td>;
 export const OpenButton = ({open, label}: {open?: () => void; label: string}) => (
   <button onClick={(e) => { e.stopPropagation(); open?.(); }} aria-label={label} style={{height: "30px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "12px", whiteSpace: "nowrap"}}>Open</button>
 );
@@ -246,11 +249,14 @@ export function SidePanel({label, close, head, foot, children}: {label: string; 
   );
 }
 
-/** A panel section's heading, with an optional line under it. */
-export const PanelHeading = ({children, note}: {children: React.ReactNode; note?: string}) => (
+/** A panel section's heading, with an optional line under it and a link after the line ("See all"). */
+export const PanelHeading = ({children, note, aside, link}: {children: React.ReactNode; note?: string; aside?: React.ReactNode; link?: {label: string; go: () => void} | null}) => (
   <div style={{display: "flex", flexDirection: "column", gap: "2px", marginTop: "10px"}}>
-    <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "15px", fontWeight: "700", color: "#0A2550"}}>{children}</span>
-    {note ? <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.45"}}>{note}</span> : null}
+    <span style={{display: "flex", alignItems: "baseline", gap: "12px", fontFamily: "'Rubik',sans-serif", fontSize: "15px", fontWeight: "700", color: "#0A2550"}}>
+      <span style={{flex: "1"}}>{children}</span>
+      {aside}
+    </span>
+    {note ? <span style={{fontSize: "12px", color: "#647182", lineHeight: "1.45"}}>{note}{link ? <>{" "}<button type="button" onClick={link.go} style={{border: "0", background: "none", padding: "0", color: "#0D3B7A", fontSize: "12px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit", textDecoration: "underline"}}>{link.label}</button></> : null}</span> : null}
   </div>
 );
 
@@ -295,3 +301,53 @@ export const ActButton = ({label, look, go}: {label: string; look: ActLook; go?:
   const s = look === 'primary' ? {bg: "#0D3B7A", fg: "#fff", bd: "#0D3B7A"} : look === 'go' ? {bg: "#1F8A3B", fg: "#fff", bd: "#1F8A3B"} : look === 'danger' ? {bg: "#fff", fg: "#b3261e", bd: "#e8b4b0"} : {bg: "#fff", fg: "#0D3B7A", bd: "#cfd8e3"};
   return <button onClick={go} style={{height: "38px", padding: "0 16px", borderRadius: "999px", fontWeight: "700", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap", background: s.bg, color: s.fg, border: "1px solid " + s.bd}}>{label}</button>;
 };
+
+// ---- The Dashboard's and Reports' panels (28 Dec 2026): plain lists in few white panels, no box per number. ----
+
+const quiet = {fontSize: "12px", color: "#647182", lineHeight: "1.4"} as const;
+
+/** The arrow at the end of a line or row that opens something. */
+export const Chevron = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#647182" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink: "0"}}><path d="M9 6l6 6-6 6" /></svg>;
+
+/** One white panel: its title, a short note under it, and a link or key on the right. */
+export function Panel({title, note, aside, children}: {title: string; note?: string; aside?: React.ReactNode; children: React.ReactNode}) {
+  return (
+    <section aria-label={title} style={{minWidth: "0", background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "12px"}}>
+      <div style={{display: "flex", flexWrap: "wrap", gap: "6px 16px", justifyContent: "space-between", alignItems: "baseline"}}>
+        <span style={{flex: "1 1 200px", minWidth: "0", display: "flex", flexDirection: "column", gap: "3px"}}>
+          <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>{title}</span>
+          {note ? <span style={quiet}>{note}</span> : null}
+        </span>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export const PanelLink = ({go, children}: {go?: () => void; children: React.ReactNode}) => (
+  <button type="button" onClick={go} style={{border: "0", background: "none", padding: "0", color: "#0D3B7A", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap"}}>{children}</button>
+);
+
+/** Two panels side by side (one under the other below 900 px); alone, a panel takes the whole row. */
+export const Pair = ({children}: {children: React.ReactNode}) => (
+  <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "repeat(" + React.Children.toArray(children).length + ",minmax(0,1fr))", gap: "20px"}}>{children}</div>
+);
+
+/** Names on the left, numbers in one straight column on the right. */
+export const Numbers = ({rows}: {rows: readonly {label: string; value: string; note?: string; color?: string}[]}) => (
+  <dl style={{margin: "0", display: "flex", flexDirection: "column"}}>
+    {rows.map((r, i) => (
+      <div key={r.label} style={{display: "flex", alignItems: "baseline", gap: "8px", padding: "9px 0", borderTop: i ? "1px solid #f3f5f8" : "0"}}>
+        <dt style={{fontSize: "13px", color: "#3b4a5c"}}>{I(r.label)}</dt>
+        {r.note ? <dd style={{...quiet, margin: "0"}}>{I(r.note)}</dd> : null}
+        <dd style={{fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontVariantNumeric: "tabular-nums", margin: "0 0 0 auto", fontSize: "15px", color: r.color || "#0A2550"}}>{I(r.value)}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** A report's Export CSV button; `name` is the export that is running, if any. */
+export const ExportCsv = ({v, name, go}: {v: View; name: string; go?: () => void}) => (
+  <button onClick={go} disabled={!!v.exporting} aria-busy={v.exporting === name} style={{height: "32px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: v.exporting ? "not-allowed" : "pointer", opacity: v.exporting ? ".6" : "1", fontSize: "12px", flexShrink: "0", whiteSpace: "nowrap"}}>{v.exporting === name ? "Exporting…" : "Export CSV"}</button>
+);

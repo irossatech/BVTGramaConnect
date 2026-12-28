@@ -53,6 +53,7 @@
       var proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       var setter = Object.getOwnPropertyDescriptor(proto, "value").set;
       try {
+        el.value = ""; // React remembers the field's last value and ignores an input event that brings the same one
         setter.call(el, text);
         el.dispatchEvent(new Event("input", { bubbles: true }));
       } catch (err) {

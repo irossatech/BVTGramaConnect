@@ -49,7 +49,7 @@ export default function DetailPanel({ v }: { v: View }) {
             </> : null}
           </div> : null}
         {/* Block on the left, on its own; Reset password and Edit details on the right. Change area and Unlock are in the panel. */}
-        {v.panel?.isUser ? <div style={{padding: "14px 24px", borderTop: "1px solid #eef2f6", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center"}}>
+        {v.panel?.isUser ? <div style={{padding: "14px 24px", borderTop: "1px solid #eef2f6", display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "10px", alignItems: "center"}}>
             {v.su?.canToggle ? <button onClick={v.su?.toggle} style={css(`height:40px;padding:0 16px;border-radius:999px;font-weight:700;cursor:pointer;font-size:13px;background:#fff;border:1.5px solid ${v.su?.tbg ?? ""};color: ${v.su?.tbg ?? ""}`)}>{I(v.su?.toggleLabel)}</button> : null}
             <span style={{flex: "1"}} />
             {v.su?.canReset ? <button onClick={v.su?.reset} style={{height: "40px", padding: "0 16px", borderRadius: "999px", fontWeight: "700", cursor: "pointer", fontSize: "13px", border: "1.5px solid #cfd8e3", background: "#fff", color: "#3b4a5c"}}>Reset password</button> : null}

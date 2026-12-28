@@ -1,30 +1,48 @@
-// Privacy policy and Terms: one document layout.
+// Privacy policy and Terms: one document layout. The title and the links stay on the left (desktop), the text runs on
+// the right (Terms ends with who took the village photos). On wide screens the list of its parts is there too and marks the one being read (motion.ts).
 import { I } from "../../shared/dc";
 import type { View } from "../Site";
-import { ui } from "../ui/theme";
+import { PHOTOS, type Credit } from "../photos";
+import { greenText, headGap, line, sec, split, ui } from "../ui/theme";
+import { arrow } from "../ui/parts";
 
 export default function Legal({ v, legal }: { v: View; legal: NonNullable<View["legal"]> }) {
-  const { green, muted, line, fs, wrap, h2, h1, lead, pillDark, pillLight } = ui(v);
+  const { wrap, h1, h3, lead, body, small, textBtn, link } = ui(v);
+  const credits: Credit[] = Object.values(PHOTOS);
+  const text = {...body, maxWidth: "68ch"};
+  const privacy = v.page === "privacy";
   return (
-    <section style={{padding: "clamp(48px,7vw,96px) 0 clamp(56px,8vw,112px)"}}>
-        <article style={{...wrap, maxWidth: "800px", display: "flex", flexDirection: "column", gap: "clamp(24px,3vw,32px)", animation: "mk-fade .25s ease-out"}}>
-          <header style={{display: "flex", flexDirection: "column", gap: "12px"}}>
+    <section style={{padding: sec + " 0"}}>
+        <article style={{...wrap, ...split, animation: "mk-fade .25s ease-out"}}>
+          <header className="gc-stick" style={{display: "flex", flexDirection: "column", gap: "12px"}}>
             <h1 style={h1}>{I(legal.title)}</h1>
-            <div style={{fontSize: fs.sm, fontWeight: "600", color: muted}}>{I(legal.updated)}</div>
-            <p style={{...lead, maxWidth: "none"}}>{I(legal.intro)}</p>
-            {legal.note ? <p style={{margin: "0", fontSize: fs.sm, color: muted}}>{I(legal.note)}</p> : null}
+            <p style={{...small, fontWeight: "600"}}>{I(legal.updated)}</p>
+            <div style={{display: "flex", flexWrap: "wrap", gap: "0 24px"}}>
+              <a className="gc-link" href={privacy ? v.termsHref : v.privacyHref} onClick={privacy ? v.termsLink : v.privacyLink} style={textBtn}>{I(privacy ? v.t?.footTerms : v.t?.footPrivacy)}{arrow}</a>
+              <a className="gc-link" href={v.contactHref} onClick={v.contactLink} style={textBtn}>{I(v.t?.contactUs)}{arrow}</a>
+            </div>
+            <nav className="gc-wide gc-toc" aria-label={legal.title}>
+              {legal.sections.map((sec, i) => <a key={i} className="m-toc" href={"#part-" + (i + 1)}>{i + 1}. {I(sec.h)}</a>)}
+            </nav>
           </header>
-          {legal.sections.map((sec, i) => (
-            <section key={i} className="gc-reveal" style={{borderTop: "1px solid " + line, paddingTop: "22px", display: "flex", flexDirection: "column", gap: "10px"}}>
-              <h2 style={{...h2, fontSize: "clamp(18px,1.8vw,21px)"}}><span style={{color: green, marginRight: "8px"}}>{i + 1}.</span>{I(sec.h)}</h2>
-              {sec.body.map((b, j) => b.list
-                ? <ul key={j} style={{margin: "0", paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px", fontSize: fs.base, lineHeight: v.te ? "1.75" : "1.65", color: muted}}>{b.list.map((li, k) => <li key={k}>{I(li)}</li>)}</ul>
-                : <p key={j} style={{margin: "0", fontSize: fs.base, lineHeight: v.te ? "1.75" : "1.65", color: muted}}>{I(b.text)}</p>)}
-            </section>
-          ))}
-          <div style={{borderTop: "1px solid " + line, paddingTop: "22px", display: "flex", flexWrap: "wrap", gap: "12px"}}>
-            <button className="gc-pill" onClick={v.goContact} style={pillDark}>{I(v.t?.contactUs)}{" "}<span className="gc-arrow" aria-hidden="true">›</span></button>
-            <button className="gc-pill" onClick={v.page === "privacy" ? v.goTerms : v.goPrivacy} style={pillLight}>{I(v.page === "privacy" ? v.t?.footTerms : v.t?.footPrivacy)}</button>
+          <div style={{display: "flex", flexDirection: "column", gap: headGap}}>
+            <p style={lead}>{I(legal.intro)}</p>
+            {legal.note ? <p style={small}>{I(legal.note)}</p> : null}
+            {legal.sections.map((sec, i) => (
+              <section key={i} id={"part-" + (i + 1)} className="m-part" style={{borderTop: "1px solid " + line, paddingTop: "24px", display: "flex", flexDirection: "column", gap: "12px"}}>
+                <h2 style={h3}><span style={{color: greenText, marginRight: "8px"}}>{i + 1}.</span>{I(sec.h)}</h2>
+                {sec.body.map((b, j) => b.list
+                  ? <ul key={j} style={{...text, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px"}}>{b.list.map((li, k) => <li key={k}>{I(li)}</li>)}</ul>
+                  : <p key={j} style={text}>{I(b.text)}</p>)}
+              </section>
+            ))}
+            {privacy ? null : <section id="photos" style={{borderTop: "1px solid " + line, paddingTop: "24px", display: "flex", flexDirection: "column", gap: "12px"}}>
+              <h2 style={h3}>{I(v.photos.title)}</h2>
+              <p style={text}>{I(v.photos.note)}</p>
+              <ul style={{...text, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px"}}>
+                {credits.map((c) => <li key={c.file}><a href={"https://commons.wikimedia.org/wiki/File:" + c.file} target="_blank" rel="noopener" style={link}>{I(v.photos.places[c.place])}</a>{" – "}{c.by}{", "}<a href={`https://creativecommons.org/licenses/by-sa/${c.v}/`} target="_blank" rel="noopener" style={link}>CC BY-SA {c.v}</a></li>)}
+              </ul>
+            </section>}
           </div>
         </article>
       </section>

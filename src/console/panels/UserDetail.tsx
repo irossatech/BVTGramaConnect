@@ -54,15 +54,25 @@ export default function UserDetail({ v }: { v: View }) {
         {v.su?.noRoles ? <span style={{fontSize: "13px", color: "#647182", padding: "4px 2px"}}>No role yet.</span> : null}
         {list(v.su?.roles).map((_r, _i1) => (
           <React.Fragment key={_i1}>
-            <div style={{display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", border: "1px solid #eef2f6", borderRadius: "12px", background: "#fff"}}>
+            <div style={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 10px", padding: "10px 12px", border: "1px solid #eef2f6", borderRadius: "12px", background: "#fff"}}>
               <span style={css(`padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background: ${_r?.rbg ?? ""};color: ${_r?.rcolor ?? ""}`)}>{I(_r?.label)}</span>
-              <span style={{flex: "1", minWidth: "0", fontSize: "13px", color: "#3b4a5c"}}>{I(_r?.area)}</span>
+              <span style={{flex: "1 1 150px", minWidth: "0", fontSize: "13px", color: "#3b4a5c"}}>{I(_r?.area)}</span>
+              {_r?.canReassign || _r?.canRemove ? <span style={{display: "flex", gap: "8px"}}>
               {_r?.canReassign ? <button onClick={_r?.reassign} style={{height: "28px", padding: "0 10px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "12px", whiteSpace: "nowrap"}}>Change area</button> : null}
               {_r?.canRemove ? <button onClick={_r?.remove} style={{height: "28px", padding: "0 10px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#b3261e", fontWeight: "700", cursor: "pointer", fontSize: "12px"}}>Remove</button> : null}
+              </span> : null}
             </div>
           </React.Fragment>
         ))}
       </div>
+
+      {v.su?.wallet ? <>
+        <span style={heading}>Wallet</span>
+        <div style={{display: "flex", alignItems: "center", gap: "12px", marginTop: "-6px", padding: "10px 14px", border: "1px solid #eef2f6", borderRadius: "12px"}}>
+          <span style={{flex: "1", fontSize: "13.5px", color: v.su.wallet.open ? "#0A2550" : "#647182", fontWeight: v.su.wallet.open ? "700" : "400", fontVariantNumeric: "tabular-nums"}}>{I(v.su.wallet.line)}</span>
+          {v.su.wallet.open ? <button type="button" onClick={v.su.wallet.open} style={{height: "32px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "12px", whiteSpace: "nowrap"}}>Open wallet</button> : null}
+        </div>
+      </> : null}
 
       <span style={heading}>Recent posts</span>
       <div style={{display: "flex", flexDirection: "column", gap: "8px", marginTop: "-6px"}}>

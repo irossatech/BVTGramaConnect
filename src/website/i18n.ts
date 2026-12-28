@@ -2,7 +2,7 @@
 // Both files have the same keys; TypeScript fails the build if one language misses a key (the two checks below).
 //   ui          labels, headings and paragraphs, read in the markup as v.t.<key>
 //   categories  showcase category chips; words: the hero's changing word; months: short month names for dates
-//   sample      the hero ticker's posts until the showcase API answers; day: "A day in the village"
+//   day         "A day in the village"
 //   office      the office address, phone and email shown on Contact and in the footer
 //   seo         page titles and descriptions (search results use the Telugu ones), share-image alt text, the noscript summary
 //   legal       Privacy policy and Terms: a section body string is a paragraph, an array is a bullet list;
@@ -22,4 +22,8 @@ const _teHasEveryEnKey: typeof en = te;
 void _enHasEveryTeKey, _teHasEveryEnKey;
 
 const LOCALES: Record<Lang, Locale> = { te, en };
+/** The FAQ's questions in page order (ui.q1 and ui.ans1, ...), on the page and in its search data. */
+export const FAQS: readonly number[] = [1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7];
+/** The one about points: left out while the wallet is switched off. */
+export const FAQ_POINTS = 10;
 export default LOCALES;

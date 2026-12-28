@@ -22,17 +22,21 @@ src/
     SitePage.tsx            page <head>: titles, descriptions, structured data, page CSS
     sections/               what you see, one file per part
       Header.tsx  Footer.tsx
-      Home.tsx              → home/Hero, Services, DayInVillage, Steps, Audiences, Download
-      HowItWorks.tsx  Officials.tsx  Faq.tsx  Contact.tsx  Legal.tsx  DeleteAccount.tsx (BVTGC-142)
+      Home.tsx              → home/Hero, Missed, Audiences, Evening, DayInVillage, Points, Download
+      HowItWorks.tsx        → how/Levels, PostJourney
+      Officials.tsx  Faq.tsx  Contact.tsx  Legal.tsx  DeleteAccount.tsx (BVTGC-142)  NotFound.tsx
     locales/                the words: every text a visitor sees, and nothing else
       te.json               Telugu
       en.json               English (same keys; i18n.ts makes TypeScript fail the build if one misses a key)
     i18n.ts                 loads the two locale files (and documents their sections)
     ui/
-      theme.ts              colours and text styles
-      parts.tsx             pieces several sections use (store buttons, steps, ticks, tricolour)
+      theme.ts              colours, spacing, corners and text styles (rules: design-system.md)
+      parts.tsx             pieces several sections use (icons, store buttons, phone frame, tricolour)
+      icons.ts              icon names (Material Symbols; the shapes are in icons.svg beside it, put into each page by IconShapes); never emoji
     routes.ts               the pages and their addresses
     api.ts                  server calls (GCApi.get/post)
+    motion.ts               scroll animations (GSAP): its own download at the first scroll or touch; elements carry `m-…` classes
+    photos.ts               the village photos: place, photographer and licence of each (public/assets/village-*.webp)
 
   console/                  Super Admin console
     Console.tsx             all the state; sign-in, session, idle sign-out, navigation, dialogs, toasts and helpers
@@ -68,7 +72,7 @@ src/
                             ConfirmModal, ImportProgress, Toasts, CitizenAccountPanel and WalletDialog (Citizens & wallet)
     ui/parts.tsx            pieces several screens use (TickBox, SelBar, Pager, DistrictOptions)
     types.ts                the API data the console reads and sends
-    walletText.ts           Citizens & wallet's small rules and words, without React (tests/wallet-console.test.mjs)
+    walletText.ts           Citizens & wallet's small rules and words, without React (quality-checks/wallet-console.test.mjs)
     api.ts                  server calls (session login, CSRF header, downloads)
     csv-parts.ts            CSV import: checks the file and splits it into parts
     ds.tsx                  Badge and IconBadge from the design system
@@ -81,14 +85,13 @@ src/
   proxy.dev.ts              `npm run dev` only: forwards /api/ and /media/ to GC_DEV_API
 public/
   _ds/grama-connect/        design-system CSS and tokens from the prototype (never edit)
-  assets/                   logo, photos, icons, share image (og-image.jpg), fonts/
+  assets/                   logo, photos, icons, share image (og-image.jpg), fonts/, scenes.css (the website's scroll scenes)
 scripts/seo-files.mjs       after the build: dist/robots.txt, sitemap.xml, llms.txt for GC_SITE_URL (pages from routes.ts)
 scripts/defer-hydration.mjs after the build: website pages load their scripts after the first paint (scripts/boot.js)
 scripts/build-stamp.mjs     last build step: dist/BUILD-STAMP.md, and the committed APK put back if the build dropped it
 scripts/check-dist.mjs      `npm run check-dist`: the committed dist/ matches the source and production settings
 scripts/build-info.mjs      shared by the two above: settings, source fingerprint
-tests/                      `npm test`: unit tests (node:test) for csv-parts.ts, routes.ts and the locale files
-.github/workflows/ci.yml    on every push: typecheck, tests, check-dist, fresh build
+quality-checks/             `npm test`: unit tests (node:test); verify/: checks of the built dist/ (`npm run test:all`)
 next.config.ts              static export to dist/, build settings
 tsconfig.json               TypeScript, strict
 ```
@@ -108,16 +111,16 @@ Each component is one React class component, in the prototype's shape:
 
 Data enters only through the logic class (`state`, `renderVals()`). Markup reads `v.<key>`. Do not compute in the JSX what belongs in `renderVals()`.
 
-The console renders client-only (`next/dynamic` with `ssr: false`), as the prototype did. The website is rendered at build time (for search engines): its HTML is complete and right at every width (phone/wide differences are CSS; see "First paint before React" below), and `Site.tsx` adds `gc-ready` to `<html>` on mount, which switches on scroll reveal and the other effects. Code in `Site.tsx` that runs while rendering must not touch `window` or `document`. Each page's global CSS (`:root`, `body`, links, inputs) sits in its own `<style>`, and each page is its own HTML document, so the two never meet. Animation names differ (`mk-` for the website, `sa-` for the console).
+The console renders client-only (`next/dynamic` with `ssr: false`), as the prototype did. The website is rendered at build time (for search engines): its HTML is complete and right at every width (phone/wide differences are CSS; see "First paint before React" below), and `Site.tsx` adds `gc-ready` to `<html>` on mount, which switches on the ladder's lines (How it works) and the other effects. Code in `Site.tsx` that runs while rendering must not touch `window` or `document`. Each page's global CSS (`:root`, `body`, links, inputs) sits in its own `<style>`, and each page is its own HTML document, so the two never meet. Animation names differ (`mk-` for the website, `sa-` for the console).
 
 ## Website
 
 - `src/website/Site.tsx` is the approved prototype `Public Website.dc.html` with the allowed port changes.
-- Pages switch in component state (`state.page`): `home`, `how`, `officials`, `faq`, `contact`, `privacy`, `terms`, `delete` ("Delete my wallet account", BVTGC-142: two calls, an email code, no login; not in the menus; its address is in the privacy policy and given to Google Play). `go()` pushes the page's address (`/faq/`) onto the history, and `popstate` sets the page from the address, so Back and Forward work; old `/#faq` links move to `/faq/`. Below 820 px a ResizeObserver switches to the mobile layout.
+- Pages switch in component state (`state.page`): `home`, `how`, `officials`, `faq`, `contact`, `privacy`, `terms`, `delete` ("Delete my wallet account", BVTGC-142: two calls, an email code, no login; not in the menus; its address is in the privacy policy and given to Google Play). `go()` pushes the page's address (`/faq/`) onto the history, and `popstate` sets the page from the address, so Back and Forward work; old `/#faq` links move to `/faq/`. Below 820 px the layout is the phone one (CSS, `rsp()`); the header's page links move into the menu below 1200 px (`gc-nav-wide`/`gc-nav-phone`).
 - The 404 page (`src/pages/404.tsx`, `notFound`) is the same component with `state.missing` set: the header and footer with the not-found message (`sections/NotFound.tsx`) between them, until the visitor goes to a real page. It is `noindex`.
 - Keyboard and screen readers: "Skip to main content" (`.gc-skip`, the first element, off screen until focused) focuses `<main id="main">`; after a page change through a link, Back or Forward, `componentDidUpdate` focuses the new page's `h1` (`focusPage`), not on the first load.
 - Every Telugu and English text is in `src/website/locales/te.json` and `en.json` (loaded by `i18n.ts`); the code holds no visible text. Telugu is the default; a visitor's switch to English is remembered on their own device (`localStorage` key `gc-lang`, wrapped in try/catch) and applied when the page starts, so the exported HTML stays Telugu. Search results (titles, descriptions) are Telugu, ending in the English brand name.
-- Data: the office details are in the locale files and the store links are build settings (`GC_PLAY_STORE_URL`, `GC_APP_STORE_URL`), not fetched; `GET /app-config/` can switch English off; the Contact form posts to `POST /public/contact-messages/`. `GET /public/showcase/` fills the hero's phone picture through the `phone` and `miniCards` render values, cached per language; the prototype's static values are the fallback. An invite link's `?ref=` shows the friend's referral code in the download panel (BVTGC-141, `wallet.ts`, no server call); the privacy policy and terms describe the citizen wallet (accounts, points, deletion).
+- Data: the office details are in the locale files and the store links are build settings (`GC_PLAY_STORE_URL`, `GC_APP_STORE_URL`), not fetched; `GET /app-config/` can switch English off; the Contact form posts to `POST /public/contact-messages/`. `GET /public/showcase/` fills the hero's news ticker (`feed`), cached per language; without posts the ticker shows what the app brings. An invite link's `?ref=` shows the friend's referral code in the download panel (BVTGC-141, `wallet.ts`, no server call); the privacy policy and terms describe the citizen wallet (accounts, points, deletion).
 
 ## Console
 
@@ -129,7 +132,7 @@ The console renders client-only (`next/dynamic` with `ssr: false`), as the proto
 
 ## Build and serving
 
-- **First paint before React (website):** the exported HTML is complete and right at every width (phone/wide differences are CSS: `rsp()` in `src/website/ui/theme.ts`), so `scripts/defer-hydration.mjs` swaps Next.js's `<script defer>` tags for `scripts/boot.js` (published as `/_next/static/boot-<hash>.js`), which loads them in order once the browser reports its first contentful paint (3 s at most), with `<link rel=preload fetchpriority=low>` so they download meanwhile. The page shows at once; scroll reveal and the other effects switch on when React starts (`.gc-ready`). Until then the buttons have no handlers (several seconds on 2G, audit WEB-PERF-001), so `boot.js` holds a button tapped before `.gc-ready` (only the last one, at most 15 s old) and taps it again once React is ready; links are left alone, as they work without scripts. Text typed into the Contact form before then, which React empties when it starts, is given back to the form's onChange (as typing does), before an early Send is replayed. A script that fails to download is fetched again twice (after 2 s and 6 s). If the page is still not ready 10 s after every script has loaded, `boot.js` stops holding taps. Nothing on screen changes. The console is unchanged.
+- **First paint before React (website):** the exported HTML is complete and right at every width (phone/wide differences are CSS: `rsp()` in `src/website/ui/theme.ts`), so `scripts/defer-hydration.mjs` swaps Next.js's `<script defer>` tags for `scripts/boot.js` (published as `/_next/static/boot-<hash>.js`), which loads them in order once the browser reports its first contentful paint (3 s at most), with `<link rel=preload fetchpriority=low>` so they download meanwhile. The page shows at once; the effects switch on when React starts (`.gc-ready`). Until then the buttons have no handlers (several seconds on 2G, audit WEB-PERF-001), so `boot.js` holds a button tapped before `.gc-ready` (only the last one, at most 15 s old) and taps it again once React is ready; links are left alone, as they work without scripts. Text typed into the Contact form before then, which React empties when it starts, is given back to the form's onChange (as typing does), before an early Send is replayed. A script that fails to download is fetched again twice (after 2 s and 6 s). If the page is still not ready 10 s after every script has loaded, `boot.js` stops holding taps. Nothing on screen changes. The console is unchanged.
 
 - `npm run build` runs `next build --webpack` with `output: "export"`: it writes `dist/index.html`, `dist/console/index.html`, `dist/_next/` (scripts and chunks) and copies `public/` into `dist/`. The `GC_*` settings (environment first, then `.env`, then production defaults) are built into the scripts. `dist/` is committed, with `dist/BUILD-STAMP.md` recording the source fingerprint and settings it was built from (`conventions.md`, "Git").
 - **Webpack and the Pages Router on purpose:** their pages carry only external `<script src="/_next/…">` tags plus a JSON data block, so the production Content-Security-Policy works without `'unsafe-inline'`. The App Router and Turbopack add inline scripts that the CSP would block.

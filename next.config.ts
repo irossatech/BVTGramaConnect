@@ -12,6 +12,8 @@
 //   GC_DEV_API      server `npm run dev` forwards /api/ and /media/ to (.env.example: the live server; a red
 //                   "LIVE DATA" warning is printed when `npm run dev` starts against it, audit WEB-SEC-004)
 // The defaults are production's: the committed dist/ is what the server deploys (`npm run check-dist`).
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
@@ -57,6 +59,9 @@ export default function nextConfig(phase: string): NextConfig {
       // Production's APK unless set; GC_ANDROID_APK_URL= (empty) hides the link. Same rule in scripts/build-info.mjs.
       GC_ANDROID_APK_URL: process.env.GC_ANDROID_APK_URL ?? "/downloads/bvt-grama-connect.apk",
       GC_PLAY_STORE_URL: process.env.GC_PLAY_STORE_URL || "",
+      // The server lets browsers keep /assets/ for 30 days: this file changes under the same name, so its address carries a
+      // fingerprint of its content.
+      GC_ASSETS_V: createHash("sha256").update(readFileSync("public/assets/scenes.css")).digest("hex").slice(0, 8),
       GC_APP_STORE_URL: process.env.GC_APP_STORE_URL || "",
     },
   };

@@ -6,11 +6,11 @@ import type { ChangeEvent, MouseEvent } from "react";
 import { I } from "../shared/dc";
 import config from "../shared/config";
 import GCApi, { type SiteApiError } from "./api";
-import LOCALES, { type Lang, type Strings } from "./i18n";
+import LOCALES, { FAQS, FAQ_POINTS, type Lang, type Strings } from "./i18n";
 import { istDayMonth } from "./dates";
 import { isPage, pageFromSlug, pathOf, type Page } from "./routes";
 import { DELETE_PATH, copyText, friendCode, loginOk } from "./wallet";
-import { cream, greenText, ui } from "./ui/theme";
+import { CAT, blue, cream, greenText, orangeText, ink, radius, ui } from "./ui/theme";
 import Header from "./sections/Header";
 import Home from "./sections/Home";
 import HowItWorks from "./sections/HowItWorks";
@@ -22,7 +22,7 @@ import NotFound from "./sections/NotFound";
 import DeleteAccount from "./sections/DeleteAccount";
 import Footer from "./sections/Footer";
 
-type Category = "announce" | "schemes" | "news" | "updates";
+type Category = Exclude<keyof typeof CAT, "location">;
 
 /** A post in GET /public/showcase/. */
 interface ShowcasePost {
@@ -54,12 +54,36 @@ interface DeleteForm {
 }
 const EMPTY_DEL: DeleteForm = { step: 1, login: "", code: "", ok: false, busy: false, err: "", expired: false };
 
+/** Too many calls at once, refused by the web server before the API (429 without the API's own code and words). */
+const isBusy = (err: SiteApiError) => err.code === "http_429";
+
+/** The Android download is no use on these. */
+const isIPhone = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
 /** A refused deletion call, in words: the server's own (it answers in the page's language), or the page's for a
  *  switched-off wallet (404), a server error or no network. */
 function delMessage(err: SiteApiError, t: Strings): string {
   if (err.status === 404) return t.delOff;
+  if (isBusy(err)) return t.toastBusy;
   if (err.status === 0 || err.status >= 500) return t.toastFail;
   return err.message || t.toastFail;
+}
+
+/** The citizen wallet as the Super Admin has it now (GET /app-config/), for the points texts. */
+interface WalletInfo {
+  on: boolean;
+  /** Only some mandals have it so far. */
+  pilot: boolean;
+  you: number;
+  friend: number;
+}
+
+interface AppConfig {
+  languages?: { en?: boolean };
+  wallet_enabled?: boolean;
+  wallet_pilot_mandals?: number[];
+  referral_reward_points?: number;
+  welcome_bonus_points?: number;
 }
 
 interface ContactForm {
@@ -97,7 +121,6 @@ interface State {
   catNames: Partial<Record<Lang, Record<string, string>>>;
   lang: Lang;
   menuOpen: boolean;
-  w: number;
   faqOpen: number;
   form: ContactForm;
   sent: boolean;
@@ -107,21 +130,19 @@ interface State {
   toast: string | null;
   sending: boolean;
   scrolled: boolean;
+  /** The visitor has scrolled, touched or typed and the animations are in: the opening may fetch its other photos. */
+  live: boolean;
   /** The Super Admin switched English off (GET /app-config/): Telugu only, no language switch. */
   enOff: boolean;
+  /** Null until the server has answered: the points section then shows without amounts. */
+  wallet: WalletInfo | null;
   /** A friend's referral code from an invite link (?ref=, BVTGC-141), shown in the download panel; null for none. */
   friend: string | null;
   del: DeleteForm;
 }
 
-// Showcase category chip colours (labels: categories in the locale files); announce keeps the prototype's exact chip colours.
-const CAT: Record<Category, { bg: string; color: string }> = {
-  announce: { bg: "#e4f4df", color: "#1d7a33" },
-  schemes: { bg: "#fff0dc", color: "#9a4a08" },
-  news: { bg: "#e3f0fb", color: "#0D3B7A" },
-  updates: { bg: "#f1e6f7", color: "#6e3590" },
-};
-const isCategory = (x: string): x is Category => x in CAT;
+const CATEGORIES: readonly Category[] = ["announce", "schemes", "news", "updates"];
+const isCategory = (x: string): x is Category => (CATEGORIES as readonly string[]).includes(x);
 const EMPTY_FORM: ContactForm = { name: "", mobile: "", village: "", message: "" };
 const isFormField = (x: string): x is keyof ContactForm => x in EMPTY_FORM;
 /** Every contact field is required; the mobile is an Indian 10-digit number (starts 6-9). */
@@ -160,6 +181,9 @@ function saveLang(l: Lang) {
   }
 }
 
+// A new page opens at its top at once. The stylesheet's smooth scrolling is for links inside a page only.
+const toTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+
 /** The page the address names: /faq/ style, or an old #faq style link. */
 function pageFromUrl(): Page {
   const l = window.location;
@@ -184,7 +208,6 @@ export default class Site extends React.Component<Props, State> {
     catNames: {},
     lang: "te",
     menuOpen: false,
-    w: 1440,
     faqOpen: 0,
     form: EMPTY_FORM,
     sent: false,
@@ -193,20 +216,31 @@ export default class Site extends React.Component<Props, State> {
     toast: null,
     sending: false,
     scrolled: false,
+    live: false,
     enOff: false,
+    wallet: null,
     friend: null,
     del: EMPTY_DEL,
   };
 
   private el: HTMLDivElement | null = null;
-  private io: IntersectionObserver | null = null;
-  private ro: ResizeObserver | null = null;
   private raf = 0;
   private tt = 0;
+  private startMotion: ((root: HTMLElement) => () => void) | null = null;
+  private stopMotion: (() => void) | null = null;
+  private motionRaf = 0;
+  private dropMotionWait: () => void = () => {};
   private dead = false;
   /** Set when the visitor changes page (a link, Back or Forward): the next update moves focus to the new page's h1. */
   private focusPage = false;
   private readonly onNav = () => this.syncPage();
+  // The layout follows the width in CSS (ui/theme.ts rsp()). Only the open phone menu needs the script: it closes when
+  // the window gets wide enough for the page links (SitePage CSS: .gc-nav-phone). The width itself is not kept in the
+  // state: storing it drew the whole page a second time on every phone (28 Dec 2026).
+  private wide: MediaQueryList | null = null;
+  private readonly onWide = () => {
+    if (this.state.menuOpen) this.setState({ menuOpen: false });
+  };
   // The header floats once the page has scrolled (rAF-throttled).
   private readonly onScroll = () => {
     if (!this.raf)
@@ -227,9 +261,6 @@ export default class Site extends React.Component<Props, State> {
       }
     }
     if (p !== this.state.page) this.setState({ page: p });
-    // The layout itself follows the width in CSS (ui/theme.ts rsp()); the width here only drives the phone menu.
-    // window.innerWidth, like the CSS media queries, so both switch at the same 820 px.
-    if (Math.abs(window.innerWidth - this.state.w) > 2) this.setState({ w: window.innerWidth });
     const L = savedLang() ?? this.state.lang;
     if (L !== this.state.lang) this.setState({ lang: L });
     document.documentElement.lang = L;
@@ -243,26 +274,21 @@ export default class Site extends React.Component<Props, State> {
     // start-up one long block on a slow phone (audit WEB-PERF-102, 2026-11-23). Until "gc-ready" nothing is hidden.
     window.setTimeout(() => {
       if (this.dead) return;
-      // Mark what is already on screen as revealed before the reveal effect switches on, so nothing blinks.
-      this.reveal();
       document.documentElement.classList.add("gc-ready");
       this.scrollFx();
+      this.loadMotion();
     }, 0);
     window.addEventListener("scroll", this.onScroll, { passive: true });
     window.addEventListener("hashchange", this.onNav);
     window.addEventListener("popstate", this.onNav);
-    if (this.el && window.ResizeObserver) {
-      this.ro = new ResizeObserver(() => {
-        const w = window.innerWidth;
-        if (Math.abs(w - this.state.w) > 2) this.setState({ w });
-      });
-      this.ro.observe(this.el);
-    }
+    this.wide = window.matchMedia("(min-width: 1200px)");
+    this.wide.addEventListener("change", this.onWide);
   }
 
-  // After each update: reveal new sections, and keep the tab title in step with the page.
+  // After each update: keep the animations and the tab title in step with the page.
   componentDidUpdate(_: Props, prev: State) {
-    this.reveal();
+    // What moves has changed: another page or language, or the points section came or went.
+    if (prev.page !== this.state.page || prev.lang !== this.state.lang || prev.missing !== this.state.missing || prev.wallet !== this.state.wallet) this.playMotion();
     if (prev.page !== this.state.page || prev.lang !== this.state.lang) this.loadShowcase(this.state.lang);
     if (prev.page !== this.state.page || prev.missing !== this.state.missing)
       document.title = this.state.missing ? (this.props.notFoundTitle ?? "") : this.props.titles[this.state.page];
@@ -281,13 +307,46 @@ export default class Site extends React.Component<Props, State> {
 
   componentWillUnmount() {
     this.dead = true;
+    this.dropMotionWait();
+    this.stopMotion?.();
+    cancelAnimationFrame(this.motionRaf);
     cancelAnimationFrame(this.raf);
-    this.io?.disconnect();
-    this.ro?.disconnect();
+    this.wide?.removeEventListener("change", this.onWide);
     window.removeEventListener("scroll", this.onScroll);
     window.removeEventListener("hashchange", this.onNav);
     window.removeEventListener("popstate", this.onNav);
     clearTimeout(this.tt);
+  }
+
+  // The scroll animations (motion.ts) are an extra: a download of their own at the visitor's first scroll, touch, key or
+  // mouse move, so opening the page costs nothing on a budget phone, and none on a slow or metered connection. The page is complete without them, so a failed download needs no message.
+  private loadMotion() {
+    const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (net?.saveData || /2g/.test(net?.effectiveType ?? "")) return;
+    const signs = ["scroll", "touchstart", "pointermove", "keydown"] as const;
+    const load = () => {
+      this.dropMotionWait();
+      import("./motion")
+        .then((m) => {
+          this.startMotion = m.startMotion;
+          this.playMotion();
+          if (!this.dead) this.setState({ live: true });
+        })
+        .catch(() => {});
+    };
+    this.dropMotionWait = () => signs.forEach((x) => window.removeEventListener(x, load));
+    signs.forEach((x) => window.addEventListener(x, load, { passive: true }));
+  }
+
+  // In the next frame: a page change has scrolled to the top by then, so each position is measured where it will be.
+  private playMotion() {
+    if (!this.startMotion) return;
+    this.stopMotion?.();
+    this.stopMotion = null;
+    cancelAnimationFrame(this.motionRaf);
+    this.motionRaf = requestAnimationFrame(() => {
+      if (!this.dead && this.el && this.startMotion) this.stopMotion = this.startMotion(this.el);
+    });
   }
 
   private scrollFx() {
@@ -295,43 +354,14 @@ export default class Site extends React.Component<Props, State> {
     if (scrolled !== this.state.scrolled) this.setState({ scrolled });
   }
 
-  // Sections animate every time they enter the viewport, from below when scrolling down and from above when
-  // scrolling back up (CSS: .gc-reveal / .is-in and --from in SitePage.tsx).
-  private reveal() {
-    if (!this.el) return;
-    const els = this.el.querySelectorAll<HTMLElement>(".gc-reveal:not([data-watch])");
-    if (!els.length) return;
-    if (!window.IntersectionObserver) {
-      els.forEach((e) => e.classList.add("is-in"));
-      return;
-    }
-    const io = (this.io ??= new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          const t = e.target as HTMLElement;
-          if (e.isIntersecting) t.classList.add("is-in");
-          else {
-            t.style.setProperty("--from", e.boundingClientRect.top < 0 ? "-28px" : "28px");
-            t.classList.remove("is-in");
-          }
-        }),
-      { rootMargin: "0px 0px -8% 0px" },
-    ));
-    const h = window.innerHeight * 0.92;
-    els.forEach((e) => {
-      const r = e.getBoundingClientRect();
-      if (r.top < h && r.bottom > 0) e.classList.add("is-in");
-      e.setAttribute("data-watch", "");
-      io.observe(e);
-    });
-  }
-
   // The office details and store links are part of the website (locales/*.json, GC_*_STORE_URL), not fetched.
   private loadSite() {
     // No answer (not on the server yet) keeps both languages.
-    GCApi.get<{ languages?: { en?: boolean } }>("/app-config/")
+    GCApi.get<AppConfig | null>("/app-config/")
       .then((c) => {
-        if (this.dead || c?.languages?.en !== false) return;
+        if (this.dead || !c) return;
+        this.setState({ wallet: { on: c.wallet_enabled !== false, pilot: !!c.wallet_pilot_mandals?.length, you: c.referral_reward_points ?? 0, friend: c.welcome_bonus_points ?? 0 } });
+        if (c.languages?.en !== false) return;
         this.setState({ enOff: true });
         if (this.state.lang === "en") {
           this.setState({ lang: "te" });
@@ -377,14 +407,14 @@ export default class Site extends React.Component<Props, State> {
     if (p !== this.state.page || missing !== this.state.missing) {
       this.focusPage = true;
       this.setState({ page: p, missing, menuOpen: false });
-      window.scrollTo({ top: 0 });
+      toTop();
     }
   }
 
   // "Get the app" (header, and the Citizens card on Home): the Play Store when the app is there, else the Android APK
   // download on Android and computers, else a short message (iPhone, or no APK yet). It never scrolls the page.
   private getApp(t: Strings) {
-    const iPhone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const iPhone = isIPhone();
     if (config.playStoreUrl && !iPhone) window.open(config.playStoreUrl, "_blank", "noopener");
     else if (config.appStoreUrl && iPhone) window.open(config.appStoreUrl, "_blank", "noopener");
     else if (config.androidApkUrl && !iPhone) {
@@ -396,11 +426,6 @@ export default class Site extends React.Component<Props, State> {
       a.remove();
       this.toast(t.toastApk);
     } else this.toast(t.toastStore);
-  }
-
-  private openStore(url: string | undefined, t: Strings) {
-    if (url) window.open(url, "_blank", "noopener");
-    else this.toast(t.toastStore);
   }
 
   private send(f: ContactForm, L: Lang, t: Strings) {
@@ -419,8 +444,8 @@ export default class Site extends React.Component<Props, State> {
         if (this.dead) return;
         this.setState({ sending: false });
         if (err.status !== 400) {
-          // The server has no limit on contact messages (removed 2026-11-20), so every failure is "try again".
-          this.toast(t.toastFail);
+          // The API has no limit on contact messages (removed 2026-11-20), so every failure is "try again".
+          this.toast(isBusy(err) ? t.toastBusy : t.toastFail);
           return;
         }
         // The server names the fields it refused: mark those (the page's own messages) and go to the first one.
@@ -493,11 +518,13 @@ export default class Site extends React.Component<Props, State> {
     }
     this.focusPage = true;
     this.setState({ page: p, missing: false, menuOpen: false });
-    this.el?.closest('[style*="overflow"]')?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
+    this.el?.closest('[style*="overflow"]')?.scrollTo({ top: 0, behavior: "instant" });
+    toTop();
   }
 
-  private toast(text: string, ms = 2600) {
+  // Longer messages stay longer: about 70 ms a letter, 3 s at least.
+  private toast(text: string) {
+    const ms = Math.max(3000, text.length * 70);
     this.setState({ toast: text });
     clearTimeout(this.tt);
     this.tt = window.setTimeout(() => this.setState({ toast: null }), ms);
@@ -510,8 +537,9 @@ export default class Site extends React.Component<Props, State> {
       t = loc.ui;
     // Texts looked up by a built key ("f1" + "d").
     const tx: Readonly<Record<string, string>> = t;
-    const mobile = s.w < 820;
     const pg: Partial<Record<Page, true>> = s.missing ? {} : { [s.page]: true };
+    // The home page's header lies on the opening photo, in white, until the page scrolls or the menu opens.
+    const over = s.page === "home" && !s.missing && !s.scrolled && !s.menuOpen;
     const navItems = (
       [
         ["home", "nav_home"],
@@ -522,74 +550,80 @@ export default class Site extends React.Component<Props, State> {
       ] as const
     ).map(([k, lk]) => {
       const on = !s.missing && s.page === k;
-      return { label: t[lk], on, bg: on ? "#e3f0fb" : "transparent", color: on ? "#0D3B7A" : "#17212e", href: pathOf(k), link: this.link(k) };
+      return { label: t[lk], on, bg: !on ? "transparent" : over ? "rgba(255,255,255,.18)" : "#e3f0fb", color: over ? "#fff" : on ? blue : "#17212e", href: pathOf(k), link: this.link(k) };
     });
-    const icons: Record<Category | "location", string> = {
-      announce: "/assets/icon-announce.webp",
-      schemes: "/assets/icon-schemes.webp",
-      news: "/assets/icon-news.webp",
-      updates: "/assets/icon-updates.webp",
-      location: "/assets/icon-location.webp",
-    };
     const features = (
       [
         ["announce", "f1"],
         ["schemes", "f2"],
         ["news", "f3"],
         ["updates", "f4"],
-        ["location", "f5"],
       ] as const
-    ).map(([i, k]) => ({ icon: icons[i], title: t[k], desc: tx[k + "d"] }));
-    const steps = (
-      [
-        ["s1", "#fff0dc", "#E9791E"],
-        ["s2", "#e3f0fb", "#0D3B7A"],
-        ["s3", "#e4f4df", "#1F8A3B"],
-      ] as const
-    ).map(([k, bg, dot], i) => ({ n: i + 1, title: t[k], desc: tx[k + "d"], bg, dot }));
+    ).map(([cat, k]) => ({ cat, title: t[k], desc: tx[k + "d"] }));
+    // In the order the news goes. No `href`: the button downloads the app.
+    const forOfficials = { href: pathOf("officials"), link: this.link("officials") };
     const audiences = [
-      { k: "a1", bg: "#e4f4df", border: "#cfe9c7", accent: "#1F8A3B", go: () => this.getApp(t) },
-      { k: "a2", bg: "#fff0dc", border: "#f6ddb8", accent: "#E9791E", go: () => this.go("officials") },
-      { k: "a3", bg: "#e3f0fb", border: "#c9dff5", accent: "#0D3B7A", go: () => this.go("officials") },
-    ].map((a) => ({ kicker: tx[a.k + "k"], title: tx[a.k + "t"], desc: tx[a.k + "d"], cta: tx[a.k + "c"], bg: a.bg, border: a.border, accent: a.accent, go: a.go }));
+      { k: "a2", ...forOfficials },
+      { k: "a3", ...forOfficials },
+      { k: "a1", href: undefined, link: undefined },
+    ].map(({ k, ...a }) => ({ ...a, kicker: tx[k + "k"], title: tx[k + "t"], desc: tx[k + "d"], cta: tx[k + "c"] }));
     const levels = (
       [
-        // [key, letter, circle colour, name colour]: the name is small text on cream, so the teal and green are a
-        // shade darker there to reach WCAG AA's 4.5:1 (audit WEB-A11Y-101, 2026-11-23).
-        ["l1", "S", "#0A2550", "#0A2550"],
-        ["l2", "D", "#0D3B7A", "#0D3B7A"],
-        ["l3", "M", "#07818e", "#077c88"],
-        ["l4", "V", "#1F8A3B", greenText],
+        // [key, colour]: also small text on cream, so the teal and green are the shades that reach WCAG AA's
+        // 4.5:1 there (audit WEB-A11Y-101, 2026-11-23).
+        ["l1", ink],
+        ["l2", blue],
+        ["l3", CAT.location.color],
+        ["l4", greenText],
+        ["l5", orangeText],
       ] as const
-    ).map(([k, short, bg, text], i) => ({ name: t[k], example: tx[k + "e"], role: tx[k + "r"], desc: tx[k + "d"], short, bg, text, indent: mobile ? "0" : i * 36 + "px" }));
-    // How it works and Contact: the explainer rows under each page's main content.
+    ).map(([k, color]) => ({ name: t[k], role: tx[k + "r"], desc: tx[k + "d"], color }));
+    // How it works: a post's path. Contact: the topics to pick from.
     const howDetails = [1, 2, 3, 4, 5].map((n) => ({ title: tx["hw" + n], desc: tx["hw" + n + "d"] }));
     const contactHelp = [1, 2, 3, 4, 5].map((n) => ({ title: tx["ct" + n], desc: tx["ct" + n + "d"] }));
-    const offCards = (["o1", "o2", "o3"] as const).map((k) => ({ title: t[k], items: ["a", "b", "c"].map((x) => ({ text: tx[k + x] })) }));
-    // Newer mobile-app features (citizen side), shown in "A day in the village". Icons are simple line drawings.
+    // The wallet's words go while the Super Admin has it switched off.
+    const walletOn = s.wallet?.on !== false;
+    const offCards = (
+      [
+        ["o1", "abcd"],
+        ["o2", "abc"],
+        ["o4", walletOn ? "abc" : "ab"],
+        ["o3", "abc"],
+      ] as const
+    ).map(([k, items]) => ({ title: t[k], items: [...items].map((x) => ({ text: tx[k + x] })) }));
+    const points = walletOn
+      ? {
+          pilot: !!s.wallet?.pilot,
+          amounts: [
+            { n: s.wallet?.you ?? 0, label: t.ptYou },
+            { n: s.wallet?.friend ?? 0, label: t.ptFriend },
+          ].filter((a) => a.n > 0),
+          steps: [1, 2, 3].map((n) => ({ title: tx["pt" + n], desc: tx["pt" + n + "d"] })),
+        }
+      : null;
+    // Newer mobile-app features (citizen side), shown in "A day in the village".
     const appFeatures = (
       [
-        ["x1", "#e3f0fb", "#0D3B7A", "M9 12h6M9 16h4M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 8h6"],
-        ["x2", "#e4f4df", "#1F8A3B", "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.8 2z"],
-        ["x3", "#fff0dc", "#E9791E", "M10 8.5v7l6-3.5-6-3.5zM5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"],
-        ["x4", "#f1e6f7", "#6e3590", "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"],
-        ["x5", "#fde8e6", "#b3261e", "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 14v3"],
-        ["x6", "#e3f0fb", "#0D3B7A", "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"],
+        ["x1", "description"],
+        ["x2", "call"],
+        ["x3", "play_circle"],
+        ["x4", "volume_up"],
+        ["x6", "bookmark"],
+        ["x7", "photo_camera"],
       ] as const
-    ).map(([k, bg, color, icon]) => ({ title: t[k], desc: tx[k + "d"], bg, color, icon }));
-    const faqs = [1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => {
+    ).map(([k, icon]) => ({ title: t[k], icon }));
+    const faqs = FAQS.filter((n) => walletOn || n !== FAQ_POINTS).map((n, i) => {
       const open = s.faqOpen === i;
       return {
         q: tx["q" + n],
         a: tx["ans" + n],
         open,
-        iconBg: open ? "#0D3B7A" : "#eef2f6",
-        iconColor: open ? "#fff" : "#0A2550",
         rot: open ? "rotate(45deg)" : "none",
         toggle: () => this.setState({ faqOpen: open ? -1 : i }),
       };
     });
-    // Hero ticker: the newest published posts (showcase API); without data, three sample notices.
+    // Hero ticker: the newest published posts (showcase API); until they arrive, or without any, what the app brings
+    // (the feature lines below it). Never made-up notices: this strip is read as news.
     const card = (p: ShowcasePost): FeedItem => {
       const k = isCategory(p.category) ? p.category : "updates";
       // On the English page a Telugu post shows its English title when there is one.
@@ -600,7 +634,7 @@ export default class Site extends React.Component<Props, State> {
       return { chip, title: tr || p.title, lang, meta: [day(p.published_at, L), p.area?.name].filter(Boolean).join(" · ") };
     };
     const sc = s.showcase[L];
-    const feed = (sc?.featured ? [sc.featured, ...(sc.items || [])].slice(0, 3) : (loc.sample as ShowcasePost[])).map(card);
+    const feed = (sc?.featured ? [sc.featured, ...(sc.items || [])].slice(0, 3).map(card) : features.map((x): FeedItem => ({ chip: x.title, title: x.desc, meta: "" })));
     const f = s.form;
     const addr = loc.office.address.split("\n");
     const contact = {
@@ -613,10 +647,25 @@ export default class Site extends React.Component<Props, State> {
       hours: t.hours,
       email: loc.office.email,
     };
-    // Hero: the words that take turns every few seconds (ui/parts.tsx RotatingWord), and the brand line around the photo.
-    const words = (["announce", "schemes", "news", "updates"] as const).map((k) => ({ text: loc.words[k], color: CAT[k].color, icon: icons[k] }));
+    // Hero: the words that take turns every few seconds (ui/parts.tsx RotatingWord), each in its category's colour.
+    const words = CATEGORIES.map((cat) => ({ cat, text: loc.words[cat] }));
     const legalPage = !s.missing && (s.page === "privacy" || s.page === "terms") ? s.page : null;
     const fill = (x: string) => x.replace("{email}", contact.email).replace("{phone}", contact.phone).replace("{delete}", (config.siteUrl || "") + DELETE_PATH);
+    const stores = [
+      { icon: "play" as const, href: config.playStoreUrl, pre: t.playPre, name: t.playName },
+      { icon: "apple" as const, href: config.appStoreUrl, pre: t.appPre, name: t.appName },
+    ];
+    const soon = stores.filter((x) => !x.href).map((x) => x.name).join(" & ");
+    const submitForm = () => {
+      const errs = formErrs(f);
+      const wrong = Object.keys(errs);
+      if (wrong.length) {
+        this.setState({ errs, formError: false });
+        this.el?.querySelector<HTMLElement>(wrong.map((n) => `[name=${n}]`).join())?.focus(); // the first one on the page
+        return;
+      }
+      this.send(f, L, t);
+    };
     return {
       page: s.page,
       te: L === "te",
@@ -626,14 +675,18 @@ export default class Site extends React.Component<Props, State> {
         items: loc.day.moments.map(({ feature, time, story }) => ({ ...appFeatures[feature], time, story })),
       },
       words,
-      ringText: t.ring,
       scrolled: s.scrolled,
+      live: s.live,
+      photos: loc.photos,
+      story: loc.story,
+      over,
+      // "Latest news" only while the ticker shows posts; without any it lists what the app brings.
+      tickerLabel: sc?.featured ? t.tickerLabel : t.tickerApp,
       rootRef: (el: HTMLDivElement | null) => {
         this.el = el;
       },
       headLh: L === "te" ? "1.4" : "1.15",
-      menuOpen: mobile && s.menuOpen,
-      menuIcon: s.menuOpen ? "M18 6L6 18M6 6l12 12" : "M4 7h16M4 12h16M4 17h16",
+      menuOpen: s.menuOpen,
       t,
       pg,
       navItems,
@@ -647,8 +700,8 @@ export default class Site extends React.Component<Props, State> {
       missing: s.missing,
       homeHref: pathOf("home"),
       homeLink: this.link("home"),
-      // …and the site's other main pages, as quick links (How it works, For officials, FAQ, Contact).
-      nfLinks: navItems.slice(1),
+      // …and the site's other main pages, each with what it is for (How it works, For officials, FAQ, Contact).
+      nfLinks: navItems.slice(1).map((x, i) => ({ ...x, desc: [t.nfHow, t.nfOfficials, t.nfFaq, t.nfContact][i] })),
       // "Skip to main content", the first thing Tab reaches: focus goes to the page's content, past the header.
       skipToMain: (e: MouseEvent<HTMLAnchorElement>) => {
         const main = this.el?.querySelector<HTMLElement>("main");
@@ -667,15 +720,14 @@ export default class Site extends React.Component<Props, State> {
         this.loadShowcase(nl);
       },
       toggleMenu: () => this.setState((st) => ({ menuOpen: !st.menuOpen })),
-      goHome: () => this.go("home"),
-      goHow: () => this.go("how"),
-      goContact: () => this.go("contact"),
+      howHref: pathOf("how"),
+      howLink: this.link("how"),
+      contactHref: pathOf("contact"),
+      contactLink: this.link("contact"),
       getAppClick: () => {
         this.setState({ menuOpen: false });
         this.getApp(t);
       },
-      goPrivacy: () => this.go("privacy"),
-      goTerms: () => this.go("terms"),
       legal: legalPage
         ? {
             title: loc.legal[legalPage].title,
@@ -717,19 +769,23 @@ export default class Site extends React.Component<Props, State> {
         // nothing works the visitor is told to copy the code by hand, never left with no answer (BVTGC-163).
         void copyText(code, navigator, document).then((ok) => this.toast(ok ? t.refCopied : t.refCopyManual));
       },
-      playClick: () => this.openStore(config.playStoreUrl, t),
-      appClick: () => this.openStore(config.appStoreUrl, t),
-      // No app in a store yet: each button says so in large text until the server has its store link.
+      // Getting the app (ui/parts.tsx StoreButtons): the Android download is the main button until Google Play has the
+      // app; a store gets its button once it has a link, and is named under "Coming soon" until then.
       apkUrl: config.androidApkUrl,
-      apkLabel: t.apkLabel,
-      playLabel: config.playStoreUrl ? [t.playPre, t.playName] as const : [t.playName, t.comingSoon] as const,
-      appLabel: config.appStoreUrl ? [t.appPre, t.appName] as const : [t.appName, t.comingSoon] as const,
+      apkMain: !!config.androidApkUrl && !config.playStoreUrl,
+      apkClick: (e: MouseEvent<HTMLAnchorElement>) => {
+        const iPhone = isIPhone();
+        if (iPhone) e.preventDefault();
+        this.toast(iPhone ? t.toastStore : t.toastApk);
+      },
+      stores: stores.filter((x) => x.href),
+      storesSoon: soon ? t.comingSoon + ": " + soon : "",
       contact,
       features,
-      steps,
       audiences,
       levels,
       offCards,
+      points,
       howDetails,
       contactHelp,
       faqs,
@@ -740,15 +796,10 @@ export default class Site extends React.Component<Props, State> {
         if (!isFormField(name)) return;
         this.setState((st) => ({ form: { ...st.form, [name]: name === "mobile" ? value.replace(/\D/g, "").slice(0, 10) : value }, formError: false, errs: { ...st.errs, [name]: false } }));
       },
-      submitForm: () => {
-        const errs = formErrs(f);
-        const first = Object.keys(errs)[0];
-        if (first) {
-          this.setState({ errs, formError: false });
-          this.el?.querySelector<HTMLElement>(`[name=${first}]`)?.focus();
-          return;
-        }
-        this.send(f, L, t);
+      submitForm,
+      // Enter (the keyboard's Go key) in a one-line field sends, as in any form.
+      onFieldKey: (e: { key: string }) => {
+        if (e.key === "Enter") submitForm();
       },
       resetForm: () => this.setState({ sent: false, form: EMPTY_FORM, errs: {} }),
       sent: s.sent,
@@ -763,7 +814,7 @@ export default class Site extends React.Component<Props, State> {
 
   render() {
     const v = this.renderVals();
-    const { ink, fs } = ui(v);
+    const { fs } = ui(v);
     return (
       <div ref={v.rootRef} className="gc-site" data-screen-label={v.page} style={{width: "100%", maxWidth: "100%", margin: "0 auto", minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative", overflowX: "clip", background: cream, color: "#17212e", fontFamily: "'Nunito Sans','Telugu UI','Telugu UI Local',sans-serif"}}>
         <a className="gc-skip" href="#main" onClick={v.skipToMain}>{I(v.t?.skipLink)}</a>
@@ -779,7 +830,7 @@ export default class Site extends React.Component<Props, State> {
           {v.missing ? <NotFound v={v} /> : null}
         </main>
         <Footer v={v} />
-        {v.toast?.show ? <div role="status" style={{position: "fixed", left: "50%", bottom: "28px", transform: "translateX(-50%)", background: ink, color: "#fff", padding: "12px 20px", borderRadius: "999px", fontSize: fs.base, fontWeight: "700", boxShadow: "0 8px 24px rgba(0,64,126,.3)", zIndex: "50", animation: "mk-fade .2s ease-out", maxWidth: "calc(100vw - 32px)", textAlign: "center"}}>{I(v.toast?.text)}</div> : null}
+        {v.toast?.show ? <div role="status" style={{position: "fixed", left: "50%", bottom: "calc(24px + env(safe-area-inset-bottom))", transform: "translateX(-50%)", background: ink, color: "#fff", padding: "14px 20px", borderRadius: radius.md, width: "max-content", boxSizing: "border-box", fontSize: fs.base, lineHeight: "1.45", fontWeight: "700", boxShadow: "0 8px 24px rgba(0,64,126,.3)", zIndex: "50", animation: "mk-fade .2s ease-out", maxWidth: "calc(100vw - 32px)", textAlign: "center"}}>{I(v.toast?.text)}</div> : null}
       </div>
     );
   }

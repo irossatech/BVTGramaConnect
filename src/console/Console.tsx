@@ -10,7 +10,7 @@ import ImportProgressPanel from "./panels/ImportProgress";
 import Toasts from "./panels/Toasts";
 import type { ConsoleHost } from "./logic/host";
 import { contactPanelView, contactsView, loadContacts } from "./logic/messages";
-import { loadWallet, myWalletView, walletDialogView, walletPanelView, walletView } from "./logic/wallet";
+import { loadCitizens, loadWallet, myWalletView, walletDialogView, walletPanelView, walletView } from "./logic/wallet";
 import { TREE_INITIAL, loadTree } from "./logic/referralTree";
 import { loadRequests, requestPanelView, requestsView } from "./logic/requests";
 import { adFormView, adsView, loadAds } from "./logic/ads";
@@ -25,7 +25,9 @@ import { loadUsers, userPanelView, usersView } from "./logic/users";
 import { loadPosts, postPanelView, postsView } from "./logic/posts";
 import { closeCompose, composeDirty, composeView, confirmDiscard } from "./logic/compose";
 import { loadNotifs, notificationsView } from "./logic/notifications";
-import { dashboardView, loadDash } from "./logic/dashboard";
+import { dashboardView, loadAttn, loadDash } from "./logic/dashboard";
+import { idleFor, noteActivity } from "./idle";
+import { reloadOnce } from "./reloadOnce";
 import type { Area, GeoState, GeoVillage,
   LoginResponse, Me,
 } from "./types";
@@ -35,17 +37,17 @@ import type { Props, PageKey, NavKey, FieldChange, Timer, AreaOption, ModalSpec,
 export type { SelView } from "./model";
 
 // The signed-in screens load after sign-in (WEB-PERF-003): see AppShell.tsx.
-const AppShell = React.lazy(() => import("./AppShell"));
+const AppShell = React.lazy(() => reloadOnce(() => import("./AppShell")));
 
 export type View = ReturnType<Component["renderVals"]>;
 
 export default class Component extends React.Component<Props, State> {
-  private static readonly ICON: Readonly<Record<NavKey, string>> = {referrals:'M12 3v5M12 8H6v4M12 8h6v4M4 12h4v4H4zM16 12h4v4h-4zM10 4h4v4h-4zM6 16v2M18 16v2',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',bills:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',ads:'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 15l5-5 4 4 3-3 8 8M15.5 9.5h.01',requests:'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',contact:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',numbers:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',dashboard:'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',geography:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',users:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',posts:'M4 4h13a3 3 0 0 1 3 3v12H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm3 4h6M7 12h6M7 16h4M16 8h1M16 12h1',reports:'M3 20h18M6 17V10M11 17V4M16 17v-7M21 17v-4',audit:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8h6m-6 4h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L4.7 11a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z'};
+  private static readonly ICON: Readonly<Record<NavKey, string>> = {citizens:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',referrals:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM5 16v-4h14v4M12 8v4',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',bills:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',ads:'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 15l5-5 4 4 3-3 8 8M15.5 9.5h.01',requests:'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',contact:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',numbers:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',dashboard:'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',geography:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',users:'M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5.5L12 2.5l8 3zM12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5zM7.2 18.6a5 5 0 0 1 9.6 0',posts:'M4 4h13a3 3 0 0 1 3 3v12H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm3 4h6M7 12h6M7 16h4M16 8h1M16 12h1',reports:'M3 20h18M6 17V10M11 17V4M16 17v-7M21 17v-4',audit:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8h6m-6 4h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L4.7 11a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z'};
   private static readonly LEVEL_OF_ROLE = LEVEL_OF_ROLE;
-  private static readonly PAGES: readonly PageKey[] = ['dashboard','geography','users','posts','requests','bills','ads','reports','audit','contact','numbers','settings','wallet','referrals'];
+  private static readonly PAGES: readonly PageKey[] = ['dashboard','geography','users','posts','requests','bills','ads','reports','audit','contact','numbers','settings','wallet','referrals','citizens'];
   // A page shows when the user has any one of these permissions (BackEnd apps/accounts/role_matrix.py).
   // Citizens & wallet (BVTGC-139): any of the Super Admin's wallet permissions (BackEnd role_matrix; today the Super Admin only).
-  private static readonly NAV_PERM: Readonly<Record<NavKey, readonly string[]>> = {referrals:['wallet.view_wallets'],wallet:['accounts.manage_citizen_accounts','wallet.review_referrals','wallet.view_wallets'],bills:['bills.manage_bills'],services:['service_requests.manage_services'],dashboard:['web_admin.view_dashboard'],geography:['geography.manage_master_data'],users:['accounts.manage_district_admin','accounts.manage_mandal_admin','accounts.manage_village_admin','accounts.manage_panchayat_member','accounts.manage_distributor'],posts:['posts.view_review_queue'],reports:['web_admin.view_reports'],audit:['audit.view_audit_log'],contact:['web_public.manage_contact_messages'],requests:['service_requests.view_service_requests','service_requests.manage_services'],ads:['ads.manage_ad'],numbers:['contacts.manage_contact'],settings:['posts.manage_settings','posts.manage_categories','notifications.manage_templates']};
+  private static readonly NAV_PERM: Readonly<Record<NavKey, readonly string[]>> = {citizens:['accounts.manage_citizen_accounts'],referrals:['wallet.view_wallets'],wallet:['wallet.review_referrals','wallet.view_wallets'],bills:['bills.manage_bills'],services:['service_requests.manage_services'],dashboard:['web_admin.view_dashboard'],geography:['geography.manage_master_data'],users:['accounts.manage_district_admin','accounts.manage_mandal_admin','accounts.manage_village_admin','accounts.manage_panchayat_member','accounts.manage_distributor'],posts:['posts.view_review_queue'],reports:['web_admin.view_reports'],audit:['audit.view_audit_log'],contact:['web_public.manage_contact_messages'],requests:['service_requests.view_service_requests','service_requests.manage_services'],ads:['ads.manage_ad'],numbers:['contacts.manage_contact'],settings:['posts.manage_settings','posts.manage_categories','notifications.manage_templates']};
   private static readonly CONSOLE_PERM = 'web_admin.access_web_console';
   private static readonly LOGIN_ERR: Readonly<Record<string, string>> = {invalid_credentials:'Wrong username or password.',not_console_user:'This console is for Super Admins only. Use the mobile app.',account_blocked:'This account is blocked. Contact your administrator.'};
 
@@ -70,16 +72,16 @@ export default class Component extends React.Component<Props, State> {
     rq: null, cm: null, rqAssignees: [], uf: {role: '', district: '', status: '', q: ''},
     posts: [], postCount: 0, postPage: 1, postPages: 1, postsLoading: false, statusCounts: {}, pendingCount: 0, pf: {district: '', cat: '', source: ''}, statusTab: 'Pending',
     numSel: [], adSel: [], adTab: 'all', postSel: [], userSel: [], blockedPosts: [], blockReasons: {}, citizensServer: null, citizenPosts: [], citizenBlocks: [], bulk: '', cf: null,
-    panel: null, panelPost: null, panelHistory: [], panelUser: null, panelUserPosts: [], drawerOpen: false, nu: {...EMPTY_NU},
+    panel: null, panelPost: null, panelHistory: [], panelUser: null, panelUserPosts: [], panelUserWallet: undefined, drawerOpen: false, nu: {...EMPTY_NU},
     audit: [], auditCount: 0, auditOpen: null, auditPage: 1, auditPages: 1, auditQ: '', auditType: '', auditFrom: '', auditTo: '', distQ: '', auditLoading: false,
     contacts: [], contactCount: 0, contactCounts: {}, contactPage: 1, contactPages: 1, contactQ: '', contactFilter: 'new', contactLoading: false,
-    waTab: 'accounts', waTree: TREE_INITIAL, waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false, waQ: '', waStatus: '', waVillage: '', waPilot: [],
-    waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waBalance: null, waDlg: null, myWa: null,
-    waOff: [], waOffCount: 0, waOffPage: 1, waOffPages: 1, waOffLoading: false, waOffQ: '', waOffShow: '', waRefType: '',
+    waTab: 'referrals', waTree: TREE_INITIAL, waAccounts: [], waCount: 0, waPage: 1, waPages: 1, waLoading: false, waQ: '', waStatus: '', waVillage: '', waPilot: [],
+    waOpen: null, waHistory: [], waHistoryCount: 0, waHistoryLoading: false, waHistoryFailed: false, waRefsOf: null, waRefIndex: null, waBalance: null, waDlg: null, myWa: null,
+    waRefType: '',
     waRefs: [], waRefCount: 0, waRefPage: 1, waRefPages: 1, waRefLoading: false, waRefQ: '', waRefStatus: 'CONFIRMED', waRefCounts: {}, waSum: {},
-    waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
-    nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', ctypes: [], ctypesAdmin: [], nf: null, tf: null,
-    dash: null, dashPeople: null, dashAttn: {}, repDays: 30, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, repMore: {top: {}, topType: 'official', hidden: []}, categories: [],
+    waEntries: [], waEntCount: 0, waEntPage: 1, waEntPages: 1, waEntLoading: false, waEntAccount: null, waEntKind: '', waEntStatus: '', waEntFrom: '', waEntTo: '',
+    nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', numRecheck: false, ctypes: [], ctypesAdmin: [], nf: null, tf: null,
+    dash: null, dashPeople: null, dashAttn: {}, walletRep: {}, repDays: 30, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, repMore: {top: {}, topType: 'official', hidden: []}, categories: [],
     settings: {escalation: 24, citizenPerDay: 5, srPerDay: 10, adsLimit: 0, adViewSecs: 3, adViewMin: 1, adViewMax: 60, langs: {te: true, en: true}, templates: [],
       wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, perMonth: 30, perPhone: 3, officialPerMonth: null, officialMultiplier: null, stayOn: true, staySteps: [7, 15, 30, 60, 90, 180].map((days, i) => ({days, points: 20 * 2 ** (i + 1)})), stayMult: '2', stayMax: 2000, stayAdd: '', staySum: null}, walletErr: {}, walletPick: ''},
     modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null, loadFailed: {}, authBusy: false,
@@ -87,11 +89,8 @@ export default class Component extends React.Component<Props, State> {
 
   state: State = {...Component.INITIAL};
 
-  /** When the user last pressed a key, clicked, scrolled or moved the pointer. */
-  private lastActive = Date.now();
-  private readonly onActivity = (): void => {
-    this.lastActive = Date.now();
-  };
+  /** The user pressed a key, clicked, scrolled or moved the pointer (idle.ts: counted across this browser's tabs). */
+  private readonly onActivity = (): void => noteActivity();
   private readonly onVisible = (): void => {
     if (document.visibilityState === 'visible') this.checkIdle();
   };
@@ -150,6 +149,7 @@ export default class Component extends React.Component<Props, State> {
     },
     areaOptions: (role) => c.areaOptions(role),
     navOk: (key) => c.navOk(key),
+    goPage: (p, pre) => (pre ? c.setState(pre as Pick<State, keyof State>, () => c.goPage(p)) : c.goPage(p)),
     suggestTe: (form, english) => c.suggestTe(form, english),
     later: (key, run, ms) => {
       clearTimeout(c.timers[key]);
@@ -158,6 +158,7 @@ export default class Component extends React.Component<Props, State> {
     loadGeo: () => c.loadGeo(),
     loadVillages: (mandalId) => c.loadVillages(mandalId),
     loadAllVillages: () => c.loadAllVillages(),
+    loadVillageOf: (villageId) => c.loadVillageOf(villageId),
     toggleSel: (key, id) => c.toggleSel(key, id),
     selView: (key, ids, options) => c.selView(key, ids, options),
     copy: (text, failText) => c.copyText(text, failText),
@@ -176,7 +177,8 @@ export default class Component extends React.Component<Props, State> {
       e.preventDefault();
       return;
     }
-    const close = s.notifOpen ? () => this.setState({notifOpen: false})
+    const close = s.navOpen ? () => this.setState({navOpen: false})
+      : s.notifOpen ? () => this.setState({notifOpen: false})
       : s.menuOpen ? () => this.setState({menuOpen: false})
       : s.modal ? () => this.closeModal()
       : form === 'cf' ? () => closeCompose(this.host)  // asks first when something was written (#18)
@@ -323,11 +325,11 @@ export default class Component extends React.Component<Props, State> {
     return () => this.seq[key] === n;
   }
 
-  // No key press, click, scroll or pointer move for IDLE_MS while signed in: end the session on the server too.
+  // No key press, click, scroll or pointer move in any tab for IDLE_MS while signed in: end the session on the server too.
   private checkIdle() {
     const s = this.state;
     if (s.screen !== 'app' && s.screen !== 'change_password' && s.screen !== 'contact') return false;
-    if (Date.now() - this.lastActive < this.idleMs()) return false;
+    if (idleFor() < this.idleMs()) return false;
     // The session ends on the server either way; a half-written New post is named, so it is not lost unnoticed (#18).
     const lost = composeDirty(s.cf);
     this.api.logout();
@@ -338,7 +340,8 @@ export default class Component extends React.Component<Props, State> {
 
   private toast(text: string, dot?: string) {
     const id = Date.now() + Math.random();
-    this.setState((s) => ({toasts: [...s.toasts, {id, text, dot: dot || '#6cc04a'}]}));
+    // The same words twice at once (a double click) say nothing more: shown once.
+    this.setState((s) => (s.toasts.some((t) => t.text === text) ? null : {toasts: [...s.toasts, {id, text, dot: dot || '#6cc04a'}]}));
     // A red error stays 6 s, long enough to read; every other toast 2.6 s.
     const ms = dot === '#b3261e' ? 6000 : 2600;
     this.toastTimers.push(setTimeout(() => this.setState((s) => ({toasts: s.toasts.filter((t) => t.id !== id)})), ms));
@@ -542,10 +545,11 @@ export default class Component extends React.Component<Props, State> {
     this.setState({me, screen: 'app', page, svcView: cat ? 'catalog' : 'requests', password: '', cpCurrent: '', cpNext: '', cpVoluntary: false, showPw: {}}, () => {
       loadCategories(this.host);
       this.loadPage(page);
+      if (page !== 'dashboard') loadAttn(this.host); // the sidebar's Services and Contact messages badges (the Dashboard loads them itself)
     });
     this.loadGeo();
     loadNotifs(this.host);
-    this.lastActive = Date.now();
+    noteActivity();
     clearInterval(this.notifTimer);
     this.notifTimer = setInterval(() => {
       // An unattended console signs out after IDLE_MS; the poll itself must not keep it signed in.
@@ -808,8 +812,8 @@ export default class Component extends React.Component<Props, State> {
   private logout(leave?: boolean) {
     this.api.logout().then((out) => {
       if (!out) {
-        // Not reached: the session cookie still works, so the next person to open the console would be signed in.
-        this.toast('Could not sign out: no connection. Try again.', '#b3261e');
+        // Not confirmed: the session cookie still works, so the next person to open the console would be signed in.
+        this.toast('Could not sign out. You are still signed in. Check the connection and try again.', '#b3261e');
         return;
       }
       if (leave) {
@@ -830,6 +834,7 @@ export default class Component extends React.Component<Props, State> {
     if (p === 'contact') loadContacts(this.host, 1);
     if (p === 'wallet') loadWallet(this.host);
     if (p === 'referrals') loadTree(this.host);
+    if (p === 'citizens') loadCitizens(this.host);
     if (p === 'ads') loadAds(this.host);
     if (p === 'bills') loadServices(this.host, true);
     if (p === 'requests') {
@@ -911,6 +916,13 @@ export default class Component extends React.Component<Props, State> {
     });
     this.villageLoads.set(id, load);
     return load;
+  }
+
+  /** One village known only by its id (editing its number or banner): the server names its mandal, and only that
+   *  mandal's villages load, not the whole state's. A switched-off village is not on that list (404): then all of them. */
+  private loadVillageOf(villageId: number): Promise<void> {
+    if (this.state.geo.some((d) => d.mandals.some((m) => m.villages.some((v) => v.id === villageId)))) return Promise.resolve();
+    return this.api.get<{mandal: {id: number}}>('/geo/villages/' + villageId + '/').then((v) => this.loadVillages(v.mandal.id), () => this.loadAllVillages());
   }
 
   private loadAllVillages(): Promise<void> {
@@ -1052,18 +1064,21 @@ export default class Component extends React.Component<Props, State> {
     const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password' || s.screen === 'contact', login: s.screen === 'login', changePassword: s.screen === 'change_password', contact: s.screen === 'contact', app: s.screen === 'app'};
     const pg: Partial<Record<PageKey, boolean>> = {};
     pg[s.page] = true;
-    const titles: Readonly<Record<NavKey, string>> = {referrals: 'Referral tree', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography · Master Data', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
-    const pendingN = s.pendingCount;
+    const titles: Readonly<Record<NavKey, string>> = {citizens: 'Citizens', referrals: 'Referral tree', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
+    // Badges: what waits on someone. Posts: pending; Services: new requests; Contact messages: new messages.
+    const badge: Partial<Record<PageKey, number>> = {posts: s.pendingCount, requests: s.dashAttn.requests || 0, contact: s.dashAttn.messages || 0};
     const navItems = C.PAGES.filter((k) => this.navOk(k)).map((k) => {
       const on = s.page === k;
-            return {label: k === 'posts' ? 'Posts' : titles[k].split(' ·')[0], d: C.ICON[k], color: on ? '#fff' : 'rgba(255,255,255,.78)', bg: on ? '#0D3B7A' : 'transparent', on, hasCount: k === 'posts' && pendingN > 0, count: pendingN, go: () => this.goPage(k)};
+      const n = badge[k] || 0;
+      return {label: titles[k], d: C.ICON[k], on, count: n > 99 ? '99+' : n ? String(n) : '', waits: n ? n + (k === 'posts' ? ' to review' : ' new') : '', go: () => this.goPage(k)};
     });
     // The side bar in four short groups (same pages, same order inside a group); a group this user cannot open is left out.
     const NAV_GROUPS: readonly {label: string; keys: readonly PageKey[]}[] = [
       {label: '', keys: ['dashboard', 'reports']},
       {label: 'Content', keys: ['posts', 'ads']},
-      {label: 'Citizens', keys: ['requests', 'bills', 'contact', 'numbers', 'wallet', 'referrals']},
-      {label: 'Admin', keys: ['users', 'geography', 'audit', 'settings']},
+      {label: 'Citizens', keys: ['citizens', 'requests', 'bills', 'contact', 'numbers', 'wallet']},
+      // Referral tree under Admin, after Admin Users (19 Dec 2026): it lists officials.
+      {label: 'Admin', keys: ['users', 'referrals', 'geography', 'audit', 'settings']},
     ];
     const navKeys = C.PAGES.filter((k) => this.navOk(k));
     const navGroups = NAV_GROUPS.map((g) => ({label: g.label, items: g.keys.filter((k) => navKeys.includes(k)).map((k) => navItems[navKeys.indexOf(k)])})).filter((g) => g.items.length);

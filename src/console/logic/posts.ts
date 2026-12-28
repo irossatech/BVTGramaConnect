@@ -15,6 +15,18 @@ const SK: Readonly<Record<string, string>> = {PENDING:'Pending',PUBLISHED:'Publi
 // "Rejected" is the one tab for discarded and taken-down posts (the server takes several statuses, comma-separated).
 // Tabs since 2026-11-21 (owner): All, Pending (with an "Escalated only" filter), Published, Recheck, Rejected; status words follow the contract's glossary (Jira BVTGC-67)
 // (discarded or taken down) and Blocked, which lists citizens: one row per blocked phone, its closed posts inside.
+// The design system's category colours. A category added later in Settings takes one of CAT_EXTRA's, picked by its key
+// (the sum of its character codes), so it keeps the same colour everywhere; the app picks the same (kExtraCat).
+const CAT_TONES: ReadonlySet<string> = new Set(['announce', 'location', 'news', 'schemes', 'updates']);
+const CAT_EXTRA: readonly (readonly [string, string])[] = [['#fce4ef', '#b0306a'], ['#e7e8fa', '#4048b8'], ['#f4eadf', '#8a5a2b'], ['#eef4d9', '#5a7015'], ['#e8edf3', '#4a5c70']];
+/** The category pill's style: one line always; a later category's own colours (background, text). */
+export function catStyle(key: string): {whiteSpace: 'nowrap'; background?: string; color?: string} {
+  if (CAT_TONES.has(key)) return {whiteSpace: 'nowrap'};
+  let sum = 0;
+  for (let i = 0; i < key.length; i++) sum += key.charCodeAt(i);
+  const [background, color] = CAT_EXTRA[sum % CAT_EXTRA.length];
+  return {whiteSpace: 'nowrap', background, color};
+}
 const SAPI: Readonly<Record<string, string>> = {Rejected:'DISCARDED,UNPUBLISHED',Blocked:'BLOCKED',Pending:'PENDING',Escalated:'PENDING',Published:'PUBLISHED',Recheck:'RECHECK',Discarded:'DISCARDED',TakenDown:'UNPUBLISHED'};
 // What each review action says in the post panel's history.
 const HIST: Readonly<Record<string, string>> = {SUBMIT:'Sent in for review',RESUBMIT:'Sent in again after fixing',PUBLISH:'Published',AUTO_PUBLISH:'Published directly (admin post)',RECHECK:'Sent for recheck',DISCARD:'Discarded',UNPUBLISH:'Taken down',BLOCK:'Blocked: the citizen was blocked',UNBLOCK:'Unblocked: the citizen can post again',BLOCK_ENDED:'Block ended: the time was up',ESCALATE:'Escalated: waited past the time limit, sent up a level'};
@@ -51,7 +63,7 @@ function postQuery(h: ConsoleHost, page: number): Query {
   return {status: s.statusTab === 'All' ? '' : SAPI[s.statusTab], escalated: s.statusTab === 'Escalated' ? 'true' : '', source: s.pf.source, district: s.pf.district, category: s.pf.cat, q: s.gsearch, page, page_size: PAGE_SIZE};
 }
 
-export function loadPosts(h: ConsoleHost, page: number) {
+export function loadPosts(h: ConsoleHost, page: number): Promise<void> {
   const latest = h.ticket('posts');
   h.setState(markLoad('posts', false, {postsLoading: true}));
   // status_counts has no escalated number, so the Escalated tab's count is one more small call with the same filters.
@@ -65,12 +77,16 @@ export function loadPosts(h: ConsoleHost, page: number) {
     : {...postQuery(h, 1), status: 'PENDING', escalated: 'true', page_size: 1}).catch(() => null);
   // Blocked posts with their phone: Posts › Blocked lists one citizen per phone, and its number is theirs. Few, one page.
   loadBlockedCitizens(h);
-  Promise.all([h.api.get<PostsPage>('/posts/', postQuery(h, page)), side])
+  return Promise.all([h.api.get<PostsPage>('/posts/', postQuery(h, page)), side])
     .then(([d, other]) => {
       if (!latest()) return;
       const counts = (onEscalated ? other?.status_counts ?? d.status_counts : d.status_counts) || {};
       const esc = onEscalated ? d.count : other?.count ?? 0;
-      h.setState({posts: d.results.map((p) => adaptPost(h, p)), postCount: d.count, postPage: page, postPages: pageCount(d.count), statusCounts: {...counts, ESCALATED: esc}, pendingCount: counts.PENDING || 0, postsLoading: false});
+      const rows = d.results.map((p) => adaptPost(h, p));
+      // Pending: waiting posts first, then escalated ones (19 Dec 2026), in the browser. ponytail: sorts the page
+      // shown (20 posts); across pages needs the server's order, ask the backend if pages ever mix.
+      if (h.state.statusTab === 'Pending') rows.sort((a, b) => Number(a.escalated) - Number(b.escalated));
+      h.setState({posts: rows, postCount: d.count, postPage: page, postPages: pageCount(d.count), statusCounts: {...counts, ESCALATED: esc}, pendingCount: counts.PENDING || 0, postsLoading: false});
     })
     .catch((e: unknown) => {
       if (!latest()) return;
@@ -111,11 +127,17 @@ function nextWaiting(h: ConsoleHost, p: PostRow): PostRow | null {
 function review(h: ConsoleHost, p: PostRow, body: {action: string; comment?: string; to_status?: string}, done: (note: string) => void, andNext = false) {
   h.api.post('/posts/' + p.id + '/review/', body).then(() => {
     const next = andNext ? nextWaiting(h, p) : null;
-    done(!andNext ? '' : next ? ' · next post opened' : ' · no more waiting posts on this page');
-    loadPosts(h, h.state.postPage);
-    if (!andNext) refreshPost(h, p.id);
-    else if (next) openPost(h, next);
-    else h.setState({panel: null});
+    const reload = loadPosts(h, h.state.postPage);
+    if (!andNext) { done(''); refreshPost(h, p.id); return; }
+    if (next) { done(' · next post opened'); openPost(h, next); return; }
+    // None left on this page: the reloaded page (decided posts drop out of Pending, so it refills from the next page),
+    // then the next page itself, before saying the queue is done.
+    const firstWaiting = () => h.state.posts.find((x) => x.id !== p.id && x.status === 'Pending') || null;
+    reload.then(() => firstWaiting() || (h.state.postPage < h.state.postPages ? loadPosts(h, h.state.postPage + 1).then(firstWaiting) : null)).then((n) => {
+      done(n ? ' · next post opened' : ' · no more waiting posts');
+      if (n) openPost(h, n);
+      else h.setState({panel: null});
+    });
   }).catch((e: unknown) => {
     if (e instanceof ApiError && e.code === 'already_decided') {
       const by = e.body.decided_by;
@@ -144,7 +166,7 @@ function postAction(h: ConsoleHost, kind: string, p: PostRow) {
   };
   if (kind === 'blockCitizen') h.ask({title: 'Block this citizen', body: 'This phone can’t send new posts until the block ends. You can unblock it any time. You find the phone under Posts › Blocked. Its published posts stay. The citizen sees your reason.', hasSelect: true, selectLabel: 'Block for', options: [{id: '1', label: '1 day'}, {id: '7', label: '7 days'}, {id: '30', label: '30 days'}, {id: '90', label: '90 days'}], sel: '7', needsText: true, textLabel: 'Reason (required)', confirmLabel: 'Block', bg: '#b3261e', onConfirm: (t, sel) => h.api.post('/posts/' + p.id + '/block-citizen/', {comment: t, days: Number(sel || 7)}).then(after('Citizen blocked')).catch((e: unknown) => h.fail(e))});
   if (kind === 'unblockCitizen') h.ask({title: 'Unblock this citizen', body: 'The phone can post again.', confirmLabel: 'Unblock', bg: '#1d7a33', onConfirm: () => h.api.post('/posts/' + p.id + '/unblock-citizen/').then(after('Citizen unblocked')).catch((e: unknown) => h.fail(e))});
-  if (kind === 'discardCitizen') h.ask({title: 'Discard all their waiting posts', body: 'Every post from this phone that is waiting for review is discarded (for spam). The phone is not blocked.', needsText: true, textLabel: 'Reason (required)', confirmLabel: 'Discard all', bg: '#3b4a5c', onConfirm: (t) => h.api.post<DiscardCitizenResult | null>('/posts/' + p.id + '/discard-citizen-posts/', {comment: t}).then((d) => after('Discarded ' + ((d && d.discarded) || 0) + ' posts')()).catch((e: unknown) => h.fail(e))});
+  if (kind === 'discardCitizen') h.ask({title: 'Discard all their pending posts', body: 'Discards every pending post from this phone. The phone is not blocked.', needsText: true, textLabel: 'Reason (required)', confirmLabel: 'Discard all', bg: '#3b4a5c', onConfirm: (t) => h.api.post<DiscardCitizenResult | null>('/posts/' + p.id + '/discard-citizen-posts/', {comment: t}).then((d) => after('Discarded ' + ((d && d.discarded) || 0) + ' posts')()).catch((e: unknown) => h.fail(e))});
   if (kind === 'publish') h.ask({title: 'Publish post', body: 'Publish "' + title + '"? Citizens in ' + (p.area || area) + ' will see it straight away.', confirmLabel: 'Publish', bg: '#1F8A3B', onConfirm: () => review(h, p, {action: 'publish'}, (n) => h.toast('Post published' + n), true)});
   if (kind === 'recheck') h.ask({title: 'Send for recheck', body: 'The writer sees your comment, fixes the post and sends it again.', needsText: true, textLabel: 'What should the writer fix? (required)', confirmLabel: 'Send for recheck', bg: '#E9791E', onConfirm: (t) => review(h, p, {action: 'recheck', comment: t}, (n) => h.toast('Sent for recheck' + n, '#E9791E'), true)});
   if (kind === 'discard') h.ask({title: 'Discard post', body: 'The post will not be published. The author is told your reason.', needsText: true, textLabel: 'Reason (required)', confirmLabel: 'Discard', bg: '#3b4a5c', onConfirm: (t) => review(h, p, {action: 'discard', comment: t}, (n) => h.toast('Post discarded' + n, '#cfd8e3'), true)});
@@ -220,7 +242,7 @@ async function runBulk(h: ConsoleHost, items: [SelId, Record<string, string> | n
 function bulkReverse(h: ConsoleHost, rows: PostRow[]) {
   if (!rows.length || h.state.bulk) return;
   const n = rows.length, what = n + (n === 1 ? ' post' : ' posts');
-  h.ask({title: 'Change the decision on ' + what, body: 'Choose the new status and say why. Each author is told. Posts already in that status are skipped.', hasSelect: true, selectLabel: 'New status', options: [{id: 'Published', label: 'Published'}, {id: 'Pending', label: 'Waiting (back to review)'}, {id: 'Recheck', label: 'Recheck'}, {id: 'Discarded', label: 'Discarded'}], sel: 'Published', needsText: true, textLabel: 'Reason for all (required)', confirmLabel: 'Change decision (' + n + ')', bg: '#0D3B7A',
+  h.ask({title: 'Change the decision on ' + what, body: 'Choose the new status and say why. Each author is told. Posts already in that status are skipped.', hasSelect: true, selectLabel: 'New status', options: [{id: 'Published', label: 'Published'}, {id: 'Pending', label: 'Pending (back to review)'}, {id: 'Recheck', label: 'Recheck'}, {id: 'Discarded', label: 'Discarded'}], sel: 'Published', needsText: true, textLabel: 'Reason for all (required)', confirmLabel: 'Change decision (' + n + ')', bg: '#0D3B7A',
     onConfirm: (t, sel) => { void runBulk(h, rows.map((p) => [p.id, p.status === sel || (sel === 'Recheck' && p.citizen) ? null : {action: 'reverse', to_status: SAPI[sel], comment: t}]), 'Changing', 'changed', '#0D3B7A'); }});
 }
 
@@ -249,7 +271,7 @@ type Act = [string, string, string, string, string];
 // Change decision: the statuses a decided post can move to, in action words. A citizen post never goes back to
 // Recheck (a citizen cannot edit it; the server refuses).
 function changeOptions(p: PostRow) {
-  return [{id: 'Published', label: 'Publish'}, {id: 'Pending', label: 'Back to waiting'}, {id: 'Recheck', label: 'Recheck'}, {id: 'Discarded', label: 'Discard'}]
+  return [{id: 'Published', label: 'Publish'}, {id: 'Pending', label: 'Back to pending'}, {id: 'Recheck', label: 'Recheck'}, {id: 'Discarded', label: 'Discard'}]
     .filter((o) => o.id !== p.status && !(o.id === 'Recheck' && p.citizen));
 }
 
@@ -268,6 +290,11 @@ export function postRow(h: ConsoleHost, p: PostRow, withHistory?: boolean) {
   const stTip = esc ? 'Waiting longer than the review time limit' + (lvl ? '; sent up to the ' + (lvl === 'state' ? 'Super Admins' : lvl + ' admins') : '') : '';
   const rr = R[p.role] || R.panchayat;
   const al = p.allowed;
+  // How long a waiting post has waited: what decides who is reviewed first; red once past the review time limit.
+  const limitH = s.dash?.escalation_hours ?? (Number(s.settings.escalation) || 24);
+  const sentAt = p.status === 'Pending' ? Date.parse(p.raw?.submitted_at || '') : NaN;
+  const waitH = Number.isNaN(sentAt) ? null : Math.max(0, Math.floor((Date.now() - sentAt) / 3600000));
+  const waitText = waitH === null ? '' : waitH < 24 ? waitH + ' h' : Math.floor(waitH / 24) + ' d ' + (waitH % 24) + ' h';
   // What this admin can do in this status (owner, 2026-11-21): the main action filled, the others outlined.
   // Published: Take down only (Change decision on a public post is a take-down by another route).
   const acts: Act[] = [];
@@ -300,14 +327,14 @@ export function postRow(h: ConsoleHost, p: PostRow, withHistory?: boolean) {
   const evs = ev ? (EVENT[ev.kind] || [ev.kind, '#e3f0fb', '#0D3B7A']) : null;
   const evDates = ev ? (h.fmt(ev.start_date + 'T00:00:00+05:30', true).slice(0, 11) + (ev.end_date ? ' – ' + h.fmt(ev.end_date + 'T00:00:00+05:30', true).slice(0, 11) : '')) : '';
   // The post's own language and its translation's, so screen readers and fonts treat Telugu text as Telugu.
-  return {rowKey: p.id, cat: p.cat, catLabel: p.catLabel, titleTe: p.titleTe, titleEn: p.titleEn, bodyTe: p.bodyTe, bodyEn: p.bodyEn, lang: p.raw?.language || undefined, langEn: p.raw?.translation?.language || undefined, area: p.area, date: p.date, author: p.author, authorRole: cz ? 'Citizen (app)' : rr.label, amobile: '', abg: rr.bg, ainitial: (p.author || '?')[0],
+  return {waitText, waitLate: waitH !== null && waitH >= limitH, rowKey: p.id, cat: p.cat, catStyle: catStyle(p.cat), catLabel: p.catLabel, titleTe: p.titleTe, titleEn: p.titleEn, bodyTe: p.bodyTe, bodyEn: p.bodyEn, lang: p.raw?.language || undefined, langEn: p.raw?.translation?.language || undefined, area: p.area, date: p.date, author: p.author, authorRole: cz ? 'Citizen (app)' : rr.label, amobile: '', abg: rr.bg, ainitial: (p.author || '?')[0],
     st: {bg: st.bg, color: st.color, label: st.label, tip: stTip}, hasPhoto: p.media.length > 0, photos: p.media.map((m) => ({src: m.thumb_url || m.url, pos: 'center'})), urgent: !!p.urgent,
     hasEvent: !!ev, eventLabel: evs ? evs[0] + ' · ' + evDates : '', eventBg: evs ? evs[1] : '', eventColor: evs ? evs[2] : '',
     hasVideo: (p.videos || []).length > 0, videos: (p.videos || []).map((v) => ({src: v.url, poster: v.poster_url || v.thumb_url || ''})), rowBg: s.panel && s.panel.type === 'post' && s.panel.id === p.id ? '#f0f6fd' : '#fff',
     history: withHistory ? s.panelHistory.map((a) => hist(h, a)) : [], open: () => openPost(h, p), noActions: !acts.length,
     card: {label: st.label, bg: st.bg, color: st.color, reason,
       why: esc ? stTip + '.' : p.status === 'Blocked' ? STATUS_WHY.Blocked + ' ' + (cz?.blocked ? 'The phone is blocked' + (cz.blocked_until ? ' until ' + h.fmt(cz.blocked_until, true).slice(0, 11) : '') + '.' : 'The phone can post again now, but this post stays closed.') : STATUS_WHY[p.status] || '',
-      who: p.status === 'Blocked' && who ? 'Blocked by ' + who : who}, actHint: hint, noWhy,
+      who: p.status === 'Pending' ? (waitText ? 'Waiting ' + waitText + (waitH !== null && waitH >= limitH ? ', past the ' + limitH + ' h limit' : '') : '') : p.status === 'Blocked' && who ? 'Blocked by ' + who : who}, actHint: hint, noWhy,
     urgentOk, urgentOn: !!p.urgent, toggleUrgent: () => postAction(h, 'urgent', p),
     phone: cz ? {line: czLine, actions: phoneActs.map(([label, k, border, bg, color]) => ({label, border, bg, color, go: () => postAction(h, k, p)}))} : null,
     shareUrl: p.status === 'Published' ? p.raw?.share_url || '' : '', copyLink: () => { if (p.raw?.share_url) copyLink(h, p.raw.share_url); }, actions: acts.map(([label, k, border, bg, color]) => ({label, border, bg, color, go: () => postAction(h, k, p)}))};
@@ -321,17 +348,18 @@ export function postsView(h: ConsoleHost) {
   // Escalated is Waiting with a filter on, so the Waiting pill stays lit while it is.
   const waiting = s.statusTab === 'Pending' || s.statusTab === 'Escalated';
   const sc = s.statusCounts;
-  const tabLabel = (k: typeof tabs[number]) => k === 'Pending' ? 'Pending' : k === 'Rejected' ? 'Rejected' : ST[k].label;
+  const tabLabel = (k: typeof tabs[number]) => k === 'Pending' ? 'Pending' : k === 'Rejected' ? 'Discarded' : ST[k].label;
   const statusTabs = [{id: 'All' as const, label: 'All'}, ...tabs.map((k) => ({id: k, label: tabLabel(k)}))].map((t) => {
     const on = t.id === 'Pending' ? waiting : s.statusTab === t.id;
     const n = t.id === 'All' ? (sc.ALL || 0) : t.id === 'Rejected' ? (sc.DISCARDED || 0) + (sc.UNPUBLISHED || 0)
       : t.id === 'Blocked' ? citizens.length : (sc[SAPI[t.id]] || 0);
     return {label: t.label, count: n, on, line: on ? '#0D3B7A' : 'transparent', color: on ? '#0A2550' : '#647182', cbg: on ? '#0D3B7A' : '#eef2f6', ccolor: on ? '#fff' : '#3b4a5c', go: () => { h.setState({statusTab: t.id}, () => loadPosts(h, 1)); }};
   });
-  // Inside Waiting: "Escalated only (n)", the posts waiting past the time limit; they also come first in the list.
+  // Inside Waiting: "Escalated only (n)", the posts waiting past the time limit. The list keeps the order loadPosts
+  // gave it (19 Dec 2026: waiting posts first, then escalated ones).
   const escFilter = {show: waiting, on: s.statusTab === 'Escalated', count: sc.ESCALATED || 0,
     go: () => { h.setState({statusTab: s.statusTab === 'Escalated' ? 'Pending' : 'Escalated'}, () => loadPosts(h, 1)); }};
-  const ordered = waiting ? [...s.posts].sort((a, b) => Number(!!b.escalated) - Number(!!a.escalated)) : s.posts;
+  const ordered = s.posts;
   const pf = s.pf;
   // Only posts this admin can act on can be ticked: waiting ones to publish or discard, published ones to take down,
   // decided ones (Recheck, Rejected, Blocked) whose decision the server lets them change. A tick left from another
@@ -384,7 +412,7 @@ export function postsView(h: ConsoleHost) {
     // The top bar's search filters this list too, so it counts as a filter here and "Clear filters" empties it.
     filtersOn: !!(pf.source || pf.district || pf.cat || s.gsearch.trim()), searchNote: s.gsearch.trim() ? 'Search: “' + s.gsearch.trim() + '”' : '',
     clearFilters: () => { h.setState({pf: {...pf, source: '', district: '', cat: ''}, gsearch: ''}, () => loadPosts(h, 1)); },
-    postRows, postCount: s.postCount, postEmpty: !postRows.length,
+    postRows, waitingTab: waiting, postCount: s.postCount, postEmpty: !postRows.length,
     postEmptyText: s.postsLoading ? 'Loading…' : s.loadFailed.posts ? LOAD_FAILED : (pf.source || pf.district || pf.cat || s.gsearch.trim()) ? 'No posts match these filters'
       : s.statusTab === 'All' ? 'No posts yet' : 'No posts in ' + (statusTabs.find((t) => t.on)?.label || '').toLowerCase(),
     postEmptyHint: s.postsLoading || s.loadFailed.posts ? '' : (pf.source || pf.district || pf.cat || s.gsearch.trim()) ? 'Try another filter, or Clear filters.' : '', postsPager: pager(s.postPage, s.postPages, (p) => loadPosts(h, p)), catOpts,
@@ -425,12 +453,14 @@ function fillBlockReasons(h: ConsoleHost) {
 
 /** A citizen opened from the server's list: every post of the phone, and its blocks (when the server has them). */
 function openCitizen(h: ConsoleHost, id: string, fromServer: boolean) {
+  // A slow answer for the citizen opened before must not fill this panel: "bring back" acts on the posts it lists.
+  const latest = h.ticket('citizen');
   h.setState({panel: {type: 'citizen', id}, citizenPosts: [], citizenBlocks: []});
   if (!fromServer) return;
   h.api.get<PostsPage>('/posts/', {citizen: id, page_size: 50})
-    .then((d) => h.setState({citizenPosts: d.results.map((p) => adaptPost(h, p))})).catch(() => {});
+    .then((d) => latest() && h.setState({citizenPosts: d.results.map((p) => adaptPost(h, p))})).catch(() => {});
   h.api.get<CitizenBlock[] | Paged<CitizenBlock>>('/admin/citizens/' + id + '/blocks/')
-    .then((d) => h.setState({citizenBlocks: Array.isArray(d) ? d : d.results || []})).catch(() => {});
+    .then((d) => latest() && h.setState({citizenBlocks: Array.isArray(d) ? d : d.results || []})).catch(() => {});
 }
 
 /** The blocked posts grouped by phone, blocked-now first: who, where, until when, why, and the posts closed. */

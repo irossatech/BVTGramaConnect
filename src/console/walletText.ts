@@ -1,5 +1,5 @@
 // The Citizens & wallet page's small rules and words (BVTGC-139/140; BackEnd docs/api-contract.md, section 21), kept
-// apart from React so tests/wallet-console.test.mjs can check them with Node alone. Nothing here shows a full email or
+// apart from React so quality-checks/wallet-console.test.mjs can check them with Node alone. Nothing here shows a full email or
 // mobile number: the server never sends them (AccountRow carries the last 4 digits and a masked email).
 
 /** A status pill: its words and colours, as the console's other pills. */
@@ -19,7 +19,7 @@ export function accountTone(status: string): Tone {
 /** A referral's state: confirmed, or not confirmed with its reason. Points are given at sign-up with no hold
  *  (owner, 18 Dec 2026; BACKEND-CHANGES.md item 9), so nothing shows as waiting. */
 export function referralTone(status: string): Tone {
-  if (status === "REJECTED") return { label: "Not confirmed", bg: "#eef2f6", color: "#3b4a5c" };
+  if (status === "REJECTED") return { label: "Not counted", bg: "#eef2f6", color: "#3b4a5c" };
   return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
 }
 
@@ -163,8 +163,8 @@ export function tooPersonalToSearch(text: string): boolean {
 }
 
 /** The words the Accounts and Referrals tabs show instead of searching for a full number or email (BVTGC-161). */
-export const PERSONAL_SEARCH_TEXT = "A full number or email is not searched here";
-export const PERSONAL_SEARCH_HINT = "Search by a name, the last 4 digits or a referral code. For a caller's full number or email, use “Find by mobile or email” on the Accounts tab.";
+export const PERSONAL_SEARCH_TEXT = "Full numbers and emails aren’t searched here";
+export const PERSONAL_SEARCH_HINT = "Use Find by mobile or email on the Accounts tab.";
 
 /** A mandal in the wallet card's "+ Add mandal" picker (BVTGC-162): "Tenali (తెనాలి) · Guntur", so the picker's
  *  search finds it by its English or its Telugu name; "Tenali · Guntur" when the data has no Telugu name. */
@@ -202,6 +202,6 @@ export function viewSecsBad(v: {adViewSecs: number | ""; adViewMin: number; adVi
 export function codeWaiting(w: {email_hint?: string; email_verified?: boolean; contact_required?: boolean; phone_recorded?: boolean} | null | undefined): string {
   if (!w) return "No wallet yet";
   if (w.contact_required) return !w.email_hint ? "Email and mobile not added yet" : !w.email_verified ? "Email not confirmed yet" : "Mobile not confirmed yet";
-  if (w.phone_recorded === false) return "Waiting for their first sign-in on the Android app";
+  if (w.phone_recorded === false) return "Not signed in on Android yet";
   return "Not given yet";
 }

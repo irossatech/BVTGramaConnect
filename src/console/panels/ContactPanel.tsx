@@ -18,6 +18,7 @@ export default function ContactPanel({ v }: { v: View }) {
               <span style={css(`padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background: ${v.cm?.sbg ?? ""};color: ${v.cm?.scolor ?? ""}`)}>{I(v.cm?.statusLabel)}</span>
             </div>
             <div style={{fontSize: "12px", color: "#647182"}}>{"Received "}{I(v.cm?.time)}</div>
+            {v.cm?.handledLine ? <div style={{fontSize: "12px", color: "#1d7a33", fontWeight: "600"}}>{I(v.cm?.handledLine)}</div> : null}
           </div>
           <button onClick={v.closeCM} aria-label="Close" style={{width: "36px", height: "36px", border: "0", borderRadius: "50%", background: "#f7f9fb", cursor: "pointer", color: "#3b4a5c", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0"}}>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>

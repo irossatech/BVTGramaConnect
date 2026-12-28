@@ -11,7 +11,7 @@ export default function AuthLayout({ v }: { v: View }) {
       <div className="sa-cols" style={{height: "100vh", display: "grid", gridTemplateColumns: "1fr 520px"}}>
         <div style={{position: "relative", overflow: "hidden", background: "#0A2550"}}>
           {" "}
-          <img src="/assets/village-landscape.jpg" alt="" style={{position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "cover", opacity: ".55"}} />
+          <img src="/assets/village-landscape.webp" alt="" style={{position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "cover", opacity: ".55"}} />
           {" "}
           <div style={{position: "absolute", inset: "0", background: "linear-gradient(180deg,rgba(10,37,80,.3),rgba(10,37,80,.9))"}} />
           {" "}

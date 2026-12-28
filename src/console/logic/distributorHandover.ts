@@ -83,6 +83,5 @@ function addNew(h: ConsoleHost, u: AdminUser, villageId: number, verb: string) {
     h.setState({drawerOpen: true, nu: {id: null, name: '', te: '', email: '', username: '', mobile: '', password: '', role: 'distributor', nuD: d ? String(d.id) : '', nuM: m ? String(m.id) : '', area: m ? String(villageId) : '', errs: {}}});
     h.toast('Add the new Distributor, then ' + verb + ' ' + u.name + ' again to move their citizens.', '#E9791E');
   };
-  if (h.state.geoAll) open();
-  else void h.loadAllVillages().then(open);
+  void h.loadVillageOf(villageId).then(open);
 }

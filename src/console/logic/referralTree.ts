@@ -49,12 +49,14 @@ export const TREE_INITIAL: TreeState = {lists: {}, wallets: {}, walletsLoaded: f
 const BIG = 100;
 const CHIPS = 30;
 const SORT_OPTS = [{id: 'points', label: 'Most points'}, {id: 'fewest', label: 'Fewest'}, {id: 'name', label: 'A–Z'}] as const;
-const SHOW_OPTS = [{id: 'all', label: 'All'}, {id: 'wallet', label: 'With wallet'}, {id: 'none', label: 'No wallet'}] as const;
+// No phone: a wallet with no phone recorded (confirmed in the console or on an iPhone), so the same-phone rule cannot
+// check their referrals; the filter the Officials' wallets tab had (20 Dec 2026).
+const SHOW_OPTS = [{id: 'all', label: 'All'}, {id: 'wallet', label: 'With wallet'}, {id: 'none', label: 'No wallet'}, {id: 'nophone', label: 'Not on Android'}] as const;
 // ponytail: whole lists page by page, at most 50 pages (5,000 officials per role); a server-side endpoint with
 // counts is the upgrade if a role ever has more.
 const MAX_PAGES = 50;
 
-async function all<T>(h: ConsoleHost, url: string, query: Record<string, string | number>): Promise<T[]> {
+export async function all<T>(h: ConsoleHost, url: string, query: Record<string, string | number>): Promise<T[]> {
   const out: T[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const d = await h.api.get<Paged<T>>(url, {...query, page, page_size: BIG});
@@ -101,6 +103,10 @@ export function loadTree(h: ConsoleHost) {
 /** Picking an official: their referrals, found by their referral code (the code is on one side of each row). */
 function pick(h: ConsoleHost, u: AdminUser) {
   const w = h.state.waTree.wallets[u.id];
+  // Details (20 Dec 2026): the full record, as the Admin Users panel; the list rows carry masked contacts only.
+  if (!u.full) h.api.get<User>('/users/' + u.id + '/')
+    .then((d) => h.setState((s) => (s.waTree.sel?.id === u.id ? {waTree: {...s.waTree, sel: {...adaptUser(h, d), role: u.role}}} : null)))
+    .catch((e: unknown) => { if (sessionEnded(e)) h.fail(e); });
   const latest = h.ticket('waTreeRefs');
   if (!w || !w.referral_code) {
     patch(h, {sel: u, refs: []});
@@ -117,26 +123,39 @@ function pick(h: ConsoleHost, u: AdminUser) {
 }
 
 /** The tab's renderVals() values (screens/CitizensWallet.tsx, ReferralTree). */
+/** Super Admin's colours in the tree (19 Dec 2026): indigo, since ROLE gives Super and District Admin the same blue. */
+const SUPER_LOOK = {bg: '#3F47B5', tbg: '#e7e8fa', tc: '#3a40a8'} as const;
+
+/** An official's area from the district down: "Guntur", "Guntur › Tenali", "Guntur › Tenali › Kolakaluru". */
+const areaPath = (u: {district?: string | null; mandal?: string | null; village?: string | null}) =>
+  [u.district, u.mandal, u.village].filter(Boolean).join(' › ');
+
+// One collator for the whole list: the same order as localeCompare, many times faster on thousands of names.
+const NAMES = new Intl.Collator();
+
 export function treeView(h: ConsoleHost) {
-  const t = h.state.waTree;
+  // Called on every render of the console: other pages must not pay for sorting every official.
+  const t = h.state.page === 'referrals' ? h.state.waTree : {...h.state.waTree, lists: {}};
   const q = t.q.trim().toLowerCase();
   const has = (u: AdminUser) => !!t.wallets[u.id];
   const match = (u: AdminUser) => (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
-    && (t.show === 'all' || (t.show === 'wallet') === has(u));
+    && (t.show === 'all' || (t.show === 'nophone' ? has(u) && t.wallets[u.id].phone_recorded === false : (t.show === 'wallet') === has(u)));
   const hits = (role: string) => { const l = t.lists[role]; return Array.isArray(l) ? l.filter(match).length : 0; };
   // While searching, a picked rank without a match gives way to the first rank that has one.
   const picked = q && !hits(t.role) ? (TIERS.find(([r]) => hits(r) > 0) || [t.role])[0] : t.role;
   const tiers = TIERS.map(([role, label]) => {
-    const key = RK[role] || 'system', look = ROLE[key] || ROLE.system;
+    const key = RK[role] || 'system', look = key === 'super' ? SUPER_LOOK : ROLE[key] || ROLE.system;
     const load = t.lists[role];
     const people = Array.isArray(load) ? load : [];
     // Most or fewest points (officials without a wallet always last), or by name.
     const pts = (u: AdminUser) => t.wallets[u.id]?.confirmed_points ?? -1;
-    const byName = (a: AdminUser, b: AdminUser) => a.name.localeCompare(b.name);
+    const byName = (a: AdminUser, b: AdminUser) => NAMES.compare(a.name, b.name);
     // The signed-in Super Admin always first, marked "Me"; then the chosen order.
     const meId = String(h.state.me?.id ?? ''), isMe = (u: AdminUser) => String(u.id) === meId;
     const shown = people.filter(match).sort((a, b) => (+isMe(b) - +isMe(a)) || (t.sort === 'name' ? byName(a, b)
       : (+has(b) - +has(a)) || (t.sort === 'fewest' ? pts(a) - pts(b) : pts(b) - pts(a)) || byName(a, b)));
+    const first = shown.some(isMe) ? 0 : 1;
+    const cap = q || t.open[role] ? Infinity : CHIPS;
     return {
       key: role, label, dot: look.bg, tint: look.tbg, ink: look.tc,
       count: Array.isArray(load) ? String(shown.length) : load === 'failed' ? '—' : '…',
@@ -146,16 +165,17 @@ export function treeView(h: ConsoleHost) {
         : !people.length ? 'None yet' : !shown.length ? 'No match' : '',
       retry: load === 'failed' ? () => loadRole(h, role) : undefined,
       // Ranks number the others; the pinned "Me" row has none, so it never reads as first place.
-      rows: shown.map((u, i) => {
+      rows: shown.slice(0, cap).map((u, i) => {
         const w = t.wallets[u.id];
-        // The card shows only the official's own area (village, mandal or district); the full path is its tooltip.
-        return {key: u.id, n: isMe(u) ? '' : String(i + (shown.some(isMe) ? 0 : 1)), name: u.name, initials: u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase(), place: u.village || u.mandal || u.district || '', path: [u.village, u.mandal, u.district].filter(Boolean).join(' · '),
+        // The card shows the official's area from the district down (19 Dec 2026): District Admin the district, Mandal
+        // Admin district › mandal, village roles district › mandal › village. The Super Admin has none.
+        return {key: u.id, n: isMe(u) ? '' : String(i + first), name: u.name, initials: u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase(), place: areaPath(u), path: areaPath(u),
           points: w ? w.confirmed_points.toLocaleString('en-IN') : '—',
           me: isMe(u), on: t.sel?.id === u.id, pick: () => pick(h, u)};
       }),
       // The first 30 names, the rest behind "Show all".
       more: !q && !t.open[role] && shown.length > CHIPS ? 'Show all ' + shown.length : '',
-      cap: q || t.open[role] ? Infinity : CHIPS,
+      cap,
       on: picked === role,
       show: () => patch(h, {role}),
     };
@@ -164,7 +184,7 @@ export function treeView(h: ConsoleHost) {
   // The picked official: their wallet and referrals.
   const sel = t.sel, w = sel ? t.wallets[sel.id] : undefined;
   const refs = Array.isArray(t.refs) ? t.refs : [];
-  const place = sel ? [sel.village, sel.mandal, sel.district].filter(Boolean).join(' · ') : '';
+  const place = sel ? areaPath(sel) : '';
   return {
     treeQ: t.q,
     onTreeQ: (e: FieldChange) => patch(h, {q: e.target.value}),
@@ -180,7 +200,18 @@ export function treeView(h: ConsoleHost) {
     treeTotal: TIERS.some(([r]) => t.lists[r] === undefined || t.lists[r] === 'loading') ? '…'
       : String(new Set(Object.values(t.lists).flatMap((x) => (Array.isArray(x) ? x.map((u) => u.id) : []))).size),
     treeSel: sel ? {
-      name: sel.name, role: (ROLE[sel.role] || {label: sel.role}).label, dot: (ROLE[RK[sel.role] || 'system'] || ROLE.system).bg, place,
+      name: sel.name, role: (ROLE[sel.role] || {label: sel.role}).label,
+      // Details on top (20 Dec 2026), as the Admin Users panel; masked until GET /users/{id}/ answers.
+      details: [
+        {label: 'Username', value: sel.username || '—'},
+        {label: 'Role', value: (ROLE[sel.role] || {label: sel.role}).label},
+        {label: 'Area', value: place || 'Whole state'},
+        {label: 'Mobile', value: sel.mobile || (sel.mobileLast4 ? maskLast4(sel.mobileLast4) : '—')},
+        {label: 'Email', value: sel.email || sel.emailMasked || '—'},
+        {label: 'Status', value: !sel.active ? 'Blocked' : sel.locked ? 'Locked out' : 'Active'},
+        {label: 'Last login', value: sel.last || '—'},
+        ...(sel.added ? [{label: 'Added', value: sel.added + (sel.addedBy ? ' · by ' + sel.addedBy : '')}] : []),
+      ], dot: sel.role === 'super' ? SUPER_LOOK.bg : (ROLE[sel.role] || ROLE.system).bg, place,
       // Same layout with or without a wallet: 0 points, no code yet, and "No referrals yet" in the list's place.
       code: w?.referral_code || '', codeWaiting: t.walletsLoaded ? codeWaiting(w) : 'Loading…', confirmed: w ? w.confirmed_points.toLocaleString('en-IN') : '0',
       openWallet: w ? () => patch(h, {sel: null}, () => openAccount(h, officialAsAccount(w))) : undefined,

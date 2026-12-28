@@ -15,6 +15,8 @@ const DS_FILES = ["tokens/colors.css", "tokens/typography.css", "tokens/spacing.
 interface PageHeadProps {
   /** The page's own global CSS. */
   css: string;
+  /** Stylesheets of the page's own, loaded after the design system's and before `css`. */
+  styles?: string[];
   title: string;
   description?: string;
   robots?: string;
@@ -29,18 +31,20 @@ interface PageHeadProps {
   fonts?: string[];
 }
 
-export default function PageHead({ css, title, description, robots, path = "/", jsonLd, siteName, imageAlt, fonts }: PageHeadProps) {
+export default function PageHead({ css, styles = [], title, description, robots, path = "/", jsonLd, siteName, imageAlt, fonts }: PageHeadProps) {
   const site = config.siteUrl;
-  const imports = DS_FILES.map((f) => `@import url("${DS + f}");`).join("") + `@import url("/fonts/fonts.css");`;
+  const sheets = [...DS_FILES.map((f) => DS + f), "/fonts/fonts.css", ...styles];
+  const imports = sheets.map((f) => `@import url("${f}");`).join("");
   return (
     <Head>
       <meta name="viewport" content="width=device-width, initial-scale=1" key="viewport" />
       {title ? <title>{title}</title> : null}
-      <link rel="icon" type="image/png" href="/assets/logo-mark.png" />
+      <link rel="icon" type="image/webp" href="/assets/logo-mark-96.webp" />
+      {/* Apple's home-screen icon has to be a PNG, and the share picture below a JPG: WhatsApp and others may not show WebP. */}
       <link rel="apple-touch-icon" href="/assets/logo-mark.png" />
       <meta name="theme-color" content="#0D3B7A" />
       {/* The stylesheets the page's <style> @imports, requested in parallel instead of one after another. */}
-      {[...DS_FILES.map((f) => DS + f), "/fonts/fonts.css"].map((href) => <link key={href} rel="preload" as="style" href={href} />)}
+      {sheets.map((href) => <link key={href} rel="preload" as="style" href={href} />)}
       {fonts?.map((href) => <link key={href} rel="preload" as="font" type="font/woff2" href={href} crossOrigin="" />)}
       {robots ? <meta name="robots" content={robots} /> : null}
       {description ? <>

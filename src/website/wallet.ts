@@ -1,6 +1,6 @@
 // The citizen wallet on the website (BVTGC-141/142; BackEnd docs/features/citizen-wallet/, contract section 21):
 // the friend's referral code from an invite link, and the "Delete my wallet account" page's address and login check.
-// No React here, so tests/website-wallet.test.mjs checks it with Node alone.
+// No React here, so quality-checks/website-wallet.test.mjs checks it with Node alone.
 
 /** The letters and digits a referral code is made of (BackEnd apps/citizens/services_account.py REFERRAL_ALPHABET):
  *  no 0, O, 1, I or L, which look alike. */

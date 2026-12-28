@@ -1,35 +1,47 @@
-// The navy side bar: logo, the pages this user may open in four short groups, the footer note.
-import React from "react";
-import { I, css, list } from "../../shared/dc";
+// The navy side bar: logo, the pages this user may open in four short groups, the footer note. The logo and the
+// note stay in place and only the list scrolls. Below 900 px it is a drawer (AppShell.tsx). Styles: ConsolePage.tsx.
+import { useEffect, useRef } from "react";
+import { I, list } from "../../shared/dc";
 import type { View } from "../Console";
 
 export default function Sidebar({ v }: { v: View }) {
+  const nav = useRef<HTMLElement>(null);
+  // A short screen: the page you are on is never out of sight in the list (Back, a link from another page).
+  // Not scrollIntoView: Chrome then starts the next Tab from that row, past "Skip to content".
+  useEffect(() => {
+    const box = nav.current, row = box?.querySelector("[aria-current]");
+    if (!box || !row) return;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop -= b.top - r.top + 12;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 12;
+  }, [v.pageTitle, v.navOpen]);
   return (
-    <aside id="sa-nav" className="sa-side" style={{background: "#0A2550", color: "#fff", display: "flex", flexDirection: "column", padding: "20px 14px 16px", minHeight: "0", overflowY: "auto"}}>
-      <div style={{display: "flex", alignItems: "center", gap: "12px", padding: "4px 10px 14px"}}>
-        <img src="/assets/logo-mark-192.webp" alt="" style={{width: "40px", height: "40px", borderRadius: "18.5%"}} />
-        <div>
-          <div style={{fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontSize: "14px", letterSpacing: ".03em", lineHeight: "1.2"}}>GRAMA CONNECT</div>
-          <div style={{fontSize: "11px", opacity: ".7"}}>Super Admin Console</div>
+    <aside id="sa-nav" className="sa-side" aria-label="Side bar">
+      <div className="sa-side-head">
+        <img src="/assets/logo-mark-192.webp" alt="" width="40" height="40" style={{borderRadius: "18.5%"}} />
+        <div style={{flex: "1", minWidth: "0"}}>
+          <div style={{fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontSize: "15px", lineHeight: "1.25"}}>Grama Connect</div>
+          <div style={{fontSize: "12px", color: "#c3cede"}}>Super Admin Console</div>
         </div>
+        <button className="sa-side-close" onClick={v.toggleNav} aria-label="Close menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <nav aria-label="Console" style={{display: "flex", flexDirection: "column", gap: "10px"}}>
-        {list(v.navGroups).map((_g, _gi) => (
-          <div key={_gi} role="group" aria-label={_g.label || "Overview"} style={{display: "flex", flexDirection: "column", gap: "2px"}}>
-            {_g.label ? <div aria-hidden="true" style={{padding: "0 12px 6px", fontSize: "11px", fontWeight: "700", letterSpacing: ".06em", textTransform: "uppercase", color: "rgba(255,255,255,.5)"}}>{I(_g.label)}</div> : null}
-            {list(_g.items).map((_n, _i1) => (
-              <React.Fragment key={_i1}>
-                <button className="sa-navb" onClick={_n?.go} aria-current={_n?.on ? "page" : undefined} style={css(`display:flex;align-items:center;gap:12px;height:38px;padding:0 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;font-size:14px;font-weight:600;color: ${_n?.color ?? ""};background: ${_n?.bg ?? ""}`)}>
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink: "0"}}><path d={_n?.d} /></svg>
-                  <span style={{flex: "1", minWidth: "0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>{I(_n?.label)}</span>
-                  {_n?.hasCount ? <span style={{minWidth: "22px", height: "20px", padding: "0 7px", borderRadius: "999px", background: "#E9791E", color: "#fff", fontSize: "11px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0", fontFamily: "'Rubik',sans-serif"}}>{I(_n?.count)}</span> : null}
-                </button>
-              </React.Fragment>
+      <nav ref={nav} aria-label="Console" className="sa-side-list">
+        {list(v.navGroups).map((g) => (
+          <div key={g.label} role="group" aria-label={g.label || "Overview"} className="sa-side-group">
+            {g.label ? <div aria-hidden="true" className="sa-side-label">{I(g.label)}</div> : null}
+            {list(g.items).map((n) => (
+              <button key={n.label} className="sa-navb" onClick={n.go} aria-current={n.on ? "page" : undefined} aria-label={n.waits ? n.label + ", " + n.waits : undefined}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.d} /></svg>
+                <span>{I(n.label)}</span>
+                {n.count ? <b title={n.waits}>{I(n.count)}</b> : null}
+              </button>
             ))}
           </div>
         ))}
       </nav>
-      <div style={{marginTop: "auto", padding: "18px 12px 0", fontSize: "11.5px", lineHeight: "1.5", color: "rgba(255,255,255,.55)"}}><span style={{display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>మన గ్రామం – మన సేవలు – మన అభివృద్ధి</span>v2.4 · Andhra Pradesh</div>
+      <div className="sa-side-foot"><span lang="te">మన గ్రామం – మన సేవలు – మన అభివృద్ధి</span><br />v2.4 · Andhra Pradesh</div>
     </aside>
   );
 }

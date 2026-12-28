@@ -6,6 +6,7 @@ import { ApiError } from "../api";
 import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary } from "../types";
 import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
 import type { ConsoleHost } from "./host";
+import { loadWalletReport, pointsGiven } from "./dashboard";
 import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError, typedViewSecs, viewRange, viewSecsBad } from "../walletText";
 
 // Categories the design system has an icon for; any other category shows the "updates" icon.
@@ -99,7 +100,7 @@ function deleteCategory(h: ConsoleHost, c: Category) {
     loadAdminCategories(h);
   }).catch((e: unknown) => {
     // A server without the delete yet (BackEnd before 2026-11-26) answers 405.
-    if (e instanceof ApiError && e.status === 405) h.ask({title: 'Not available yet', body: 'Deleting a category needs a server update. For now, switch the category off: citizens stop seeing it.', confirmLabel: 'OK', bg: '#3b4a5c', noCancel: true, onConfirm: () => {}});
+    if (e instanceof ApiError && e.status === 405) h.ask({title: 'Not available yet', body: 'Categories can’t be deleted yet. Switch it off to hide it.', confirmLabel: 'OK', bg: '#3b4a5c', noCancel: true, onConfirm: () => {}});
     else h.fail(e);
     loadAdminCategories(h);
   })});
@@ -142,6 +143,8 @@ function patchSettings(h: ConsoleHost, body: Record<string, unknown>): Promise<S
 export function loadSettings(h: ConsoleHost) {
   loadAdminCategories(h);
   loadStaySummary(h);
+  // What the rewards cost: Reports' wallet numbers for 30 days, beside the reward fields (hidden if refused).
+  if (h.navOk('reports')) loadWalletReport(h, 30);
   h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, version: st.version, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, srPerDay: st.service_requests_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
   if (h.can('notifications.manage_templates')) h.api.get<ListOrPage<NotificationTemplate>>('/admin/notification-templates/').then((d) => {
     const templates = rows(d);
@@ -154,13 +157,14 @@ export function loadSettings(h: ConsoleHost) {
 type WalletNum = 'reward' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
-  {key: 'reward', field: 'referral_reward_points', label: 'Referral reward (points)', help: 'For the citizen who invited, as soon as the friend joins. 0 to 10,000.'},
-  {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Officials' reward (× the referral reward)", help: 'An official who invites earns this many times the referral reward; 2 gives 100 for 50. 1 to 10. New referrals only.'},
-  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For a citizen who joins with an invite code, added at sign-up. 0 to 10,000.'},
+  {key: 'reward', field: 'referral_reward_points', label: 'Citizen referral reward (points)', help: 'Paid to the inviter when a friend joins. 0–10,000.'},
+  {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Officials' referral reward (× the citizen reward)", help: '2 = double. 1–10.'},
   // No holding period since 2026-12-16 (lead's decision): the inviter is paid at sign-up; hold and active days are gone.
-  {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 means no limit; at most 1,000.'},
-  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per official per month', help: "Officials' own limit. 0 means no limit; at most 1,000."},
-  {key: 'perPhone', field: 'welcome_bonuses_per_phone', label: 'Welcome bonuses per phone', help: 'Accounts made on one phone that get the welcome bonus. 0 to 10.'},
+  {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 = no limit. Up to 1,000.'},
+  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per official per month', help: '0 = no limit. Up to 1,000.'},
+  // Welcome bonus beside its per-phone limit (19 Dec 2026): rows are the rewards, the monthly limits, the welcome bonus.
+  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For a new citizen who joins with a code. 0–10,000.'},
+  {key: 'perPhone', field: 'welcome_bonuses_per_phone', label: 'Welcome bonuses per phone', help: 'Accounts per phone that get it. 0–10.'},
 ];
 
 /** One number of the form, typed: every WalletNum field holds a number, or '' while its box is empty. */
@@ -204,7 +208,7 @@ function saveWallet(h: ConsoleHost) {
   for (const n of walletNums(w)) body[n.field] = Number(w[n.key]) || 0;
   const send = (confirm: boolean) => patchSettings(h, confirm ? {...body, confirm_stay_payout: true} : body).then((st) => {
     if (st) h.setState((s) => ({settings: {...s.settings, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}));
-    h.toast('Wallet settings saved · phones follow within about 5 minutes');
+    h.toast('Wallet settings saved · live within 5 min');
     loadStaySummary(h);
   }).catch((e: unknown) => {
     // BVTGC-217: the change pays citizens at once (a step at or below their active days, or switching the bonus on).
@@ -309,7 +313,8 @@ function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
       const pts = fillPoints(welcome, w.staySteps.length, mult, max);
       setSteps(w.staySteps.map((x, i) => ({...x, points: pts[i]})));
     },
-    stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen (welcome ' + welcome.toLocaleString('en-IN') + ' + all steps); ' + stayTotal(0, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' without an invite code (steps only)',
+    walletCost: h.state.walletRep[30] ? 'Last 30 days: ' + pointsGiven(h.state.walletRep[30]).toLocaleString('en-IN') + ' points given · ' + h.state.walletRep[30].referrals.confirmed.toLocaleString('en-IN') + ' referrals · ' + h.state.walletRep[30].accounts.new.toLocaleString('en-IN') + ' new wallets' : '',
+    stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen, ' + stayTotal(0, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' without a code',
     stayPaidMonth: w.staySum ? 'Paid this month: ' + w.staySum.points_this_month.toLocaleString('en-IN') + ' points' : '',
     stayErrSteps: err.stay_bonus_steps || '', stayErrMult: err.stay_bonus_multiplier || multLive, stayErrMax: err.stay_bonus_max_points || '',
   };
@@ -320,7 +325,7 @@ export function settingsView(h: ConsoleHost) {
   const s = h.state;
   const catRows = s.categories.map((c) => ({te: c.name_te, en: c.name_en, icon: CAT_ICONS.find((k) => k === c.key) ?? 'updates', iconUrl: c.icon_url || '', count: c.post_count || 0, on: !!c.is_active, swBg: c.is_active ? '#1F8A3B' : '#cfd8e3', swLeft: c.is_active ? '21px' : '3px',
     toggle: () => h.api.patch('/admin/categories/' + c.id + '/', {is_active: !c.is_active}).then(() => {
-      h.toast(c.name_en + (c.is_active ? ' disabled' : ' enabled'), c.is_active ? '#E9791E' : '#6cc04a');
+      h.toast(c.name_en + (c.is_active ? ' hidden' : ' shown'), c.is_active ? '#E9791E' : '#6cc04a');
       loadAdminCategories(h);
     }).catch((e: unknown) => h.fail(e)),
     // Only on the full list (Settings loads it with ids). Edit and Delete work only while the category is switched off
@@ -337,7 +342,7 @@ export function settingsView(h: ConsoleHost) {
       }
       const save = () => patchSettings(h, {languages: {en: !on}}).then(() => {
         h.setState((st) => ({settings: {...st.settings, langs: {...st.settings.langs, en: !on}}}));
-        h.toast('English ' + (on ? 'disabled' : 'enabled'));
+        h.toast('English switched ' + (on ? 'off' : 'on'));
       }).catch((e: unknown) => h.fail(e));
       // Switching English off moves everyone to Telugu at once (lead's decision of 2026-12-12, #17): ask first.
       if (!on) save();
@@ -369,7 +374,10 @@ export function settingsView(h: ConsoleHost) {
     ...walletSettingsView(h),
     settings: s.settings, catRows, langRows, templates, badge36: {size: 36},
     canAddCat: h.can('posts.manage_categories'), addCat: () => addCategory(h),
-    onEscalation: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, escalation: Number(e.target.value) || 0}})), saveSettings: () => patchSettings(h, {review_escalation_hours: s.settings.escalation}).then(() => h.toast('Settings saved · review time limit ' + s.settings.escalation + ' h')).catch((e: unknown) => h.fail(e)),
+    onEscalation: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, escalation: typedViewSecs(e.target.value, 168)}})),
+    // Save waits for a number in range (an emptied box is not "no limit"), as the app's Settings.
+    escBad: Number(s.settings.escalation) < 6, citBad: s.settings.citizenPerDay === '', srBad: s.settings.srPerDay === '', adsBad: s.settings.adsLimit === '',
+    saveSettings: () => patchSettings(h, {review_escalation_hours: s.settings.escalation}).then(() => h.toast('Settings saved · review time limit ' + s.settings.escalation + ' h')).catch((e: unknown) => h.fail(e)),
     // − and + beside the numbers, as the app's Settings: 6 hours a step (6 to 168), one post a step (0 to 1000).
     escLess: () => h.setState((st) => ({settings: {...st.settings, escalation: Math.max(6, (Number(st.settings.escalation) || 6) - 6)}})),
     escMore: () => h.setState((st) => ({settings: {...st.settings, escalation: Math.min(168, (Number(st.settings.escalation) || 0) + 6)}})),
@@ -381,7 +389,7 @@ export function settingsView(h: ConsoleHost) {
     srLess: () => h.setState((st) => ({settings: {...st.settings, srPerDay: Math.max(0, (Number(st.settings.srPerDay) || 0) - 1)}})),
     srMore: () => h.setState((st) => ({settings: {...st.settings, srPerDay: Math.min(1000, (Number(st.settings.srPerDay) || 0) + 1)}})),
     canSrLess: (Number(s.settings.srPerDay) || 0) > 0, canSrMore: (Number(s.settings.srPerDay) || 0) < 1000,
-    onSrPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, srPerDay: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
+    onSrPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, srPerDay: typedViewSecs(e.target.value, 1000)}})),
     saveSrPerDay: () => {
       const n = Number(s.settings.srPerDay) || 0;
       patchSettings(h, {service_requests_per_day: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' service request' : ' service requests') + ' per phone a day' : 'Settings saved · no daily limit for service requests')).catch((e: unknown) => h.fail(e));
@@ -391,7 +399,7 @@ export function settingsView(h: ConsoleHost) {
     adsLess: () => h.setState((st) => ({settings: {...st.settings, adsLimit: Math.max(0, (Number(st.settings.adsLimit) || 0) - 1)}})),
     adsMore: () => h.setState((st) => ({settings: {...st.settings, adsLimit: Math.min(1000, (Number(st.settings.adsLimit) || 0) + 1)}})),
     canAdsLess: (Number(s.settings.adsLimit) || 0) > 0, canAdsMore: (Number(s.settings.adsLimit) || 0) < 1000,
-    onAdsLimit: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, adsLimit: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
+    onAdsLimit: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, adsLimit: typedViewSecs(e.target.value, 1000)}})),
     saveAdsLimit: () => {
       const n = Number(s.settings.adsLimit) || 0;
       patchSettings(h, {ads_banner_limit: n}).then(() => h.toast(n ? 'Settings saved · ' + n + (n === 1 ? ' banner' : ' banners') + ' per village' : 'Settings saved · no banner limit')).catch((e: unknown) => h.fail(e));
@@ -410,7 +418,7 @@ export function settingsView(h: ConsoleHost) {
       const n = Number(s.settings.adViewSecs);
       patchSettings(h, {ad_video_view_seconds: n}).then(() => h.toast('Settings saved · a video view counts after ' + n + ' seconds')).catch((e: unknown) => h.fail(e));
     },
-    onCitizenPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, citizenPerDay: e.target.value === '' ? '' : Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0)))}})),
+    onCitizenPerDay: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, citizenPerDay: typedViewSecs(e.target.value, 1000)}})),
     saveCitizenPerDay: () => {
       const n = Number(s.settings.citizenPerDay) || 0;
       patchSettings(h, {citizen_posts_per_day: n}).then(() => h.toast(n ? 'Settings saved · ' + n + ' citizen posts per phone a day' : 'Settings saved · no daily limit for citizen posts')).catch((e: unknown) => h.fail(e));

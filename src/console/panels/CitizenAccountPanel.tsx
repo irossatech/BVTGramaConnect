@@ -3,7 +3,7 @@
 // (points; help after a call-back; access) and the wallet history. Not panels/CitizenDetail.tsx (blocked phones).
 import { I, list } from "../../shared/dc";
 import type { View } from "../Console";
-import { ActButton, Balance, Facts, PanelHeading, PointsList, SidePanel, Tag, Tone } from "../ui/parts";
+import { ActButton, Facts, PanelHeading, PointsList, SidePanel, Tag, Tone } from "../ui/parts";
 
 const Acts = ({items}: {items?: View["waHelpActs"]}) => (
   <div style={{display: "flex", gap: "8px", flexWrap: "wrap"}}>
@@ -21,31 +21,33 @@ export default function CitizenAccountPanel({ v }: { v: View }) {
           <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "18px", fontWeight: "700", color: "#0A2550"}}>{I(w?.name)}</span>
           <Tone label={w?.statusLabel} bg={w?.sbg} color={w?.scolor} />
         </div>
-        <div style={{fontSize: "12px", color: "#647182", marginTop: "2px"}}>{w?.official ? <>{"Official · "}{I(w?.roles)}</> : <>{"Joined "}{I(w?.joined)}{" · last active "}{I(w?.lastActive)}{" · "}{I(w?.activeFor)}</>}</div>
+        <div style={{fontSize: "12px", color: "#647182", marginTop: "2px"}}>{w?.official ? <>{"Official · "}{I(w?.roles)}</> : <>{"Joined "}{I(w?.joined)}{" · last active "}{I(w?.lastActive)}</>}</div>
       </>}
       foot={list(v.waPointsActs).length ? <><Acts items={v.waPointsActs} /><span style={{flex: "1"}} /><ActButton label="Close" look="secondary" go={v.closeWa} /></> : <><span style={{flex: "1"}} /><ActButton label="Close" look="secondary" go={v.closeWa} /></>}>
-      {w?.deleted ? <div style={{background: "#eef2f6", color: "#3b4a5c", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", lineHeight: "1.45"}}>{"Deleted on "}{I(w?.deletedOn)}{". The name, email and number were removed; the wallet history stays."}</div>
-        : <Balance confirmed={w?.confirmed} />}
+      {w?.deleted ? <div style={{background: "#eef2f6", color: "#3b4a5c", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", lineHeight: "1.45"}}>{"Deleted on "}{I(w?.deletedOn)}{". Name, email and number removed; the history stays."}</div> : null}
+      {/* 20 Dec 2026 (owner): one clean column. Details, then the points with their history, then referrals, then the
+          actions; the name is in the header, the balance beside Wallet history, the call-back rules in each dialog. */}
       <PanelHeading>Details</PanelHeading>
       <Facts rows={[
-        {label: "Name", value: I(w?.fullName)},
         ...(w?.official ? [{label: "Username", value: w?.username ? I(w.username) : <span style={{color: "#647182", fontWeight: "400"}}>Loading…</span>}] : []),
         w?.official ? {label: "Role", value: I(w?.roles)} : {label: "Village", value: I(w?.village)},
         {label: "Mobile", value: <>{I(w?.mobile)}{w?.deleted || w?.official ? null : verified(w?.mobileOk, w?.mobileVerified)}</>},
         {label: "Email", value: <>{I(w?.email)}{w?.deleted ? null : verified(w?.emailOk, w?.emailVerified)}</>},
         {label: "Referral code", value: <span style={{letterSpacing: ".06em"}}>{I(w?.code)}</span>},
+        ...(v.waShowRefs ? [{label: "Referred by", value: <>{I(v.waReferredBy)}{v.waReferredOfficial ? <Tag>Official</Tag> : null}</>}] : []),
+        ...(w?.official ? [] : [{label: "Active days", value: I(w?.activeFor)}]),
       ]} />
-      {list(v.waHelpActs).length ? <>
-          <PanelHeading note="Only after you have called the citizen back on the account’s number.">Help a caller</PanelHeading>
-          <Acts items={v.waHelpActs} />
+      {v.waCanHistory || !w?.deleted ? <>
+          <PanelHeading note={v.waHistMore} link={v.waHistAll} aside={w?.deleted ? null : <span style={{fontVariantNumeric: "tabular-nums"}}>{I(w?.confirmed)}<span style={{marginLeft: "4px", fontFamily: "inherit", fontSize: "12px", fontWeight: "600", color: "#647182"}}>points</span></span>}>Wallet history</PanelHeading>
+          {v.waCanHistory ? <PointsList rows={v.waHist} empty={v.waHistEmpty ? v.waHistText : ""} /> : null}
         </> : null}
-      {v.waCanHistory ? <>
-          <PanelHeading note={v.waHistMore}>Wallet history</PanelHeading>
-          <PointsList rows={v.waHist} empty={v.waHistEmpty ? v.waHistText : ""} />
+      {v.waShowRefs ? <>
+          <PanelHeading note={v.waRefsMore} link={v.waRefsAll}>{v.waRefsTitle}</PanelHeading>
+          <PointsList rows={v.waRefsList} empty={v.waRefsEmpty ? v.waRefsText : ""} />
         </> : null}
-      {list(v.waAccessActs).length ? <>
-          <PanelHeading note="Every action asks for a reason, saved in the audit log.">Account access</PanelHeading>
-          <Acts items={v.waAccessActs} />
+      {list(v.waHelpActs).length || list(v.waAccessActs).length ? <>
+          <PanelHeading>Account</PanelHeading>
+          <Acts items={[...list(v.waHelpActs), ...list(v.waAccessActs)]} />
         </> : null}
     </SidePanel>
   );

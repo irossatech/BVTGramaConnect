@@ -5,6 +5,7 @@
 import React from "react";
 import { I, css, list, val } from "../../shared/dc";
 import type { View } from "../Console";
+import { OpenButton } from "../ui/parts";
 
 const label = {fontSize: "12px", fontWeight: "700", color: "#0A2550"} as const;
 const input = {height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"} as const;
@@ -65,7 +66,7 @@ export default function WalletDialog({ v }: { v: View }) {
                       <td style={{padding: "8px 4px", fontWeight: "700", color: "#0A2550"}}>{I(_f?.name)}<span style={{display: "block", fontWeight: "400", fontSize: "11.5px", color: "#647182"}}>{I(_f?.status)}</span></td>
                       <td style={{padding: "8px 4px", color: "#3b4a5c"}}>{I(_f?.village)}</td>
                       <td style={{padding: "8px 4px", color: "#3b4a5c"}}>{I(_f?.mobile)}</td>
-                      <td style={{padding: "8px 4px", textAlign: "right"}}><button onClick={_f?.open} style={{border: "0", background: "transparent", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "13px"}}>Open ›</button></td>
+                      <td style={{padding: "8px 4px", textAlign: "right"}}><OpenButton open={_f?.open} label={"Open the account of " + (_f?.name || "")} /></td>
                     </tr>
                   </React.Fragment>
                 ))}

@@ -1,4 +1,4 @@
-// Settings: post rules and languages, post categories, then the notification texts (Telugu and English).
+// Settings: rules and limits, languages, post categories, then the notification texts (Telugu and English).
 import React from "react";
 import { I, css, list, val } from "../../shared/dc";
 import * as ds from "../ds";
@@ -8,6 +8,9 @@ import { SearchSelect } from "../ui/parts";
 const card = {background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", padding: "20px 22px", display: "flex", flexDirection: "column", gap: "4px"} as const;
 const title = {fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550", marginBottom: "6px"} as const;
 const rowLine = {display: "flex", alignItems: "center", gap: "12px", padding: "12px 0", borderTop: "1px solid #f3f5f8"} as const;
+// A post rule: its box and Save go under the text where there is no room beside it.
+const ruleRow = {...rowLine, flexWrap: "wrap"} as const;
+const controls = {display: "flex", alignItems: "center", gap: "12px", flexShrink: "0"} as const;
 const name = {display: "block", fontWeight: "700", color: "#0A2550"} as const;
 const help = {display: "block", fontSize: "12px", color: "#647182", marginTop: "2px", lineHeight: "1.45"} as const;
 // − [number] + in one box, as the app's Settings steppers.
@@ -15,8 +18,9 @@ const stepper = {display: "inline-flex", alignItems: "stretch", height: "40px", 
 const stepBtn = {width: "36px", border: "0", background: "#f3f6fa", color: "#0D3B7A", fontSize: "18px", fontWeight: "700", lineHeight: "1", padding: "0"} as const;
 const num = {width: "56px", height: "100%", padding: "0 4px", border: "0", borderLeft: "1px solid #e3e9f0", borderRight: "1px solid #e3e9f0", fontSize: "15px", fontWeight: "700", fontFamily: "'Rubik',sans-serif", textAlign: "center", outlineColor: "#0D3B7A"} as const;
 const save = {height: "38px", padding: "0 16px", border: "0", borderRadius: "999px", background: "#0D3B7A", color: "#fff", fontWeight: "700", cursor: "pointer", fontSize: "13px"} as const;
+const saveOff = {...save, opacity: ".45", cursor: "default"} as const;
 // Edit and Delete beside each category, as on the Important numbers page's types.
-const pill = (color: string) => ({height: "30px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color, fontWeight: "700", cursor: "pointer", fontSize: "12px"}) as const;
+const pill = (color: string) => ({height: "38px", padding: "0 16px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color, fontWeight: "700", cursor: "pointer", fontSize: "13px"}) as const;
 
 /** An on/off switch that says what it does and whether it is on. */
 function Switch({ on, onClick, label }: { on?: boolean; onClick?: () => void; label: string }) {
@@ -30,21 +34,20 @@ function Switch({ on, onClick, label }: { on?: boolean; onClick?: () => void; la
 export default function Settings({ v }: { v: View }) {
   return (
     <>
-      {/* Post categories on the left; Post rules and Languages on the right. Both columns end at the same line:
-          the grid stretches them, Languages fills the rest of the right one, the category rows share their card's height. */}
-      <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", alignItems: "stretch"}}>
+      {/* Post categories and Languages on the left, Rules and limits on the right; each panel is as tall as its rows. */}
+      <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: "20px", alignItems: "start"}}>
+        <div style={{display: "flex", flexDirection: "column", gap: "20px", minWidth: "0"}}>
         <section style={card} aria-labelledby="set-cats">
           <div style={{display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", marginBottom: "4px"}}>
             <span style={{display: "flex", flexDirection: "column", gap: "2px", minWidth: "0"}}>
               <span id="set-cats" style={{...title, marginBottom: "0"}}>Post categories</span>
-              <span style={{fontSize: "12.5px", color: "#647182", lineHeight: "1.45"}}>A switched-off category is hidden from citizens and from New post. Switch a category off to edit or delete it.</span>
+              <span style={{fontSize: "12.5px", color: "#647182", lineHeight: "1.45"}}>Off hides it from citizens and New post. Switch off to edit or delete.</span>
             </span>
             {v.canAddCat ? <button onClick={v.addCat} style={{...save, flexShrink: "0"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true" style={{verticalAlign: "-2px", marginRight: "6px"}}><path d="M12 5v14M5 12h14" /></svg>Add category</button> : null}
           </div>
-          {/* The rows share the card's height evenly, so the card is filled without a gap at the bottom. */}
           {list(v.catRows).map((_c, _i1) => (
             <React.Fragment key={_i1}>
-              <div style={{...rowLine, flex: "1"}}>
+              <div className="sa-line" style={rowLine}>
                 <div className="sc-host-x" style={{width: "36px", height: "36px", flexShrink: "0", opacity: _c?.on ? "1" : ".45"}}><ds.IconBadge category={_c?.icon} {...v.badge36} icon={_c?.iconUrl ? <img alt="" src={_c.iconUrl} style={{width: "100%", height: "100%", objectFit: "cover"}} /> : undefined} /></div>
                 <span style={{flex: "1", minWidth: "0"}}>
                   <span style={{display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap"}}>
@@ -53,7 +56,7 @@ export default function Settings({ v }: { v: View }) {
                   </span>
                   <span style={help}><span lang="te">{I(_c?.te)}</span>{" · "}{I(_c?.count)}{_c?.count === 1 ? " post" : " posts"}</span>
                 </span>
-                {_c?.canManage ? <span style={{display: "flex", gap: "6px", flexShrink: "0"}}>
+                {_c?.canManage ? <span className="sa-line-acts" style={{display: "flex", gap: "6px", flexShrink: "0"}}>
                     <button type="button" onClick={_c?.edit} disabled={!_c?.canChange} aria-label={"Edit " + (_c?.en || "")} title={_c?.canChange ? undefined : "Switch the category off to edit it"} style={{...pill("#0D3B7A"), opacity: _c?.canChange ? 1 : .45, cursor: _c?.canChange ? "pointer" : "not-allowed"}}>Edit</button>
                     <button type="button" onClick={_c?.del} disabled={!_c?.canChange} aria-label={"Delete " + (_c?.en || "")} title={_c?.canChange ? undefined : "Switch the category off to delete it"} style={{...pill("#b3261e"), opacity: _c?.canChange ? 1 : .45, cursor: _c?.canChange ? "pointer" : "not-allowed"}}>Delete</button>
                   </span> : null}
@@ -62,77 +65,7 @@ export default function Settings({ v }: { v: View }) {
             </React.Fragment>
           ))}
         </section>
-        <div style={{display: "flex", flexDirection: "column", gap: "20px"}}>
-          <section style={card} aria-labelledby="set-rules">
-            <span id="set-rules" style={title}>Post rules</span>
-            <div style={rowLine}>
-              <label htmlFor="set-limit" style={{flex: "1", minWidth: "0"}}>
-                <span style={name}>Review time limit</span>
-                <span style={help}>A post waiting longer is sent up to the next level of admins (Escalated).</span>
-              </label>
-              <span style={stepper}>
-                <button type="button" onClick={v.escLess} disabled={!v.canEscLess} aria-label="6 hours less" style={{...stepBtn, opacity: v.canEscLess ? "1" : ".35", cursor: v.canEscLess ? "pointer" : "default"}}>−</button>
-                <input id="set-limit" type="text" inputMode="numeric" value={val<number | "">(v.settings?.escalation, "")} onChange={v.onEscalation} style={num} />
-                <button type="button" onClick={v.escMore} disabled={!v.canEscMore} aria-label="6 hours more" style={{...stepBtn, opacity: v.canEscMore ? "1" : ".35", cursor: v.canEscMore ? "pointer" : "default"}}>+</button>
-              </span>
-              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>hours</span>
-              <button onClick={v.saveSettings} aria-label="Save the review time limit" style={save}>Save</button>
-            </div>
-            <div style={rowLine}>
-              <label htmlFor="set-citizen" style={{flex: "1", minWidth: "0"}}>
-                <span style={name}>Citizen posts per day</span>
-                <span style={help}>Per phone, in 24 hours. 0 means no limit.</span>
-              </label>
-              <span style={stepper}>
-                <button type="button" onClick={v.citLess} disabled={!v.canCitLess} aria-label="One post less" style={{...stepBtn, opacity: v.canCitLess ? "1" : ".35", cursor: v.canCitLess ? "pointer" : "default"}}>−</button>
-                <input id="set-citizen" type="text" inputMode="numeric" value={val(v.settings?.citizenPerDay, "")} onChange={v.onCitizenPerDay} style={num} />
-                <button type="button" onClick={v.citMore} disabled={!v.canCitMore} aria-label="One post more" style={{...stepBtn, opacity: v.canCitMore ? "1" : ".35", cursor: v.canCitMore ? "pointer" : "default"}}>+</button>
-              </span>
-              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>{Number(v.settings?.citizenPerDay) === 0 ? "none" : "a day"}</span>
-              <button onClick={v.saveCitizenPerDay} aria-label="Save citizen posts per day" style={save}>Save</button>
-            </div>
-            <div style={rowLine}>
-              <label htmlFor="set-requests" style={{flex: "1", minWidth: "0"}}>
-                <span style={name}>Service requests per day</span>
-                <span style={help}>Per phone, in 24 hours. Cancelled requests count too. 0 means no limit.</span>
-              </label>
-              <span style={stepper}>
-                <button type="button" onClick={v.srLess} disabled={!v.canSrLess} aria-label="One request less" style={{...stepBtn, opacity: v.canSrLess ? "1" : ".35", cursor: v.canSrLess ? "pointer" : "default"}}>−</button>
-                <input id="set-requests" type="text" inputMode="numeric" value={val(v.settings?.srPerDay, "")} onChange={v.onSrPerDay} style={num} />
-                <button type="button" onClick={v.srMore} disabled={!v.canSrMore} aria-label="One request more" style={{...stepBtn, opacity: v.canSrMore ? "1" : ".35", cursor: v.canSrMore ? "pointer" : "default"}}>+</button>
-              </span>
-              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>{Number(v.settings?.srPerDay) === 0 ? "none" : "a day"}</span>
-              <button onClick={v.saveSrPerDay} aria-label="Save service requests per day" style={save}>Save</button>
-            </div>
-            <div style={rowLine}>
-              <label htmlFor="set-ads" style={{flex: "1", minWidth: "0"}}>
-                <span style={name}>Banners per village</span>
-                <span style={help}>How many banners a citizen’s Home shows, newest first. 0 means no limit.</span>
-              </label>
-              <span style={stepper}>
-                <button type="button" onClick={v.adsLess} disabled={!v.canAdsLess} aria-label="One banner less" style={{...stepBtn, opacity: v.canAdsLess ? "1" : ".35", cursor: v.canAdsLess ? "pointer" : "default"}}>−</button>
-                <input id="set-ads" type="text" inputMode="numeric" value={val(v.settings?.adsLimit, "")} onChange={v.onAdsLimit} style={num} />
-                <button type="button" onClick={v.adsMore} disabled={!v.canAdsMore} aria-label="One banner more" style={{...stepBtn, opacity: v.canAdsMore ? "1" : ".35", cursor: v.canAdsMore ? "pointer" : "default"}}>+</button>
-              </span>
-              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>{Number(v.settings?.adsLimit) === 0 ? "none" : "max"}</span>
-              <button onClick={v.saveAdsLimit} aria-label="Save banners per village" style={save}>Save</button>
-            </div>
-            <div style={rowLine}>
-              <label htmlFor="set-view" style={{flex: "1", minWidth: "0"}}>
-                <span style={name}>A video view counts after</span>
-                <span style={help}>Seconds a citizen watches a video banner before it counts as seen. A picture counts as soon as it shows. Each phone counts once per banner.</span>
-                <span id="set-view-range" style={{...help, fontWeight: "700", color: v.viewBad ? "#b3261e" : help.color}}>{I(v.viewRange)}</span>
-              </label>
-              <span style={stepper}>
-                <button type="button" onClick={v.viewLess} disabled={!v.canViewLess} aria-label="One second less" style={{...stepBtn, opacity: v.canViewLess ? "1" : ".35", cursor: v.canViewLess ? "pointer" : "default"}}>−</button>
-                <input id="set-view" type="text" inputMode="numeric" value={val(v.viewSecs, "")} onChange={v.onViewSecs} aria-describedby="set-view-range" aria-invalid={v.viewBad} style={num} />
-                <button type="button" onClick={v.viewMore} disabled={!v.canViewMore} aria-label="One second more" style={{...stepBtn, opacity: v.canViewMore ? "1" : ".35", cursor: v.canViewMore ? "pointer" : "default"}}>+</button>
-              </span>
-              <span style={{color: "#3b4a5c", fontSize: "13px", width: "38px"}}>s</span>
-              <button onClick={v.saveViewSecs} disabled={v.viewBad} aria-label="Save video view seconds" style={{...save, opacity: v.viewBad ? ".45" : "1", cursor: v.viewBad ? "default" : "pointer"}}>Save</button>
-            </div>
-          </section>
-          <section style={{...card, flex: "1"}} aria-labelledby="set-langs">
+          <section style={card} aria-labelledby="set-langs">
             <span id="set-langs" style={title}>Languages</span>
             {list(v.langRows).map((_l, _i1) => (
               <React.Fragment key={_i1}>
@@ -149,6 +82,86 @@ export default function Settings({ v }: { v: View }) {
             ))}
           </section>
         </div>
+          <section style={card} aria-labelledby="set-rules">
+            <span id="set-rules" style={title}>Rules and limits</span>
+            <div style={ruleRow}>
+              <label htmlFor="set-limit" style={{flex: "1 1 140px"}}>
+                <span style={name}>Review time limit</span>
+                <span style={help}>A post waiting longer is sent up to the next level of admins (Escalated).</span>
+                <span id="set-limit-range" style={{...help, fontWeight: "700", ...(v.escBad ? {color: "#b3261e"} : {})}}>6 to 168 hours</span>
+              </label>
+              <span style={controls}>
+                <span style={stepper}>
+                  <button type="button" onClick={v.escLess} disabled={!v.canEscLess} aria-label="6 hours less" style={{...stepBtn, opacity: v.canEscLess ? "1" : ".35", cursor: v.canEscLess ? "pointer" : "default"}}>−</button>
+                  <input id="set-limit" type="text" inputMode="numeric" value={val<number | "">(v.settings?.escalation, "")} onChange={v.onEscalation} aria-describedby="set-limit-range" aria-invalid={v.escBad} style={num} />
+                  <button type="button" onClick={v.escMore} disabled={!v.canEscMore} aria-label="6 hours more" style={{...stepBtn, opacity: v.canEscMore ? "1" : ".35", cursor: v.canEscMore ? "pointer" : "default"}}>+</button>
+                </span>
+                <span style={{color: "#3b4a5c", fontSize: "13px", width: "50px"}}>hours</span>
+                <button onClick={v.saveSettings} disabled={v.escBad} aria-label="Save the review time limit" style={v.escBad ? saveOff : save}>Save</button>
+              </span>
+            </div>
+            <div style={ruleRow}>
+              <label htmlFor="set-citizen" style={{flex: "1 1 140px"}}>
+                <span style={name}>Citizen posts per day</span>
+                <span style={help}>Per phone, in 24 hours. 0 means no limit.</span>
+              </label>
+              <span style={controls}>
+                <span style={stepper}>
+                  <button type="button" onClick={v.citLess} disabled={!v.canCitLess} aria-label="One post less" style={{...stepBtn, opacity: v.canCitLess ? "1" : ".35", cursor: v.canCitLess ? "pointer" : "default"}}>−</button>
+                  <input id="set-citizen" type="text" inputMode="numeric" value={val(v.settings?.citizenPerDay, "")} onChange={v.onCitizenPerDay} style={num} />
+                  <button type="button" onClick={v.citMore} disabled={!v.canCitMore} aria-label="One post more" style={{...stepBtn, opacity: v.canCitMore ? "1" : ".35", cursor: v.canCitMore ? "pointer" : "default"}}>+</button>
+                </span>
+                <span style={{color: "#3b4a5c", fontSize: "13px", width: "50px"}}>{v.settings?.citizenPerDay === "" ? "" : Number(v.settings?.citizenPerDay) === 0 ? "none" : "a day"}</span>
+                <button onClick={v.saveCitizenPerDay} disabled={v.citBad} aria-label="Save citizen posts per day" style={v.citBad ? saveOff : save}>Save</button>
+              </span>
+            </div>
+            <div style={ruleRow}>
+              <label htmlFor="set-requests" style={{flex: "1 1 140px"}}>
+                <span style={name}>Service requests per day</span>
+                <span style={help}>Per phone, in 24 hours. Cancelled requests count too. 0 means no limit.</span>
+              </label>
+              <span style={controls}>
+                <span style={stepper}>
+                  <button type="button" onClick={v.srLess} disabled={!v.canSrLess} aria-label="One request less" style={{...stepBtn, opacity: v.canSrLess ? "1" : ".35", cursor: v.canSrLess ? "pointer" : "default"}}>−</button>
+                  <input id="set-requests" type="text" inputMode="numeric" value={val(v.settings?.srPerDay, "")} onChange={v.onSrPerDay} style={num} />
+                  <button type="button" onClick={v.srMore} disabled={!v.canSrMore} aria-label="One request more" style={{...stepBtn, opacity: v.canSrMore ? "1" : ".35", cursor: v.canSrMore ? "pointer" : "default"}}>+</button>
+                </span>
+                <span style={{color: "#3b4a5c", fontSize: "13px", width: "50px"}}>{v.settings?.srPerDay === "" ? "" : Number(v.settings?.srPerDay) === 0 ? "none" : "a day"}</span>
+                <button onClick={v.saveSrPerDay} disabled={v.srBad} aria-label="Save service requests per day" style={v.srBad ? saveOff : save}>Save</button>
+              </span>
+            </div>
+            <div style={ruleRow}>
+              <label htmlFor="set-ads" style={{flex: "1 1 140px"}}>
+                <span style={name}>Banners per village</span>
+                <span style={help}>How many banners a citizen’s Home shows, newest first. 0 means no limit.</span>
+              </label>
+              <span style={controls}>
+                <span style={stepper}>
+                  <button type="button" onClick={v.adsLess} disabled={!v.canAdsLess} aria-label="One banner less" style={{...stepBtn, opacity: v.canAdsLess ? "1" : ".35", cursor: v.canAdsLess ? "pointer" : "default"}}>−</button>
+                  <input id="set-ads" type="text" inputMode="numeric" value={val(v.settings?.adsLimit, "")} onChange={v.onAdsLimit} style={num} />
+                  <button type="button" onClick={v.adsMore} disabled={!v.canAdsMore} aria-label="One banner more" style={{...stepBtn, opacity: v.canAdsMore ? "1" : ".35", cursor: v.canAdsMore ? "pointer" : "default"}}>+</button>
+                </span>
+                <span style={{color: "#3b4a5c", fontSize: "13px", width: "50px"}}>{v.settings?.adsLimit === "" ? "" : Number(v.settings?.adsLimit) === 0 ? "none" : "max"}</span>
+                <button onClick={v.saveAdsLimit} disabled={v.adsBad} aria-label="Save banners per village" style={v.adsBad ? saveOff : save}>Save</button>
+              </span>
+            </div>
+            <div style={ruleRow}>
+              <label htmlFor="set-view" style={{flex: "1 1 140px"}}>
+                <span style={name}>A video view counts after</span>
+                <span style={help}>Seconds a video must play to count as seen. Pictures count at once. Once per phone.</span>
+                <span id="set-view-range" style={{...help, fontWeight: "700", color: v.viewBad ? "#b3261e" : help.color}}>{I(v.viewRange)}</span>
+              </label>
+              <span style={controls}>
+                <span style={stepper}>
+                  <button type="button" onClick={v.viewLess} disabled={!v.canViewLess} aria-label="One second less" style={{...stepBtn, opacity: v.canViewLess ? "1" : ".35", cursor: v.canViewLess ? "pointer" : "default"}}>−</button>
+                  <input id="set-view" type="text" inputMode="numeric" value={val(v.viewSecs, "")} onChange={v.onViewSecs} aria-describedby="set-view-range" aria-invalid={v.viewBad} style={num} />
+                  <button type="button" onClick={v.viewMore} disabled={!v.canViewMore} aria-label="One second more" style={{...stepBtn, opacity: v.canViewMore ? "1" : ".35", cursor: v.canViewMore ? "pointer" : "default"}}>+</button>
+                </span>
+                <span style={{color: "#3b4a5c", fontSize: "13px", width: "50px"}}>seconds</span>
+                <button onClick={v.saveViewSecs} disabled={v.viewBad} aria-label="Save video view seconds" style={{...save, opacity: v.viewBad ? ".45" : "1", cursor: v.viewBad ? "default" : "pointer"}}>Save</button>
+              </span>
+            </div>
+          </section>
       </div>
       {v.walletShow ? <section style={card} aria-labelledby="set-wallet">
           <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
@@ -156,9 +169,10 @@ export default function Settings({ v }: { v: View }) {
             <span style={{fontSize: "13px", color: "#3b4a5c"}}>{v.walletOn ? "On" : "Off"}</span>
             <Switch on={v.walletOn} onClick={v.toggleWallet} label="Citizen wallet on" />
           </div>
-          <span style={{...help, marginTop: "0", marginBottom: "6px"}}>While off, the wallet is hidden in the app and on the website, and its addresses answer “not found”. The Citizens &amp; wallet page keeps working. Phones follow a change within about 5 minutes.</span>
+          <span style={{...help, marginTop: "0", marginBottom: "6px"}}>While off, the wallet is hidden in the app and on the website. Phones update within 5 minutes.</span>
+          {v.walletCost ? <span style={{alignSelf: "flex-start", padding: "8px 12px", borderRadius: "10px", background: "#f7f9fb", fontSize: "13px", fontWeight: "600", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(v.walletCost)}</span> : null}
           <div style={{...rowLine, flexDirection: "column", alignItems: "stretch", gap: "8px"}}>
-            <span style={name}>Pilot mandals <span style={{fontWeight: "400", color: "#647182"}}>(empty means everywhere)</span></span>
+            <span style={name}>Pilot mandals <span style={{fontWeight: "400", color: "#647182"}}>(empty = everywhere)</span></span>
             <div style={{display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center"}}>
               {v.walletPilotEmpty ? <span style={{fontSize: "13px", color: "#647182"}}>Everywhere</span> : null}
               {list(v.walletPilot).map((_m, _i1) => (
@@ -199,14 +213,14 @@ export default function Settings({ v }: { v: View }) {
               <span style={{fontSize: "13px", color: "#3b4a5c"}}>{v.stayOn ? "On" : "Paused"}</span>
               <Switch on={v.stayOn} onClick={v.toggleStay} label="Stay-active bonus on" />
             </div>
-            <span style={{...help, marginTop: "-6px"}}>Extra points for every citizen, with or without an invite code, after this many active days since they signed up (days they opened the app; 30 active days is not a calendar month). Each step has its own points: adding or removing a step never changes the others. Paid steps never change. While paused, days still count and due steps are paid when it is back on.</span>
+            <span style={{...help, marginTop: "-6px"}}>Extra points for every citizen for the days they use the app since sign-up. Days still count while paused.</span>
             <div role="table" aria-label="Bonus steps" style={{display: "flex", flexDirection: "column", border: "1px solid #eef2f6", borderRadius: "10px"}}>
               {v.stayEmpty ? <span style={{fontSize: "13px", color: "#647182", padding: "12px"}}>No steps</span> : null}
               {list(v.stayRows).map((_r, _i1) => (
                 <React.Fragment key={_i1}>
-                  <div role="row" style={{display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px", borderTop: _i1 ? "1px solid #f3f5f8" : "0"}}>
+                  <div role="row" className="sa-line" style={{display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px", borderTop: _i1 ? "1px solid #f3f5f8" : "0"}}>
                     <span role="cell" style={{flex: "1", minWidth: "0", fontSize: "13.5px", fontWeight: "700", color: "#0A2550"}}>{I(_r.label)}</span>
-                    <span role="cell" style={{fontSize: "12px", color: "#647182", width: "96px", textAlign: "right"}}>{I(_r.reached)}</span>
+                    <span role="cell" className="sa-line-acts" style={{fontSize: "12px", color: "#647182", width: "96px", textAlign: "right"}}>{I(_r.reached)}</span>
                     <span role="cell" style={{display: "inline-flex", alignItems: "center", gap: "6px"}}>
                       <input type="text" inputMode="numeric" aria-label={"Points for " + _r.label} value={val<number | "">(_r.points, "")} onChange={_r.onPoints} style={{...num, width: "80px", height: "34px", border: "1px solid " + (_r.bad ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
                       <span style={{fontSize: "12px", color: "#647182"}}>points</span>
@@ -222,11 +236,11 @@ export default function Settings({ v }: { v: View }) {
               <button type="button" onClick={v.addStayStep} disabled={!v.stayAdd || v.stayAddBad || v.stayMultBad} style={{...pill("#0D3B7A"), opacity: !v.stayAdd || v.stayAddBad || v.stayMultBad ? ".45" : "1"}}>Add step</button>
               {v.stayAddHint ? <span aria-live="polite" style={{fontSize: "12px", color: v.stayAddBad ? "#b3261e" : "#647182"}}>{I(v.stayAddHint)}</span> : null}
             </span>
-            <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "28px"}}>
+            <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 28px"}}>
               <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
                 <label htmlFor="set-stay-mult" style={{flex: "1", minWidth: "0"}}>
                   <span style={name}>Multiplier</span>
-                  <span style={help}>For Fill points and new steps: each step the step before times this, rounded to whole points. 1 to 5, up to 3 decimals (1.5, 1.25, 1.245).</span>
+                  <span style={help}>For Fill points: each step = the one before × this. 1–5.</span>
                   {v.stayErrMult ? <span aria-live="polite" style={{...help, color: "#b3261e"}}>{I(v.stayErrMult)}</span> : null}
                 </label>
                 <input id="set-stay-mult" type="text" inputMode="decimal" value={val(v.stayMult, "")} onChange={v.onStayMult} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMult ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
@@ -234,7 +248,7 @@ export default function Settings({ v }: { v: View }) {
               <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
                 <label htmlFor="set-stay-max" style={{flex: "1", minWidth: "0"}}>
                   <span style={name}>Most points per step</span>
-                  <span style={help}>For Fill points and new steps. 0 means no limit.</span>
+                  <span style={help}>Cap for Fill points. 0 = no cap.</span>
                   {v.stayErrMax ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrMax)}</span> : null}
                 </label>
                 <input id="set-stay-max" type="text" inputMode="numeric" value={val<number | "">(v.stayMax, "")} onChange={v.onStayMax} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMax ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
@@ -252,13 +266,13 @@ export default function Settings({ v }: { v: View }) {
       <section style={card} aria-labelledby="set-texts">
         <span id="set-texts" style={title}>Notification texts</span>
         <span style={{fontSize: "12.5px", color: "#647182", marginTop: "-4px", marginBottom: "4px"}}>The text phones show for each notification. Each person gets it in their own language.</span>
-        {!list(v.templates).length ? <p style={{margin: "8px 0 0", fontSize: "13px", lineHeight: "1.5", color: "#647182"}}>No notification texts yet. They appear here once the server has them.</p> : <>
-          <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "200px 1fr 1fr 64px", gap: "16px", padding: "10px 0 6px", fontSize: "12px", fontWeight: "600", color: "#647182"}}>
+        {!list(v.templates).length ? <p style={{margin: "8px 0 0", fontSize: "13px", lineHeight: "1.5", color: "#647182"}}>No notification texts yet.</p> : <>
+          <div className="sa-cols-head" style={{display: "grid", gridTemplateColumns: "200px 1fr 1fr 64px", gap: "16px", padding: "10px 0 6px", fontSize: "12px", fontWeight: "600", color: "#647182"}}>
             <span>Notification</span><span>Telugu</span><span>English</span><span />
           </div>
           {list(v.templates).map((_tp, _i1) => (
             <React.Fragment key={_i1}>
-              <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "200px 1fr 1fr 64px", gap: "16px", alignItems: "center", padding: "12px 0", borderTop: "1px solid #f3f5f8"}}>
+              <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "200px 1fr 1fr 64px", gap: "6px 16px", alignItems: "center", padding: "12px 0", borderTop: "1px solid #f3f5f8"}}>
                 <span>
                   <span style={name}>{I(_tp?.name)}</span>
                   <span style={help}>{I(_tp?.channel)}</span>

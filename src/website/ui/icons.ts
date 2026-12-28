@@ -1,0 +1,35 @@
+// The website's icons: Google's Material Symbols (Rounded, filled; Apache License 2.0,
+// github.com/google/material-design-icons), the family the app uses. Real icons only, no emoji (owner's request,
+// 23 Dec 2026). The shapes are in icons.svg here; each page carries them in its HTML, not in its scripts (parts.tsx IconShapes). To add
+// one: its *_fill1_24px.svg path as a <symbol> there, under its own name, and the name here (quality-checks/website-ui.test.mjs).
+export type IconName =
+  | "campaign"
+  | "account_balance"
+  | "newspaper"
+  | "groups"
+  | "location_on"
+  | "volume_up"
+  | "description"
+  | "play_circle"
+  | "bookmark"
+  | "photo_camera"
+  | "call"
+  | "edit_square"
+  | "verified"
+  | "smartphone"
+  | "mail"
+  | "key"
+  | "schedule"
+  | "fact_check"
+  | "warning"
+  | "build"
+  | "badge"
+  | "share"
+  | "stars"
+  | "support_agent"
+  | "add_home_work"
+  | "person"
+  | "notifications_active"
+  | "admin_panel_settings"
+  | "account_balance_wallet"
+  | "bolt";

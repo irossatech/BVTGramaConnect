@@ -3,13 +3,14 @@
 // and unlock. Moved out of Console.tsx unchanged (audit WEB-ARCH-001). The user side panel (and its recent posts) is
 // still built in Console.tsx, which calls the actions exported here. Calls /users/ (.claude/api.md).
 import type React from "react";
-import type { Area, AreaLevel, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
+import type { Area, AreaLevel, OfficialWalletRow, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
 import { markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option, type AreaOption } from "../model";
 import { maskLast4, mobileDigits } from "../mask";
 import { ApiError } from "../api";
 import type { ConsoleHost } from "./host";
 import { adaptPost, postRow } from "./posts";
 import { handOver } from "./distributorHandover";
+import { officialAsAccount, openAccount } from "./wallet";
 
 // Role key (super, district…) to the API's group key (SUPER_ADMIN…).
 const RAPI: Readonly<Partial<Record<string, string>>> = {super:'SUPER_ADMIN',district:'DISTRICT_ADMIN',mandal:'MANDAL_ADMIN',village:'VILLAGE_ADMIN',panchayat:'PANCHAYAT_MEMBER',distributor:'DISTRIBUTOR'};
@@ -398,7 +399,15 @@ function saveNU(h: ConsoleHost) {
 // The user's recent posts: dropped if another user's panel opened meanwhile (no one else's posts under this name).
 // The list row has no full mobile or email (contact=0, BVTGC-75): the panel reads them from GET /users/{id}/.
 function openUser(h: ConsoleHost, u: AdminUser) {
-  h.setState({panel: {type: 'user', id: u.id}, panelUser: u, panelUserPosts: []});
+  h.setState({panel: {type: 'user', id: u.id}, panelUser: u, panelUserPosts: [], panelUserWallet: undefined});
+  // Their wallet (points, referral code): the officials' wallets list searched by username, matched by id (a wallet's
+  // id is its official's user id). None found: "No wallet yet" (email or mobile not confirmed).
+  if (h.can('wallet.view_wallets')) {
+    const mine = h.ticket('panelUserWallet');
+    h.api.get<Paged<OfficialWalletRow>>('/admin/official-wallets/', {q: u.username, page_size: 20})
+      .then((d) => mine() && h.setState({panelUserWallet: (d.results || []).find((w) => String(w.id) === String(u.id)) || null}))
+      .catch(() => mine() && h.setState({panelUserWallet: null}));
+  }
   const current = h.ticket('panelUser');
   h.api.get<User>('/users/' + u.id + '/').then((x) => {
     if (current()) h.setState((s) => ({panelUser: s.panel && s.panel.id === u.id ? adaptUser(h, x) : s.panelUser}));
@@ -409,10 +418,15 @@ function openUser(h: ConsoleHost, u: AdminUser) {
   }).catch((e: unknown) => latest() && h.fail(e));
 }
 
+/** Opens an official's panel from anywhere with only their id (Reports' admin activity). */
+export function openUserById(h: ConsoleHost, id: number | string) {
+  h.api.get<User>('/users/' + id + '/').then((x) => openUser(h, adaptUser(h, x))).catch((e: unknown) => h.fail(e));
+}
+
 /** The user side panel's values (panels/UserDetail.tsx): details, roles, recent posts and the actions above. */
 export function userPanelView(h: ConsoleHost) {
   const s = h.state, R = ROLE;
-  const pu = s.panelUser;
+  const pu = s.panelUser, uw = s.panelUserWallet;
   // Header: name, role and status; Contact: how to reach them and when they last signed in; areas are in Roles.
   const su = pu ? {name: pu.name, te: pu.te !== pu.name ? pu.te : '', initial: pu.name[0], bg: R[pu.role].bg, roleLabel: R[pu.role].label, rbg: R[pu.role].tbg, rcolor: R[pu.role].tc,
     active: pu.active, locked: pu.locked,
@@ -439,6 +453,7 @@ export function userPanelView(h: ConsoleHost) {
     }),
     // Edit details waits for the full mobile and email: the form sends them back, so masked values would erase them.
     canEdit: pu.full && userCan(pu, 'edit'), edit: () => editUser(h, pu), canAddRole: userCan(pu, 'add_assignment') && roleChoices(h).length > 0, canReassign: !!pu.raId && userCan(pu, 'reassign'), canReset: userCan(pu, 'reset_password'), canUnlock: pu.locked && userCan(pu, 'unlock'), canToggle: userCan(pu, pu.active ? 'block' : 'unblock'),
+    wallet: uw === undefined ? (h.can('wallet.view_wallets') ? {line: 'Loading…', open: null} : null) : uw ? {line: uw.confirmed_points.toLocaleString('en-IN') + ' points' + (uw.referral_code ? ' · code ' + uw.referral_code : ''), open: () => { h.setState({panel: null}); openAccount(h, officialAsAccount(uw)); }} : {line: 'No wallet yet: email or mobile not confirmed.', open: null},
     addRole: () => addRole(h, pu), reassign: () => reassignUser(h, pu), reset: () => resetPassword(h, pu), unlock: () => unlockUser(h, pu), toggle: () => toggleUser(h, pu), toggleLabel: pu.active ? 'Block user' : 'Unblock user', tbg: pu.active ? '#b3261e' : '#1d7a33'} : {fields: [], posts: [], roles: []};
   return {su};
 }
@@ -454,7 +469,7 @@ export function usersView(h: ConsoleHost) {
   // Mobile column: the last 4 digits only (audit WEB-DP-001; the server sends no more since BVTGC-75); the user panel
   // ("View") shows it, or the email, in full.
   const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ' + maskLast4(u.mobileLast4) : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: u.name[0], area: h.an(u.area),
-    blocked: !u.active, lastLogin: u.last, toggleLabel: u.active ? 'Block' : 'Unblock', tcolor: u.active ? '#b3261e' : '#1d7a33',
+    blocked: !u.active, lastLogin: u.last, locked: u.locked, never: u.active && u.last === 'Never', toggleLabel: u.active ? 'Block' : 'Unblock', tcolor: u.active ? '#b3261e' : '#1d7a33',
     // Reassign area is in the user panel (View); the table keeps View and Block / Unblock.
     canToggle: userCan(u, u.active ? 'block' : 'unblock'), view: () => openUser(h, u), toggle: () => toggleUser(h, u),
     selectable: selIds.includes(u.id), sel: picked.includes(u.id), toggleSel: () => h.toggleSel('userSel', u.id)}));

@@ -73,12 +73,12 @@ function openAd(h: ConsoleHost, a: Ad | null) {
   h.setState({af: a
     ? {id: a.id, title: a.title, link: a.link || '', ...media, kind: a.video ? 'video' : 'image', preview: a.video ? '' : a.image, vpreview: a.video || '', poster: a.video ? a.image : '', dur: a.duration_s || 0, ...adArea(h, a.area), start: a.starts_on || '', end: a.ends_on || '', active: !!a.is_active, tried: false, saving: false}
     : {id: null, title: '', link: '', ...media, kind: 'image', preview: '', vpreview: '', poster: '', dur: 0, d: '', m: '', v: '', start: today(), end: '', active: true, tried: false, saving: false}});
-  // A village banner: which mandal holds the village is known only once villages are loaded. Load them (once)
+  // A village banner: which mandal holds the village is known only once its villages are loaded. Load them
   // and fill the District / Mandal / Village menus, if this banner is still open.
   // A mandal banner: its optional Village menu lists that mandal's villages.
   if (a && a.area && a.area.level === 'MANDAL') void h.loadVillages(a.area.id);
   if (a && a.area && a.area.level === 'VILLAGE' && !adArea(h, a.area).v) {
-    void h.loadAllVillages().then(() => h.setState((st) => st.af && st.af.id === a.id ? {af: {...st.af, ...adArea(h, a.area)}} : null));
+    void h.loadVillageOf(a.area.id).then(() => h.setState((st) => st.af && st.af.id === a.id ? {af: {...st.af, ...adArea(h, a.area)}} : null));
   }
 }
 
@@ -211,11 +211,13 @@ export function adsView(h: ConsoleHost) {
     adSel: h.selView('adSel', shown.map((x) => x.a.id), (n) => ({title: 'Delete ' + n + ' banner' + (n === 1 ? '' : 's') + '?', body: 'They are removed from every Home page. This cannot be undone.', confirm: 'Delete ' + n, url: (id) => '/admin/ads/' + id + '/', done: () => loadAds(h)})),
     adRows: shown.map(({a, k}) => {
       const S = AD_STATUS[k];
+      // A running banner ending within 7 days says so, so the sponsor can be asked to renew in time.
+      const left = k === 'live' && a.ends_on ? Math.round((Date.parse(a.ends_on + 'T00:00:00') - Date.parse(today() + 'T00:00:00')) / 86400000) : null;
       const ar = a.area;
       return {rowKey: String(a.id), sel: s.adSel.includes(a.id), toggleSel: () => h.toggleSel('adSel', a.id), title: a.title, image: a.image, isVideo: !!a.video,
         // A frame one second in: the server's poster is a plain grey placeholder while it has no ffmpeg.
         frame: a.video ? a.video + '#t=1' : '', area: !ar || ar.level === 'STATE' ? 'Every village' : ar.name + ' ' + ar.level.toLowerCase(),
-        dates: adDates(a), views: viewsText(a.views), status: S.label, sbg: S.bg, scolor: S.color, dim: k === 'live' ? 1 : .55, canToggle: k !== 'ended', on: !!a.is_active, toggle: () => toggleAd(h, a), open: () => openAd(h, a)};
+        dates: adDates(a), views: viewsText(a.views), status: S.label, ending: left !== null && left <= 7 ? (left <= 0 ? 'Ends today' : left === 1 ? 'Ends tomorrow' : 'Ends in ' + left + ' days') : '', sbg: S.bg, scolor: S.color, dim: k === 'live' ? 1 : .55, canToggle: k !== 'ended', on: !!a.is_active, toggle: () => toggleAd(h, a), open: () => openAd(h, a)};
     }),
   };
 }

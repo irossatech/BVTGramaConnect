@@ -30,14 +30,15 @@ const primary = {height: "40px", padding: "0 18px", border: "0", borderRadius: "
 export default function Numbers({ v }: { v: View }) {
   return (
     <>
-      <SegmentTabs items={v.numTabs} label="Important numbers" />
+      {/* The sections, and what you can add to the open one at the right (owner, 28 Dec 2026). */}
+      <div style={{display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center"}}>
+        <SegmentTabs items={v.numTabs} label="Important numbers" />
+        <button onClick={v.isTypesTab ? v.addType : v.addNumber} style={primary}>{plus}{v.isTypesTab ? "Add type" : "Add number"}</button>
+      </div>
       {v.isTypesTab ? <>
-        <div className="sa-bar" style={{display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap"}}>
-          <span style={{flex: "1", minWidth: "240px", fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>Types group the numbers in the app. A hidden type's numbers stay saved.</span>
-          <button onClick={v.addType} style={primary}>{plus}Add type</button>
-        </div>
+        <span style={{fontSize: "13px", color: "#3b4a5c", lineHeight: "1.5"}}>Types group the numbers in the app. A hidden type's numbers stay saved.</span>
         <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "auto"}}>
-          <table style={{width: "100%", fontSize: "13px", minWidth: "620px"}}>
+          <table className="sa-stack" style={{width: "100%", fontSize: "13px", minWidth: "620px"}}>
             <thead>
               <tr style={{background: "#f7f9fb", color: "#647182", textAlign: "left", fontSize: "12px"}}>
                 <th style={th}>Type</th>
@@ -50,7 +51,7 @@ export default function Numbers({ v }: { v: View }) {
               {list(v.typeRows).map((_t, _i1) => (
                 <React.Fragment key={_t?.key ?? _i1}>
                   <tr style={{borderTop: "1px solid #f3f5f8"}}>
-                    <td style={td}>
+                    <td className="sa-main" style={td}>
                       <span style={{display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap"}}>
                         <span style={{fontWeight: "700", color: _t?.on ? "#0A2550" : "#647182"}}>{I(_t?.en)}</span>
                         {_t?.on ? null : <span style={{padding: "1px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "700", background: "#eef2f6", color: "#3b4a5c"}}>Hidden</span>}
@@ -58,8 +59,8 @@ export default function Numbers({ v }: { v: View }) {
                       {_t?.te && _t.te !== _t.en ? <span lang="te" style={{display: "block", fontSize: "12px", color: "#647182"}}>{I(_t?.te)}</span> : null}
                     </td>
                     <td style={{...td, color: "#3b4a5c"}}>{I(_t?.section)}</td>
-                    <td style={{...td, color: "#3b4a5c", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{I(_t?.count)}</td>
-                    <td style={{...td, textAlign: "right", whiteSpace: "nowrap"}}>
+                    <td data-l="Numbers" style={{...td, color: "#3b4a5c", textAlign: "right", fontVariantNumeric: "tabular-nums"}}>{I(_t?.count)}</td>
+                    <td className="sa-acts" style={{...td, textAlign: "right", whiteSpace: "nowrap"}}>
                       <span style={{display: "inline-flex", alignItems: "center", gap: "10px"}}>
                         <label style={{display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", fontWeight: "700", color: "#3b4a5c", cursor: "pointer"}}>
                           Show
@@ -89,13 +90,15 @@ export default function Numbers({ v }: { v: View }) {
           <select aria-label="Type" value={val(v.numType, "")} onChange={v.onNumType} style={select}>
             {list(v.numTypeOpts).map((_o, _i1) => <option key={_i1} value={val(_o?.id, "")}>{_o?.label}</option>)}
           </select>
+          <select aria-label="Check" value={val(v.numRecheck, "")} onChange={v.onNumRecheck} style={select}>
+            {list(v.numRecheckOpts).map((_o) => <option key={_o.id} value={_o.id}>{_o.label}</option>)}
+          </select>
           <span style={{flex: "1"}} />
-          <button onClick={v.importNumbers} style={{height: "40px", padding: "0 16px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap"}}>Import CSV</button>
-          <button onClick={v.addNumber} style={primary}>{plus}Add number</button>
+          <button onClick={v.importNumbers} style={{height: "38px", padding: "0 16px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: "pointer", fontSize: "13px", whiteSpace: "nowrap"}}>Import CSV</button>
         </div>
         <SelBar sel={v.numSel} removeLabel="Remove selected" />
         {v.numEmpty ? <EmptyState title={v.numEmptyText} hint={v.numEmptyHint} icon={PHONE} /> : <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "auto"}}>
-          <table style={{width: "100%", fontSize: "13px", minWidth: "820px"}}>
+          <table className="sa-stack" style={{width: "100%", fontSize: "13px", minWidth: "820px"}}>
             <thead>
               <tr style={{background: "#f7f9fb", color: "#647182", textAlign: "left", fontSize: "12px"}}>
                 <th style={{padding: "12px 0 12px 16px", width: "34px"}}>{v.numSel?.show ? <TickBox on={v.numSel?.all} some={v.numSel?.some} onChange={v.numSel?.toggleAll} label="Select all numbers on this page" /> : null}</th>
@@ -111,21 +114,21 @@ export default function Numbers({ v }: { v: View }) {
               {list(v.numRows).map((_c, _i1) => (
                 <React.Fragment key={_c?.rowKey ?? _i1}>
                   <tr style={{borderTop: "1px solid #f3f5f8"}}>
-                    <td style={{padding: "12px 0 12px 16px"}}>{_c?.canSel ? <TickBox on={_c?.sel} onChange={_c?.toggleSel} label={"Select " + (_c?.name || "")} /> : null}</td>
-                    <td style={td}>
+                    <td className="sa-tick" style={{padding: "12px 0 12px 16px"}}>{_c?.canSel ? <TickBox on={_c?.sel} onChange={_c?.toggleSel} label={"Select " + (_c?.name || "")} /> : null}</td>
+                    <td className="sa-main" style={td}>
                       <span style={{display: "block", fontWeight: "700", color: "#0A2550"}}>{I(_c?.name)}</span>
                       {_c?.te ? <span lang="te" style={{display: "block", fontSize: "12px", color: "#647182"}}>{I(_c?.te)}</span> : null}
                     </td>
-                    <td style={{...td, color: "#17212e", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
+                    <td className="sa-grow" style={{...td, color: "#17212e", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
                       <span style={{display: "block", fontWeight: "600"}}>{I(_c?.phone)}</span>
                       {_c?.email ? <span style={{display: "block", fontSize: "12px", color: "#647182"}}>{I(_c?.email)}</span> : null}
                     </td>
-                    <td style={{...td, color: "#3b4a5c"}}>{I(_c?.type)}</td>
-                    <td style={{...td, color: "#3b4a5c"}}>{I(_c?.area)}</td>
-                    <td style={td}>
+                    <td className="sa-later" style={{...td, color: "#3b4a5c"}}>{I(_c?.type)}</td>
+                    <td className="sa-later" style={{...td, color: "#3b4a5c"}}>{I(_c?.area)}</td>
+                    <td className="sa-later" style={td}>
                       <span style={css(`padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background: ${_c?.sbg ?? ""};color: ${_c?.scolor ?? ""}`)}>{I(_c?.status)}</span>
                     </td>
-                    <td style={{...td, textAlign: "right", whiteSpace: "nowrap"}}>
+                    <td className="sa-acts" style={{...td, textAlign: "right", whiteSpace: "nowrap"}}>
                       {/* Mark as checked only when the number needs a check (never checked, or not for 180 days). */}
                       <span style={{display: "inline-flex", gap: "6px"}}>
                         {_c?.canVerify ? <IconAct kind="verify" label={"Mark " + (_c?.name || "") + " as checked today"} onClick={_c?.verify} /> : null}

@@ -1,5 +1,5 @@
 // Reports › Wallet, Referrals by area, Top referrers and Banners (BVTGC-243): the cards' rows and words, without React
-// or the API (tests/reports-more.test.mjs). Loading and the buttons: logic/reportsMore.ts.
+// or the API (quality-checks/reports-more.test.mjs). Loading and the buttons: logic/reportsMore.ts.
 import type { ReportBanner, ReportRefDistrict, ReportTopReferrer, ReportWallet } from "./types";
 
 export type TopType = 'official' | 'citizen';
@@ -35,7 +35,7 @@ export function repMoreRows(m: RepMore, days: number, roleLabel: (key: string) =
       {label: 'Open accounts', value: num(w.accounts.total), color: '#0D3B7A'},
       {label: 'Deleted', value: num(w.accounts.deleted), color: '#647182'},
       {label: 'Referrals confirmed', value: num(w.referrals.confirmed), color: '#1F8A3B'},
-      {label: 'Not confirmed', value: num(w.referrals.rejected), color: '#647182'},
+      {label: 'Not counted', value: num(w.referrals.rejected), color: '#647182'},
       {label: 'By officials · by citizens', value: num(w.referrals.by_officials) + ' · ' + num(w.referrals.by_citizens), color: '#0A2550'},
     ] : [],
     rmPoints: w ? [

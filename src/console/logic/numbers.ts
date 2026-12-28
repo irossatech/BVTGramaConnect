@@ -13,7 +13,7 @@ export function loadNumbers(h: ConsoleHost, page: number) {
   const s = h.state;
   const latest = h.ticket('nums');
   h.setState(markLoad('nums', false, {numLoading: true}));
-  h.api.get<Paged<AdminContact>>('/admin/contacts/', {section: s.numTab, type: s.numType, q: s.numQ, ...(s.numTab === 'AREA' && s.numDistrict ? {level: 'DISTRICT', area_id: s.numDistrict} : {}), page, page_size: PAGE_SIZE})
+  h.api.get<Paged<AdminContact>>('/admin/contacts/', {section: s.numTab, type: s.numType, q: s.numQ, needs_recheck: s.numRecheck ? '1' : '', ...(s.numTab === 'AREA' && s.numDistrict ? {level: 'DISTRICT', area_id: s.numDistrict} : {}), page, page_size: PAGE_SIZE})
     .then((d) => latest() && h.setState({nums: d.results || [], numCount: d.count || 0, numPage: page, numPages: pageCount(d.count), numLoading: false}))
     .catch((e: unknown) => {
       if (!latest()) return;
@@ -66,10 +66,10 @@ function openNumber(h: ConsoleHost, c: AdminContact | null) {
   h.setState({nf: c
     ? {id: c.id, section: c.type.section, type: c.type.key, typeObj: {...c.type, is_other: !!c.custom_type}, custom: c.custom_type || '', name: c.name, te: c.name_te || '', phone: c.phone, email: c.email || '', level: a ? a.level : 'VILLAGE', area: a ? String(a.id) : '', ...(a ? stepsOf(h, a.level, String(a.id)) : {nfD: '', nfM: ''}), sort: String(c.sort_order == null ? 100 : c.sort_order), consent: !!c.consent_recorded}
     : {id: null, section: h.state.numTab === 'HELPLINE' ? 'HELPLINE' : 'AREA', type: '', custom: '', name: '', te: '', phone: '', email: '', level: 'VILLAGE', area: '', nfD: '', nfM: '', sort: '100', consent: false}});
-  // A village number: which mandal holds the village is known only once villages are loaded. Load them (once)
+  // A village number: which mandal holds the village is known only once its villages are loaded. Load them
   // and fill the District / Mandal steps, if this number is still open.
   if (c && a && a.level === 'VILLAGE' && !stepsOf(h, 'VILLAGE', String(a.id)).nfM) {
-    void h.loadAllVillages().then(() => h.setState((st) => st.nf && st.nf.id === c.id ? {nf: {...st.nf, ...stepsOf(h, 'VILLAGE', String(a.id))}} : null));
+    void h.loadVillageOf(a.id).then(() => h.setState((st) => st.nf && st.nf.id === c.id ? {nf: {...st.nf, ...stepsOf(h, 'VILLAGE', String(a.id))}} : null));
   }
 }
 
@@ -218,7 +218,8 @@ export function numbersView(h: ConsoleHost) {
     return {label: t.label, on, go: () => h.setState({numTab: t.id, numType: '', nf: null}, () => { if (t.id === 'TYPES') loadTypes(h); else loadNumbers(h, 1); })};
   });
   const numIds = s.nums.filter((c) => (c.allowed_actions || []).includes('remove')).map((c) => c.id);
-  const numRows = s.nums.map((c) => {
+  // "Needs check": the server filters once it takes needs_recheck=1 (BACKEND-CHANGES.md); until then, this page's rows.
+  const numRows = s.nums.filter((c) => !s.numRecheck || c.needs_recheck).map((c) => {
     const al = c.allowed_actions || [];
     const rc = c.needs_recheck;
     return {rowKey: String(c.id), canSel: al.includes('remove'), sel: s.numSel.includes(c.id), toggleSel: () => h.toggleSel('numSel', c.id), type: c.custom_type || c.type.name, name: c.name, te: c.name_te && c.name_te !== c.name ? c.name_te : '',
@@ -237,10 +238,11 @@ export function numbersView(h: ConsoleHost) {
       h.setState({numQ: e.target.value});
       h.later('numbers', () => loadNumbers(h, 1), 300);
     },
+    numRecheck: s.numRecheck ? '1' : '', numRecheckOpts: [{id: '', label: 'All numbers'}, {id: '1', label: 'Needs check'}], onNumRecheck: (e: FieldChange) => h.setState({numRecheck: !!e.target.value}, () => loadNumbers(h, 1)),
     numType: s.numType, numTypeOpts: [{id: '', label: 'All types'}, ...s.ctypes.filter((x) => x.section === s.numTab).map((x) => ({id: x.key, label: x.name}))], onNumType: (e: FieldChange) => h.setState({numType: e.target.value}, () => loadNumbers(h, 1)),
     numAreaFilter: s.numTab === 'AREA' && s.geo.length > 1, numDistrict: s.numDistrict, numDistrictOpts: [{id: '', label: 'All districts'}, ...districtOpts], onNumDistrict: (e: FieldChange) => h.setState({numDistrict: e.target.value}, () => loadNumbers(h, 1)),
     numCount: s.numCount + (s.numCount === 1 ? ' number' : ' numbers'), numEmpty: !numRows.length,
-    numEmptyText: s.numLoading ? 'Loading…' : s.loadFailed.nums ? LOAD_FAILED : s.numQ || s.numType || s.numDistrict ? 'No numbers match' : s.numTab === 'HELPLINE' ? 'No helplines yet' : 'No numbers yet',
+    numEmptyText: s.numLoading ? 'Loading…' : s.loadFailed.nums ? LOAD_FAILED : s.numRecheck && !s.numQ && !s.numType && !s.numDistrict ? 'No numbers need a check' : s.numQ || s.numType || s.numDistrict || s.numRecheck ? 'No numbers match' : s.numTab === 'HELPLINE' ? 'No helplines yet' : 'No numbers yet',
     numEmptyHint: s.numLoading || s.loadFailed.nums ? '' : s.numQ || s.numType || s.numDistrict ? 'Try another search or filter.' : 'Add a number, or import many at once from a CSV file.', numPager: pager(s.numPage, s.numPages, (p) => loadNumbers(h, p)), addNumber: () => openNumber(h, null), importNumbers: () => importNumbers(h), addType: () => addType(h),
     tfShow: !!s.tf, tf, tfErr, tfSaveLabel: s.tf && s.tf.saving ? (s.tf.id ? 'Saving…' : 'Adding…') : (s.tf && s.tf.id ? 'Save' : 'Add type'), tfTitle: s.tf && s.tf.id ? 'Edit contact type' : 'Add contact type', tfEditing: !!(s.tf && s.tf.id), tfSectionLabel: s.tf && s.tf.section === 'HELPLINE' ? 'Government helplines' : 'For villages', closeTF: () => h.setState({tf: null}), saveTF: () => saveType(h),
     onTF: (e: FieldChange) => {

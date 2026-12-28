@@ -423,6 +423,9 @@ export interface ContactMessage {
   message?: string;
   created_at: string;
   handled?: boolean;
+  handled_at?: string | null;
+  /** Who marked it handled (the server sends it; null while new). */
+  handled_by?: {id: string; name: string} | null;
 }
 
 // ---- contacts: important numbers (section 14) ----
@@ -606,6 +609,16 @@ export interface CitizenAccountRow {
   official?: { roles: string[] };
   /** Set by the console for an official: their login name, from GET /users/{id}/ (2026-12-12). */
   username?: string;
+  /** The full email for the open panel (19 Dec 2026): GET /admin/citizen-accounts/{id}/ (BACKEND-CHANGES item 4), or an
+   * official's GET /users/{id}/. Until then the panel shows email_hint. */
+  email?: string;
+  /** The full mobile number for the open panel (20 Dec 2026), from the same call; until then the last 4 digits. */
+  mobile?: string;
+  /** Who invited this citizen (20 Dec 2026, BACKEND-CHANGES item 5): null when they joined without a code; missing on an
+   * older server (the Citizens page shows "—"). */
+  referred_by?: { id: string; name: string; is_official?: boolean } | null;
+  /** How many citizens joined with this account's code (20 Dec 2026, BACKEND-CHANGES item 5); "—" until sent. */
+  referrals_count?: number | null;
 }
 
 /** A row of GET /admin/official-wallets/ (official wallet; contract section 21, "Officials' wallets"). */

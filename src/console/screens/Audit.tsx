@@ -39,7 +39,7 @@ export default function Audit({ v }: { v: View }) {
           Done by · What they did · On what (the post, user, service… it was about) · Date & time.
           The two text columns wrap onto more lines, never cut; Where is in the details panel. */}
       {v.auditEmpty ? <EmptyState title={v.auditEmptyText} hint={v.auditEmptyHint} icon="M9 12h6M9 16h6M9 8h6M5 3h14v18H5z" /> : <div style={{background: "#fff", border: "1px solid #eef2f6", borderRadius: "14px", overflow: "auto"}}>
-        <table style={{width: "100%", minWidth: "820px", fontSize: "13px", tableLayout: "fixed", borderCollapse: "collapse"}}>
+        <table className="sa-stack" style={{width: "100%", minWidth: "820px", fontSize: "13px", tableLayout: "fixed", borderCollapse: "collapse"}}>
           <colgroup>
             <col style={{width: "26%"}} /><col style={{width: "60%"}} /><col style={{width: "14%"}} />
           </colgroup>
@@ -52,8 +52,8 @@ export default function Audit({ v }: { v: View }) {
           </thead>
           <tbody>
             {list(v.auditRows).map((_a, _i1) => (
-              <tr key={_i1} onClick={_a.open} tabIndex={0} aria-label={_a.user + " " + _a.action + (_a.target ? " " + _a.target : "") + ", " + _a.ago} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); _a.open(); } }} className="sa-audit-row" style={{borderTop: "1px solid #f3f5f8", cursor: "pointer"}}>
-                <td style={cell}>
+              <tr key={_i1} onClick={_a.open} tabIndex={0} aria-label={_a.user + " " + _a.action + (_a.target ? " " + _a.target : "") + ", " + _a.ago} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); _a.open(); } }} style={{borderTop: "1px solid #f3f5f8", cursor: "pointer"}}>
+                <td className="sa-first" style={cell}>
                   <span style={{display: "flex", alignItems: "center", gap: "10px", minWidth: "0"}}>
                     <span aria-hidden="true" style={css(`width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-family:'Rubik',sans-serif;font-size:12px;background: ${_a?.bg ?? ""}`)}>{I(_a?.initial)}</span>
                     <span style={{minWidth: "0", lineHeight: "1.25"}}>
@@ -62,14 +62,14 @@ export default function Audit({ v }: { v: View }) {
                     </span>
                   </span>
                 </td>
-                <td style={cell}>
+                <td className="sa-main" style={cell}>
                   {/* The action, then on what and where in one quiet line; the tabs above already sort by kind. */}
                   <span style={{display: "flex", flexDirection: "column", gap: "3px", minWidth: "0", lineHeight: "1.4"}}>
                     <span style={{color: "#0A2550", fontWeight: "600"}}>{I(_a?.actionCap)}</span>
                     {_a?.detail ? <span style={{fontSize: "12.5px", color: "#647182", overflowWrap: "anywhere"}}>{I(_a?.detail)}</span> : null}
                   </span>
                 </td>
-                <td style={{...cell, ...oneLine, color: "#647182", textAlign: "right", fontVariantNumeric: "tabular-nums"}} title={_a.at}>{I(_a?.ago)}</td>
+                <td className="sa-end" style={{...cell, ...oneLine, color: "#647182", textAlign: "right", fontVariantNumeric: "tabular-nums"}} title={_a.at}>{I(_a?.ago)}</td>
               </tr>
             ))}
           </tbody>

@@ -5,6 +5,7 @@ import type { Paged, ReportActivity, ReportDistrict, ReportReviewTime, ReportSum
 import { RK, ROLE, markLoad, type State } from "../model";
 import type { ConsoleHost } from "./host";
 import { loadMoreReports } from "./reportsMore";
+import { openUserById } from "./users";
 
 export function loadReports(h: ConsoleHost) {
   // Each report fills its own section as it arrives, so one that fails does not blank the other three; the first
@@ -27,7 +28,7 @@ export function loadReports(h: ConsoleHost) {
   h.api.get<ReportSummary>('/admin/reports/summary/', days).then((summary) => put('summary', {summary})).catch(fail('summary'));
   h.api.get<ReportDistrict[]>('/admin/reports/posts-by-area/', days).then((byArea) => put('byArea', {byArea})).catch(fail('byArea'));
   h.api.get<ReportReviewTime[]>('/admin/reports/review-time/', days).then((reviewTime) => put('reviewTime', {reviewTime})).catch(fail('reviewTime'));
-  h.api.get<Paged<ReportActivity>>('/admin/reports/admin-activity/', {...days, page_size: 8}).then((activity) => put('activity', {activity: activity.results})).catch(fail('activity'));
+  h.api.get<Paged<ReportActivity>>('/admin/reports/admin-activity/', {...days, page_size: 20}).then((activity) => put('activity', {activity: activity.results})).catch(fail('activity'));
 }
 
 /** One report as CSV (also the Audit log's Export CSV on any other page). One export at a time. */
@@ -45,10 +46,12 @@ export function reportsView(h: ConsoleHost) {
   // A section never loaded whose last try failed (#7).
   const failed = (key: keyof State['reports']) => !RP[key] && !!s.loadFailed['rep_' + key];
   const waiting = (key: keyof State['reports']) => failed(key) ? 'Could not load.' : 'Loading…';
-  const byArea: {name: string; indent: string; weight: number; total: number; pub: number; pend: number; rej: number}[] = [];  // Busiest districts first (ties keep the server's A-Z order); each district's mandals stay under it.
+  // A district row opens Posts for that district (every status); mandal rows have no filter of their own, so stay plain.
+  const byArea: {name: string; indent: string; weight: number; total: number; pub: number; pend: number; rej: number; go: (() => void) | null}[] = [];  // Busiest districts first (ties keep the server's A-Z order); each district's mandals stay under it.
   [...(RP.byArea || [])].sort((a, b) => b.total - a.total).forEach((d) => {
-    byArea.push({name: d.district.name, indent: '0px', weight: 700, total: d.total, pub: d.published, pend: d.pending, rej: d.rejected});
-    d.mandals.forEach((m) => byArea.push({name: m.mandal.name, indent: '20px', weight: 500, total: m.total, pub: m.published, pend: m.pending, rej: m.rejected}));
+    byArea.push({name: d.district.name, indent: '0px', weight: 700, total: d.total, pub: d.published, pend: d.pending, rej: d.rejected,
+      go: h.navOk('posts') ? () => h.goPage('posts', {statusTab: 'All', pf: {...h.state.pf, district: String(d.district.id)}}) : null});
+    d.mandals.forEach((m) => byArea.push({name: m.mandal.name, indent: '20px', weight: 500, total: m.total, pub: m.published, pend: m.pending, rej: m.rejected, go: null}));
   });
   const SM = RP.summary;
   const days = SM ? SM.days : s.repDays;
@@ -64,7 +67,9 @@ export function reportsView(h: ConsoleHost) {
     const slow = !none && hours > limitH;
     return [{level: lv[0], text: none ? 'No reviews yet' : hours + ' h average · ' + r.reviews + (r.reviews === 1 ? ' review' : ' reviews'), slow, color: slow ? '#b3261e' : lv[1], w: none ? '0%' : Math.min(100, Math.round(hours / limitH * 100)) + '%'}];
   });
-  const adminActivity = (RP.activity || []).map((a) => ({name: a.user.name, role: (ROLE[RK[a.user.role]] || ROLE.village).label, area: a.area ? a.area.name : '—', reviewed: a.reviewed, pub: a.published, re: a.recheck, dis: a.discarded, avg: a.avg_review_hours == null ? '—' : a.avg_review_hours + ' h', last: h.fmtLast(a.last_active_at)}));
+  // An admin slower on average than the review time limit is in red; a row opens their panel.
+  const adminActivity = (RP.activity || []).map((a) => ({name: a.user.name, role: (ROLE[RK[a.user.role]] || ROLE.village).label, area: a.area ? a.area.name : '—', reviewed: a.reviewed, pub: a.published, re: a.recheck, dis: a.discarded, avg: a.avg_review_hours == null ? '—' : a.avg_review_hours + ' h' + (a.avg_review_hours > limitH ? ' · slow' : ''), slow: a.avg_review_hours != null && a.avg_review_hours > limitH, last: h.fmtLast(a.last_active_at),
+    go: h.navOk('users') && a.user.id ? ((id) => () => openUserById(h, id))(a.user.id) : null}));
   return {
     repFailed: (['summary', 'byArea', 'reviewTime', 'activity'] as const).some(failed), repRetry: () => loadReports(h),
     repSummary, byArea, reviewTime, adminActivity, exporting: s.exporting, repDays: days, repPeriods: [7, 30, 90].map((d) => ({label: d + ' days', on: s.repDays === d, go: () => h.setState({repDays: d, reports: {summary: null, byArea: null, reviewTime: null, activity: null}}, () => loadReports(h))})), repLimitH: limitH,

@@ -3,7 +3,7 @@
 // A module holds one screen's loaders, actions and renderVals() values; the state stays in Console.tsx.
 import type GC_API from "../api";
 import type { Area } from "../types";
-import type { AreaOption, BulkOptions, ModalSpec, NavKey, SelId, SelKey, SelView, State, TeForm } from "../model";
+import type { AreaOption, BulkOptions, ModalSpec, NavKey, PageKey, SelId, SelKey, SelView, State, TeForm } from "../model";
 
 /** A state change, as for React's setState: the changed keys, or a function of the current state. */
 export type StateUpdate = Partial<State> | null | ((s: Readonly<State>) => Partial<State> | null);
@@ -37,6 +37,8 @@ export interface ConsoleHost {
   nuGen: string | undefined;
   /** The areas a role can be given (role key: district, mandal, village…), active ones only, from the geography tree. */
   areaOptions(role: string): AreaOption[];
+  /** Opens a sidebar page (closing panels, loading it), with `pre` set first: a filter it should open with. */
+  goPage(p: PageKey, pre?: Partial<State>): void;
   /** Whether this user may open a sidebar page (NAV_PERM); it only hides it. */
   navOk(key: NavKey): boolean;
   /** Suggests the Telugu name from the English one in a form (Google Input Tools via the server), unless typed by hand. */
@@ -49,6 +51,8 @@ export interface ConsoleHost {
   loadVillages(mandalId: number | string): Promise<void>;
   /** Loads every village (once): geography search and export, and pickers that list all villages. */
   loadAllVillages(): Promise<void>;
+  /** The villages of the mandal this village is in. */
+  loadVillageOf(villageId: number): Promise<void>;
   /** Ticks or unticks one row for the bulk bar. */
   toggleSel(key: SelKey, id: SelId): void;
   /** The bulk bar's values for a list's ticked rows. */

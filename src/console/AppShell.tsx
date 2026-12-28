@@ -2,6 +2,7 @@
 // download, fetched after sign-in, so the login and change-password screens show from a small first download
 // (owner's choice of 14 Nov 2026, audit WEB-PERF-003, backlog 25). The markup is moved here unchanged from
 // Console.tsx's render(); the logic and state stay in Console.tsx.
+import { useEffect } from "react";
 import type { View } from "./Console";
 import Sidebar from "./layout/Sidebar";
 import TopBar from "./layout/TopBar";
@@ -18,7 +19,7 @@ import Ads from "./screens/Ads";
 import Services from "./screens/Services";
 import Numbers from "./screens/Numbers";
 import SettingsScreen from "./screens/Settings";
-import CitizensWallet, { ReferralTree } from "./screens/CitizensWallet";
+import CitizensWallet, { Citizens, ReferralTree } from "./screens/CitizensWallet";
 import CitizenAccountPanel from "./panels/CitizenAccountPanel";
 import MyWalletPanel from "./panels/MyWalletPanel";
 import WalletDialog from "./panels/WalletDialog";
@@ -34,17 +35,37 @@ import NumberFormPanel from "./panels/NumberForm";
 import TypeFormPanel from "./panels/TypeForm";
 import ConfirmModal from "./panels/ConfirmModal";
 
+/** The phone drawer: focus goes to the page you are on, and back to the menu button when the drawer closes. A window
+    made wide while it is open closes it, so the page behind is never left locked. */
+function useDrawer(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    document.querySelector<HTMLElement>("#sa-nav [aria-current]")?.focus();
+    const wide = window.matchMedia("(min-width:901px)");
+    wide.addEventListener("change", close, { once: true });
+    return () => {
+      wide.removeEventListener("change", close);
+      // After the page behind is unlocked again.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(".sa-burger")?.focus());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `close` is new on every render; only opening and closing count
+  }, [open]);
+}
+
 export default function AppShell({ v }: { v: View }) {
+  useDrawer(v.navOpen, v.toggleNav);
   return (
     <>
 
       {" "}
       <div className={"sa-shell" + (v.navOpen ? " is-open" : "")} style={{display: "grid", gridTemplateColumns: "248px minmax(0, 1fr)", height: "100dvh", overflow: "hidden"}}>
+        {/* The first Tab stop: past the side bar, straight to the page. A button, as the address after # is the open page. */}
+        <button className="sa-skip" onClick={() => document.getElementById("sa-main")?.focus()}>Skip to content</button>
         <Sidebar v={v} />
-        <button className="sa-scrim" aria-label="Close menu" tabIndex={v.navOpen ? 0 : -1} onClick={v.toggleNav} />
-        <main style={{display: "flex", flexDirection: "column", minWidth: "0", minHeight: "0"}}>
+        <div className="sa-scrim" aria-hidden="true" onClick={v.toggleNav} />
+        <main inert={v.navOpen} style={{display: "flex", flexDirection: "column", minWidth: "0", minHeight: "0"}}>
           <TopBar v={v} />
-          <div ref={v.scrollRef} style={{flex: "1", minHeight: "0", overflowY: "auto"}}>
+          <div ref={v.scrollRef} id="sa-main" tabIndex={-1} style={{flex: "1", minHeight: "0", overflowY: "auto", outline: "none"}}>
           <div className="sa-content" style={{padding: "24px 28px 40px", display: "flex", flexDirection: "column", gap: "20px", animation: "sa-fade .2s ease-out"}}>
             {/* DASHBOARD */}
             {v.pg?.dashboard ? <DashboardScreen v={v} /> : null}
@@ -76,6 +97,8 @@ export default function AppShell({ v }: { v: View }) {
             {v.pg?.wallet ? <CitizensWallet v={v} /> : null}
             {/* REFERRAL TREE (owner, 16 Dec 2026): every official by rank and their own referrals */}
             {v.pg?.referrals ? <ReferralTree v={v} /> : null}
+            {/* CITIZENS (20 Dec 2026): every citizen with a wallet account and who invited them */}
+            {v.pg?.citizens ? <Citizens v={v} /> : null}
           </div>
           </div>
         </main>

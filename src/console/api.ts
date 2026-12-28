@@ -30,6 +30,11 @@ export class ApiError extends Error {
 }
 
 const SAFE: ReadonlySet<Method> = new Set<Method>(["GET"]);
+// How long a call may take, to the last byte of the answer, so a page never stays on "Loading…". A save gets longer
+// than the server's own 60 s, so its real answer comes first. Uploads and file downloads have no limit: a 60 MB video
+// on a slow line takes many minutes.
+const READ_MS = 60_000;
+const WRITE_MS = 90_000;
 let csrfReady: Promise<null> | null = null;
 
 function cookie(name: string): string {
@@ -48,7 +53,18 @@ function headers(method: Method, extra: Record<string, string> = {}): Record<str
 
 async function toError(response: Response): Promise<ApiError> {
   const err = await errorBody(response);
-  return new ApiError(err.message || "Request failed (" + response.status + ")", response.status, err.code, err);
+  // No words from the API (an Nginx page): say what it means, not the number.
+  const words = response.status === 429 ? "The server is busy right now. Wait a minute and try again."
+    : response.status >= 500 ? "The server had a problem. Try again in a minute."
+      : "Request failed (" + response.status + ")";
+  return new ApiError(err.message || words, response.status, err.code, err);
+}
+
+/** No (whole) answer: offline, the server down, or the time limit. Plain words instead of the browser's own. */
+function noAnswer(e: unknown, method: Method): ApiError {
+  if (!(e instanceof DOMException && e.name === "TimeoutError")) return new ApiError("The server could not be reached. Check the connection and try again.", 0, "network", {});
+  return new ApiError(SAFE.has(method) ? "The server took too long to answer. Try again in a minute."
+    : "The server took too long to answer. It may still have saved this: check before you try again.", 0, "timeout", {});
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -65,7 +81,7 @@ function buildUrl(path: string, query?: Query): string {
 // Makes sure the CSRF cookie exists before the first write.
 function csrf(force = false): Promise<null> {
   if (force || !csrfReady || !cookie("csrftoken")) {
-    csrfReady = fetch(apiBase + "/auth/csrf/", { method: "GET", credentials: "same-origin", headers: headers("GET") }).then(
+    csrfReady = fetch(apiBase + "/auth/csrf/", { method: "GET", credentials: "same-origin", headers: headers("GET"), signal: AbortSignal.timeout(READ_MS) }).then(
       (r) => {
         if (!r.ok) csrfReady = null;
         return null;
@@ -86,6 +102,8 @@ interface RequestOptions {
   /** An automatic check the user did not ask for (the bell's and the requests' once-a-minute refresh): sent with
    *  X-Background-Request: 1, so the server does not count it as activity for the idle sign-out (Jira BVTGC-72). */
   background?: boolean;
+  /** A file to save (an export): no time limit. */
+  file?: boolean;
 }
 
 async function send(method: Method, path: string, opts: RequestOptions = {}): Promise<Response> {
@@ -97,22 +115,46 @@ async function send(method: Method, path: string, opts: RequestOptions = {}): Pr
     extra["Content-Type"] = "application/json";
     payload = JSON.stringify(opts.body);
   }
+  const signal = opts.form || opts.file ? undefined : AbortSignal.timeout(SAFE.has(method) ? READ_MS : WRITE_MS);
   let response: Response;
   try {
     // cache "no-cache": the console always asks the server, never a copy the browser kept. The public category list,
     // for one, is sent cacheable for an hour (for the app), and a newly switched-on category must show at once.
-    response = await fetch(buildUrl(path, opts.query), { method, headers: headers(method, extra), body: payload, credentials: "same-origin", cache: "no-cache" });
-  } catch {
-    // No answer at all (offline, server down): a plain message instead of the browser's "Failed to fetch".
-    throw new ApiError("The server could not be reached. Check the connection and try again.", 0, "network", {});
+    response = await fetch(buildUrl(path, opts.query), { method, headers: headers(method, extra), body: payload, credentials: "same-origin", cache: "no-cache", signal });
+  } catch (e) {
+    throw noAnswer(e, method);
   }
   if (!response.ok) throw await toError(response);
   return response;
 }
 
-async function request<T>(method: Method, path: string, opts?: RequestOptions): Promise<T> {
+async function exchange<T>(method: Method, path: string, opts?: RequestOptions): Promise<T> {
   const response = await send(method, path, opts);
-  return (response.status === 204 ? null : await response.json()) as T;
+  if (response.status === 204) return null as T;
+  try {
+    return (await response.json()) as T;
+  } catch (e) {
+    if (e instanceof SyntaxError) throw e; // an answer that is not JSON
+    throw noAnswer(e, method); // cut off, or out of time, half way through the answer
+  }
+}
+
+/** Saves on their way, by what they send. */
+const saving = new Map<string, Promise<unknown>>();
+
+/** The same save asked for again while the first is still on its way (a double click on Save, on any page) is the
+ *  first one: it gets that answer, and the server is asked once. */
+function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
+  if (SAFE.has(method)) return exchange<T>(method, path, opts);
+  const sent = opts.form
+    ? [...opts.form].map(([k, v]) => (typeof v === "string" ? [k, v] : [k, v.name, v.size, v.lastModified]))
+    : opts.body;
+  const key = method + " " + buildUrl(path, opts.query) + " " + JSON.stringify(sent);
+  const going = saving.get(key);
+  if (going) return going as Promise<T>;
+  const now = exchange<T>(method, path, opts).finally(() => saving.delete(key));
+  saving.set(key, now);
+  return now;
 }
 
 /** Hands a file to the browser's download, under `filename`. */
@@ -127,7 +169,7 @@ export function saveFile(blob: Blob, filename: string): void {
 }
 
 async function download(path: string, query: Query, filename: string): Promise<void> {
-  saveFile(await (await send("GET", path, { query })).blob(), filename);
+  saveFile(await (await send("GET", path, { query, file: true })).blob(), filename);
 }
 
 const GC_API = {
@@ -143,13 +185,14 @@ const GC_API = {
   start: <T>() => csrf(true).then(() => request<T>("GET", "/me/")),
   login: <T>(username: string, password: string) =>
     csrf(true).then(() => request<T>("POST", "/auth/session/login/", { body: { username, password } })),
-  // False only when the server could not be reached: then the session may still be alive in this browser.
+  // False unless the server confirmed it: no answer, a 429, a 5xx or a refused CSRF token all leave the session alive
+  // in this browser. (401: there was no session left to end.) The CSRF cookie is asked for again on the next try.
   logout: async (): Promise<boolean> => {
     try {
       await request<null>("POST", "/auth/session/logout/", { body: {} });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 0) return false;
-      /* already gone */
+      csrfReady = null;
+      return e instanceof ApiError && e.status === 401;
     }
     csrfReady = null;
     return true;

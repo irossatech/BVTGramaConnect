@@ -8,7 +8,7 @@ export default function PostDetail({ v }: { v: View }) {
   return (
     <>
       <div style={{display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap"}}>
-        <div className="sc-host-x" style={{display: "contents"}}><ds.Badge tone={v.sp?.cat}>{I(v.sp?.catLabel)}</ds.Badge></div>
+        <div className="sc-host-x" style={{display: "contents"}}><ds.Badge tone={v.sp?.cat} style={v.sp?.catStyle}>{I(v.sp?.catLabel)}</ds.Badge></div>
         {v.sp?.urgent ? <span style={{padding: "3px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "700", background: "#fde7e5", color: "#b3261e"}}>Urgent</span> : null}
         {v.sp?.hasEvent ? <span style={css(`padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background: ${v.sp?.eventBg ?? ""};color: ${v.sp?.eventColor ?? ""}`)}>{I(v.sp?.eventLabel)}</span> : null}
         <span style={{fontSize: "12px", color: "#647182"}}>{"Shown to "}{I(v.sp?.area)}{" · "}{I(v.sp?.date)}</span>

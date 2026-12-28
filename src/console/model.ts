@@ -7,8 +7,8 @@ import type { RepMore } from "./reportsMoreText";
 import type {
   Actor, Ad, AdminContact, AdminContactType, Area, AreaLevel, AuditEntry, CatalogItem, Category, ContactImportError, ContactMessage, ContactTypeRef, Dashboard, GeoState,
   ConsoleNotification, ListOrPage, Me, Media, NotificationTemplate, Post, PostCitizen, PostEvent,
-  ReportActivity, ReportDistrict, ReportReviewTime, ReportSummary, ReviewAction, RoleAssignment, ServiceRequest, BlockedCitizenRow, CitizenBlock,
-  CitizenAccountRow, MyReferralRow, OfficialWalletRow, ReferralRow, StaySummary, WalletEntryRow, WalletSummary } from "./types";
+  OfficialWalletRow, ReportActivity, ReportDistrict, ReportReviewTime, ReportSummary, ReportWallet, ReviewAction, RoleAssignment, ServiceRequest, BlockedCitizenRow, CitizenBlock,
+  CitizenAccountRow, MyReferralRow, ReferralRow, StaySummary, WalletEntryRow, WalletSummary } from "./types";
 // ---- the console's own shapes (API data mapped for the markup) ----
 
 export type Props = Record<string, never>;
@@ -32,7 +32,7 @@ export interface ContactForm {
 }
 
 export const EMPTY_CONTACT: ContactForm = {email: '', mobile: '', codeStep: false, code: '', hint: '', errs: {}, err: '', resendAt: 0, now: 0, busy: false};
-export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet" | "referrals";
+export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet" | "referrals" | "citizens";
 /** A page, or the services list (a view of the requests page with its own permissions). */
 export type NavKey = PageKey | "services";
 export type StatusTab = "All" | "Pending" | "Escalated" | "Published" | "Recheck" | "Rejected" | "Blocked";
@@ -112,6 +112,9 @@ export interface WalletDialog {
   /** Adjust points: the number typed and whether it adds or takes away. */
   points: string;
   sign: "+" | "-";
+  /** Adjust points: sent as `client_ref`, one per opened dialog, so a repeat after a lost answer counts once
+   *  (BACKEND-PRODUCTION-PLAN.md item 3; an older server ignores it). */
+  ref: string;
   /** Find: the full mobile number or email the caller gives (sent in a POST body only). */
   find: string;
   /** Find: the accounts found; null before a search. */
@@ -469,7 +472,8 @@ export interface WalletForm {
 export interface SettingsState {
   /** The settings version last read or saved (2026-12-18), sent with every PATCH. */
   version?: number;
-  escalation: number;
+  /** '' while the box is empty. */
+  escalation: number | "";
   /** '' while the box is empty. */
   citizenPerDay: number | "";
   /** Service requests per phone in 24 hours, 0 = no limit (2026-12-26); '' while the box is empty. */
@@ -592,6 +596,8 @@ export interface State {
   panelHistory: ReviewAction[];
   panelUser: AdminUser | null;
   panelUserPosts: PostRow[];
+  /** The user panel's official's wallet: undefined while loading, null when they have none. */
+  panelUserWallet: OfficialWalletRow | null | undefined;
   drawerOpen: boolean;
   nu: NewUserForm;
   audit: AuditEntry[];
@@ -614,20 +620,12 @@ export interface State {
   /** The pills' numbers from GET /admin/contact-messages/ status_counts (search applied, pill not). */
   contactCounts: Partial<Record<"new" | "handled" | "all", number>>;
   /** Citizens & wallet (BVTGC-139/140): the tab open. */
-  waTab: "accounts" | "officials" | "referrals" | "entries";
+  waTab: "referrals" | "entries";
   /** The Referral tree tab (owner, 16 Dec 2026; logic/referralTree.ts). */
   waTree: TreeState;
   /** The overview cards' totals (2026-12-12): every account, every official, every wallet entry (count only). */
-  waSum: {accounts?: number; officials?: number; entries?: number};
+  waSum: {entries?: number};
   /** Officials' wallets tab (official wallet): GET /admin/official-wallets/ (search, 20 a page). */
-  waOff: OfficialWalletRow[];
-  waOffCount: number;
-  waOffPage: number;
-  waOffPages: number;
-  waOffLoading: boolean;
-  waOffQ: string;
-  /** Officials' wallets filter (2026-12-11): '' all, 'not_confirmed' (contact_details) or 'no_phone' (phone=missing). */
-  waOffShow: string;
   /** Referrals tab: '' (anyone), official or citizen (referrer_type). */
   waRefType: string;
   /** Accounts tab: GET /admin/citizen-accounts/ (search, status and village filters, 20 a page). */
@@ -648,6 +646,13 @@ export interface State {
   waHistory: WalletEntryRow[];
   waHistoryCount: number;
   waHistoryLoading: boolean;
+  waHistoryFailed: boolean;
+  /** The open account's referrals (20 Dec 2026), from GET /admin/referrals/?q=<its code>: who invited it and whom it
+   * invited. null while loading; failed when it could not be read. */
+  waRefsOf: {id: string; rows: ReferralRow[] | null; count: number; failed: boolean} | null;
+  /** The Citizens page (20 Dec 2026): every referral by code, for Referred by and Invited until the account row
+   * carries them (BACKEND-CHANGES item 5). null: not loaded (or not allowed). */
+  waRefIndex: {by: Record<string, {name: string; is_official?: boolean}>; n: Record<string, number>} | null;
   waBalance: WalletSummary | null;
   waDlg: WalletDialog | null;
   /** My wallet (profile menu, official wallet): the signed-in Super Admin's own wallet from GET /wallet/ and the
@@ -672,6 +677,8 @@ export interface State {
   waEntKind: string;
   waEntStatus: string;
   /** India dates, YYYY-MM-DD; '' when not chosen. */
+  /** Wallet entries of one wallet only (the account panel's See all): sent as account_id. */
+  waEntAccount: {id: string; name: string} | null;
   waEntFrom: string;
   waEntTo: string;
   contactPage: number;
@@ -689,6 +696,8 @@ export interface State {
   numType: string;
   /** Important numbers (village tab): one district's numbers only, or '' for all (as in the app). */
   numDistrict: string;
+  /** Important numbers: only those due for a re-check (needs_recheck). */
+  numRecheck: boolean;
   ctypes: ContactTypeRef[];
   ctypesAdmin: AdminContactType[];
   nf: NumberForm | null;
@@ -697,7 +706,10 @@ export interface State {
   /** The Users list's own active/blocked counts, so the Dashboard cards match the list they open. */
   dashPeople: { active: number; blocked: number } | null;
   /** Dashboard "Needs attention": one-row counts from each list; a key is missing until (or unless) it loads. */
-  dashAttn: Partial<Record<'requests' | 'messages' | 'officials', number>>;
+  /** Needs attention counts, and the sidebar badges (requests, messages); `escalated` comes from the dashboard call. */
+  dashAttn: Partial<Record<'escalated' | 'requests' | 'inProgress' | 'messages' | 'officials', number>>;
+  /** Reports' wallet numbers by period: 7 days for the Dashboard, 30 for Settings beside the rewards. */
+  walletRep: Partial<Record<7 | 30, ReportWallet>>;
   /** Reports' period in days (7, 30 or 90); the server takes 1 to 366. */
   repDays: number;
   /** Each report loads on its own (null until it arrives), so one that fails leaves the others on screen. */
