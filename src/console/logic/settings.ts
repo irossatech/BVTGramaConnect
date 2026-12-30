@@ -111,7 +111,10 @@ function walletFrom(st: Settings, before: WalletForm): WalletForm {
     perMonth: st.referrals_per_month ?? 0, perPhone: st.welcome_bonuses_per_phone ?? 0,
     // Shown before the server has them (29 Dec 2026), with the lead's numbers.
     officialPost: st.official_post_points ?? before.officialPost, citizenPost: st.citizen_post_points ?? before.citizenPost, perRupee: st.points_per_rupee ?? before.perRupee,
-    officialPerMonth: st.official_referrals_per_month ?? null, officialMultiplier: st.official_referral_multiplier ?? null,
+    officialPerMonth: st.official_referrals_per_month ?? null,
+    // A Distributor's reward in points (30 Dec 2026). A server from before that still pays the multiplier: show that instead.
+    distributorPoints: st.distributor_referral_points ?? null,
+    officialMultiplier: st.distributor_referral_points === undefined ? st.official_referral_multiplier ?? null : null,
     // Stay-active bonus (BVTGC-218): shown before the server has it (BVTGC-217), with the form's defaults.
     stayOn: st.stay_bonus_enabled ?? before.stayOn, staySteps: st.stay_bonus_steps ? [...st.stay_bonus_steps].sort((a, b) => a.days - b.days) : before.staySteps,
     stayMult: st.stay_bonus_multiplier != null ? String(st.stay_bonus_multiplier) : before.stayMult, stayMax: st.stay_bonus_max_points ?? before.stayMax, stayAdd: '', staySum: before.staySum};
@@ -154,10 +157,12 @@ export function loadSettings(h: ConsoleHost) {
 
 // ---- the citizen wallet (BVTGC-140; BackEnd contract section 21, "Settings"; mockup console.html frame 5) ----
 
-type WalletNum = 'officialPost' | 'citizenPost' | 'perRupee' | 'reward' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
+type WalletNum = 'officialPost' | 'citizenPost' | 'perRupee' | 'reward' | 'distributorPoints' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
   {key: 'reward', field: 'referral_reward_points', label: 'Citizen referral reward (points)', help: 'To a citizen when a friend joins with their code. 0–10,000.'},
+  {key: 'distributorPoints', field: 'distributor_referral_points', label: "Distributor's referral reward (points)", help: 'To a Distributor when a friend joins with their code. 1–100.'},
+  // Only on a server from before 30 Dec 2026, which has no distributorPoints.
   {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Distributor's referral reward (× the citizen reward)", help: ''},
   // No holding period since 2026-12-16 (lead's decision): the inviter is paid at sign-up; hold and active days are gone.
   {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 = no limit. Up to 1,000.'},
@@ -173,7 +178,7 @@ const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help:
 /** The numbers as Settings shows them: who earns for a referral, then for a post (29 Dec 2026). */
 const WALLET_GROUPS: readonly {title: string; note: string; keys: readonly WalletNum[]}[] = [
   {title: 'Referral points', note: 'Admins can refer citizens but earn no points for it. Only Distributors do. The new citizen always gets the welcome bonus.',
-    keys: ['reward', 'officialMultiplier', 'perMonth', 'officialPerMonth', 'welcome', 'perPhone']},
+    keys: ['reward', 'distributorPoints', 'officialMultiplier', 'perMonth', 'officialPerMonth', 'welcome', 'perPhone']},
   {title: 'Post points', note: 'Given once, when the post goes live. Taken back if the post is taken down.', keys: ['officialPost', 'citizenPost']},
 ];
 
@@ -210,6 +215,10 @@ function saveWallet(h: ConsoleHost) {
   }
   if (!w.perRupee) {
     h.setState((s) => ({settings: {...s.settings, walletErr: {points_per_rupee: 'Enter a number from 1 to 1,000.'}}}));
+    return;
+  }
+  if (w.distributorPoints !== null && (Number(w.distributorPoints) < 1 || Number(w.distributorPoints) > 100)) {
+    h.setState((s) => ({settings: {...s.settings, walletErr: {distributor_referral_points: 'Enter a number from 1 to 100.'}}}));
     return;
   }
   const stayErr = stayErrors(w);

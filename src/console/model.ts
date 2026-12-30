@@ -476,8 +476,10 @@ export interface WalletForm {
   perRupee: number | "";
   /** Officials' own monthly limit (2026-12-12); null while the server does not have it (the field stays hidden). */
   officialPerMonth: number | "" | null;
-  /** Officials' reward multiplier (2026-12-12; was fixed at 2); null while the server does not have it. */
+  /** Officials' reward multiplier (2026-12-12; was fixed at 2): only for a server without distributorPoints, else null. */
   officialMultiplier: number | "" | null;
+  /** A Distributor's referral reward in points, 1 to 100 (30 Dec 2026); null while the server does not have it. */
+  distributorPoints: number | "" | null;
   /** Stay-active bonus (BVTGC-218): on/off; the steps (sorted by days, points '' while the box is empty); the Fill
    *  points multiplier (1 to 5) and cap (0 = none); the days being added; and the server's summary (null until it has one). */
   stayOn: boolean;

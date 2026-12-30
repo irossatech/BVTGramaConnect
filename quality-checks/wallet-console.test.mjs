@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountTone, codeWaiting, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, mandalPickLabel, parsePoints, reasonWords, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, typedViewSecs, viewRange, viewSecsBad, viewsText } from "../src/console/walletText.ts";
+import { accountTone, codeWaiting, compactCount, contactLine, daysLabel, entryKind, entryTone, findBody, mandalPickLabel, parsePoints, reasonWords, referralTag, referralTone, signed, activeDaysLabel, fillPoints, multError, multInput, multLiveError, stayPoints, stayTotal, stepPointsError, tooPersonalToSearch, typedViewSecs, viewRange, viewSecsBad, viewsText } from "../src/console/walletText.ts";
 
 test("a full number or email is never searched in a web address (BVTGC-161)", () => {
   for (const personal of ["9876543210", "+91 98765 43210", "98765-43210", "09876543210", "lakshmi@gmail.com", "@gmail", "ravi 9876543210"]) {
@@ -135,4 +135,16 @@ test("codeWaiting names the first step still open for an official's referral cod
   assert.equal(codeWaiting({contact_required: true, email_hint: "r***@x.in", email_verified: true}), "Mobile not confirmed yet");
   assert.equal(codeWaiting({contact_required: false, email_verified: true, phone_recorded: false}), "Not signed in on Android yet");
   assert.equal(codeWaiting({contact_required: false, email_verified: true, phone_recorded: true}), "Not given yet");
+});
+
+test("the referrals list names the points a referral pays, not a multiplier (30 Dec 2026)", () => {
+  assert.equal(referralTag({reward_multiplier: 1, points: 35}), "· 35 points");
+  assert.equal(referralTag({reward_multiplier: 2, points: 100}), "· 100 points", "an older Distributor referral");
+  assert.equal(referralTag({reward_multiplier: 0, points: 0}), "· 0 points", "an admin earns none");
+  assert.equal(referralTag({reward_multiplier: 1, points: 1}), "· 1 point");
+  assert.equal(referralTag({reward_multiplier: 1, points: 1500}), "· 1,500 points");
+  // A server from before 30 Dec 2026 sends no points.
+  assert.equal(referralTag({reward_multiplier: 2}), "× 2");
+  assert.equal(referralTag({reward_multiplier: 1}), "");
+  assert.equal(referralTag({}), "");
 });

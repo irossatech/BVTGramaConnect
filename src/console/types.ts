@@ -682,8 +682,10 @@ export interface ReferralRow {
   decided_at: string | null;
   /** null when the hourly job decided. */
   decided_by: { id: string; name: string } | null;
-  /** 2 when the referrer is an official, else 1 (official wallet). */
+  /** 1 for a citizen and, since 30 Dec 2026, a Distributor; 0 for another official; older Distributor referrals keep 2. */
   reward_multiplier?: number;
+  /** What the referrer earns or earned; 0 when the reward was not paid (30 Dec 2026; older servers leave it out). */
+  points?: number;
   allowed_actions: string[];
 }
 
@@ -745,8 +747,11 @@ export interface WalletSettings {
   official_post_points?: number;
   citizen_post_points?: number;
   points_per_rupee?: number;
-  /** A Distributor's reward = this × referral_reward_points; other officials earn none (29 Dec 2026). */
+  /** A Distributor's reward was this × referral_reward_points (29 Dec 2026). Pays nothing since 30 Dec 2026: the
+   *  console shows and saves it only on a server without distributor_referral_points. */
   official_referral_multiplier?: number;
+  /** A Distributor's referral reward in plain points, 1 to 100 (owner, 30 Dec 2026); other officials earn none. */
+  distributor_referral_points?: number;
   welcome_bonuses_per_phone?: number;
   /** Stay-active bonus (BVTGC-217): on/off and each step's active days and points. The multiplier and the cap
    *  (0 = none) are only remembered for the console's Fill points; the server never works points out from them. */

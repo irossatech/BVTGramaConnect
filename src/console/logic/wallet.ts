@@ -18,7 +18,7 @@ import { ApiError } from "../api";
 import { newClientRef } from "../clientRef";
 import type { CitizenAccountRow, MyReferralRow, User, OfficialWalletRow, Paged, ReferralRow, Settings, WalletEntryRow, WalletSummary } from "../types";
 import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
-import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
+import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTag, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
 import { pointsWorth } from "../offer";
 import type { ConsoleHost } from "./host";
@@ -491,7 +491,7 @@ function referralsAndEntries(h: ConsoleHost) {
     },
     waRefRows: s.waRefs.map((r) => {
       const tone = referralTone(r.status), why = r.status === 'REJECTED' && r.reason_key !== 'rejected' ? reasonWords(r.reason_key) : '';
-      return {rowKey: r.id, ...party('referrer', r.referrer), referrerOfficial: !!r.referrer.is_official, multiplier: (r.reward_multiplier || 1) > 1 ? '× ' + r.reward_multiplier : '',
+      return {rowKey: r.id, ...party('referrer', r.referrer), referrerOfficial: !!r.referrer.is_official, multiplier: referralTag(r),
         ...party('referee', r.referee),
         joined: day(h, r.pending_at),
         statusLabel: tone.label, sbg: tone.bg, scolor: tone.color,

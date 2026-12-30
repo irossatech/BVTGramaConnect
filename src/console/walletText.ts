@@ -18,6 +18,13 @@ export function accountTone(status: string): Tone {
 
 /** A referral's state: confirmed, or not confirmed with its reason. Points are given at sign-up with no hold
  *  (owner, 18 Dec 2026; BACKEND-CHANGES.md item 9), so nothing shows as waiting. */
+/** Beside "Official" in the referrals list: the points the referral pays (30 Dec 2026, "· 35 points"); a server from
+ *  before that sends no points and keeps "× 2" for a multiplier above 1. */
+export function referralTag(r: {reward_multiplier?: number; points?: number}): string {
+  if (typeof r.points === 'number') return '· ' + r.points.toLocaleString('en-IN') + (r.points === 1 ? ' point' : ' points');
+  return (r.reward_multiplier || 1) > 1 ? '× ' + r.reward_multiplier : '';
+}
+
 export function referralTone(status: string): Tone {
   if (status === "REJECTED") return { label: "Not counted", bg: "#eef2f6", color: "#3b4a5c" };
   return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
