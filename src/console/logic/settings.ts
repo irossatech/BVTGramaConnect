@@ -7,7 +7,6 @@ import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary 
 import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
 import { distributorReward, pointsWorth } from "../offer";
 import type { ConsoleHost } from "./host";
-import { loadWalletReport, pointsGiven } from "./dashboard";
 import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError, typedViewSecs, viewRange, viewSecsBad } from "../walletText";
 
 // Categories the design system has an icon for; any other category shows the "updates" icon.
@@ -146,8 +145,7 @@ function patchSettings(h: ConsoleHost, body: Record<string, unknown>): Promise<S
 export function loadSettings(h: ConsoleHost) {
   loadAdminCategories(h);
   loadStaySummary(h);
-  // What the rewards cost: Reports' wallet numbers for 30 days, beside the reward fields (hidden if refused).
-  if (h.navOk('reports')) loadWalletReport(h, 30);
+  // No 30-day wallet numbers here since 30 Dec 2026: Reports shows them.
   h.api.get<Settings>('/admin/settings/').then((st) => h.setState((s) => ({settings: {...s.settings, version: st.version, escalation: st.review_escalation_hours, citizenPerDay: st.citizen_posts_per_day ?? 0, srPerDay: st.service_requests_per_day ?? 0, adsLimit: st.ads_banner_limit ?? 0, ...viewRange(st, s.settings), langs: {te: true, en: !!st.languages?.en}, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}))).catch((e: unknown) => h.fail(e));
   if (h.can('notifications.manage_templates')) h.api.get<ListOrPage<NotificationTemplate>>('/admin/notification-templates/').then((d) => {
     const templates = rows(d);
@@ -352,7 +350,6 @@ function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
       const pts = fillPoints(welcome, w.staySteps.length, mult, max);
       setSteps(w.staySteps.map((x, i) => ({...x, points: pts[i]})));
     },
-    walletCost: h.state.walletRep[30] ? 'Last 30 days: ' + pointsGiven(h.state.walletRep[30]).toLocaleString('en-IN') + ' points given · ' + h.state.walletRep[30].referrals.confirmed.toLocaleString('en-IN') + ' referrals · ' + h.state.walletRep[30].accounts.new.toLocaleString('en-IN') + ' new wallets' : '',
     stayCost: 'Up to ' + stayTotal(welcome, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' points per invited citizen, ' + stayTotal(0, w.staySteps.map((x) => x.points)).toLocaleString('en-IN') + ' without a code',
     stayPaidMonth: w.staySum ? 'Paid this month: ' + w.staySum.points_this_month.toLocaleString('en-IN') + ' points' : '',
     stayErrSteps: err.stay_bonus_steps || '', stayErrMult: err.stay_bonus_multiplier || multLive, stayErrMax: err.stay_bonus_max_points || '',
