@@ -78,17 +78,17 @@ export default function ReportsMore({ v }: { v: View }) {
           <table className="sa-tight" style={{width: "100%", fontSize: "13px"}}>
             <thead>
               <tr style={{color: "#647182", fontSize: "12px"}}>
-                <th style={thL}>Banner</th><th style={th}>Views</th><th style={th}>By citizens</th><th style={th}>By officials</th>
+                <th style={thL}>Banner</th><th style={th}>Views</th><th style={th}>By citizens</th><th style={th}>By officials</th><th style={th}>Link taps</th>
               </tr>
             </thead>
             <tbody>
-              {v.rmBannersEmpty ? <tr><td colSpan={4} style={emptyCell}>{I(v.rmBannersEmpty)}</td></tr> : list(v.rmBanners).map((b, i) => (
+              {v.rmBannersEmpty ? <tr><td colSpan={5} style={emptyCell}>{I(v.rmBannersEmpty)}</td></tr> : list(v.rmBanners).map((b, i) => (
                 <tr key={i}>
                   <td style={{padding: "9px 0", borderBottom: "1px solid #f3f5f8"}}>
                     <span style={{display: "block", fontWeight: 700, color: "#0A2550"}}>{I(b.title)}</span>
                     <span style={{display: "block", fontSize: "12px", color: "#647182"}}>{I(b.where)}</span>
                   </td>
-                  <td style={{...td, fontWeight: 700}}>{I(b.views)}</td><td style={td}>{I(b.citizens)}</td><td style={td}>{I(b.officials)}</td>
+                  <td style={{...td, fontWeight: 700}}>{I(b.views)}</td><td style={td}>{I(b.citizens)}</td><td style={td}>{I(b.officials)}</td><td style={td}>{I(b.taps)}</td>
                 </tr>
               ))}
             </tbody>

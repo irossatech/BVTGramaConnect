@@ -53,7 +53,7 @@ export function repMoreRows(m: RepMore, days: number, roleLabel: (key: string) =
     rmTop: (top || []).map((r, i) => ({rank: i + 1, name: r.name, who: (r.role === 'CITIZEN' ? 'Citizen' : roleLabel(r.role)) + (r.area ? ' · ' + r.area.name : ''), code: r.referral_code || '—', refs: num(r.referrals), points: num(r.points)})),
     rmBannersShow: !m.hidden.includes('banners'),
     rmBannersEmpty: empty(m.banners, 'No banners ran in the last ' + days + ' days.'),
-    rmBanners: (m.banners || []).map((b) => ({title: b.title, where: (b.area ? b.area.name : 'Everyone') + ' · ' + (b.kind === 'video' ? 'Video' : 'Picture'), views: num(b.views), citizens: num(b.citizen_views), officials: num(b.official_views)})),
+    rmBanners: (m.banners || []).map((b) => ({title: b.title, where: (b.area ? b.area.name : 'Everyone') + ' · ' + (b.kind === 'video' ? 'Video' : 'Picture'), views: num(b.views), citizens: num(b.citizen_views), officials: num(b.official_views), taps: num(b.clicks ?? 0)})),
     rmCanExport: {wallet: !!w, areas: !!m.areas, top: !!top, banners: !!m.banners},
   };
 }

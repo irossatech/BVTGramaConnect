@@ -369,6 +369,8 @@ export interface ReportBanner {
   views: number;
   citizen_views: number;
   official_views: number;
+  /** Taps on its link (2026-12-29); absent from an older server. */
+  clicks?: number;
 }
 
 export interface ReportActivity {

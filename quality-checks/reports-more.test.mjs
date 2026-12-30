@@ -13,7 +13,7 @@ const loaded = {
   areas: [{district: area, referrals: 85, new_accounts: 120, points: 4250, mandals: [{mandal: {level: "MANDAL", id: 2, name: "Tenali"}, referrals: 60, new_accounts: 90, points: 3000}]},
     {district: {level: "DISTRICT", id: 9, name: "Krishna"}, referrals: 0, new_accounts: 0, points: 0, mandals: []}], // nothing: not shown
   top: {official: [{name: "Suresh", role: "VILLAGE_ADMIN", area, referrals: 14, points: 1400, referral_code: "SURE2345"}], citizen: [{name: "Lakshmi", role: "CITIZEN", area, referrals: 9, points: 450, referral_code: ""}]},
-  banners: [{id: 1, title: "Seed fair", area: null, kind: "video", views: 900, citizen_views: 880, official_views: 20}],
+  banners: [{id: 1, title: "Seed fair", area: null, kind: "video", views: 900, citizen_views: 880, official_views: 20, clicks: 7}],
 };
 
 test("every card shows the server's numbers, Indian style", () => {
@@ -23,7 +23,7 @@ test("every card shows the server's numbers, Indian style", () => {
   assert.deepEqual(v.rmPoints.map((p) => p.label + " " + p.value), ["Points given · Referral reward +4,250", "Points given · Adjustment -40", "Points in all wallets now 51,230"]);
   assert.deepEqual(v.rmAreas.map((r) => r.name + " " + r.refs + " " + r.indent), ["Guntur 85 0px", "Tenali 60 20px"]);
   assert.deepEqual(v.rmTop[0], {rank: 1, name: "Suresh", who: "Village Admin · Guntur", code: "SURE2345", refs: "14", points: "1,400"});
-  assert.deepEqual(v.rmBanners[0], {title: "Seed fair", where: "Everyone · Video", views: "900", citizens: "880", officials: "20"});
+  assert.deepEqual(v.rmBanners[0], {title: "Seed fair", where: "Everyone · Video", views: "900", citizens: "880", officials: "20", taps: "7"});
   assert.deepEqual(v.rmCanExport, {wallet: true, areas: true, top: true, banners: true});
   const c = repMoreRows({...loaded, topType: "citizen"}, 7, role, kind).rmTop[0];
   assert.equal(c.who, "Citizen · Guntur");
