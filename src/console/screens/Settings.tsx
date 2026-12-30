@@ -88,7 +88,7 @@ export default function Settings({ v }: { v: View }) {
               <label htmlFor="set-limit" style={{flex: "1 1 140px"}}>
                 <span style={name}>Review time limit</span>
                 <span style={help}>A post waiting longer is sent up to the next level of admins (Escalated).</span>
-                <span id="set-limit-range" style={{...help, fontWeight: "700", ...(v.escBad ? {color: "#b3261e"} : {})}}>6 to 168 hours</span>
+                <span id="set-limit-range" style={{...help, fontWeight: "700", ...(v.escBad ? {color: "#b3261e"} : {})}}>{v.escBad ? "Enter a number from 6 to 168 hours" : "6 to 168 hours"}</span>
               </label>
               <span style={controls}>
                 <span style={stepper}>
@@ -200,7 +200,7 @@ export default function Settings({ v }: { v: View }) {
               {v.walletRate?.err ? <span style={{...help, color: "#b3261e"}}>{I(v.walletRate.err)}</span> : null}
             </label>
             <span style={{display: "inline-flex", alignItems: "center", gap: "10px", fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>
-              ₹1 is worth
+              ₹1 =
               <input id="set-w-perRupee" type="text" inputMode="numeric" value={val<number | "">(v.walletRate?.value, "")} onChange={v.walletRate?.onChange} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.walletRate?.err ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
               points
             </span>

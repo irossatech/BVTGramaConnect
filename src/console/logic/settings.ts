@@ -160,20 +160,24 @@ export function loadSettings(h: ConsoleHost) {
 type WalletNum = 'officialPost' | 'citizenPost' | 'perRupee' | 'reward' | 'distributorPoints' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
-  {key: 'reward', field: 'referral_reward_points', label: 'Citizen referral reward (points)', help: 'To a citizen when a friend joins with their code. 0–10,000.'},
-  {key: 'distributorPoints', field: 'distributor_referral_points', label: "Distributor's referral reward (points)", help: 'To a Distributor when a friend joins with their code. 1–100.'},
+  // Points and monthly limits: at most 500 (30 Dec 2026). The two rewards are plain numbers, with no line under them.
+  {key: 'reward', field: 'referral_reward_points', label: 'Citizen referral reward (points)', help: ''},
+  {key: 'distributorPoints', field: 'distributor_referral_points', label: "Distributor's referral reward (points)", help: ''},
   // Only on a server from before 30 Dec 2026, which has no distributorPoints.
   {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Distributor's referral reward (× the citizen reward)", help: ''},
   // No holding period since 2026-12-16 (lead's decision): the inviter is paid at sign-up; hold and active days are gone.
-  {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 = no limit. Up to 1,000.'},
-  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per Distributor per month', help: '0 = no limit. Up to 1,000.'},
+  {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 = no limit. Up to 500.'},
+  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per Distributor per month', help: '0 = no limit. Up to 500.'},
   // Welcome bonus beside its per-phone limit (19 Dec 2026): rows are the rewards, the monthly limits, the welcome bonus.
-  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'To the new citizen, whoever invited them: a citizen, a Distributor or an admin. 0–10,000.'},
+  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'To the new citizen who joins with an invite code. 0–500.'},
   {key: 'perPhone', field: 'welcome_bonuses_per_phone', label: 'Welcome bonuses per phone', help: 'Accounts per phone that get it. 0–10.'},
-  {key: 'officialPost', field: 'official_post_points', label: "Admin's post (points)", help: 'Every post that goes live. 0–10,000.'},
-  {key: 'citizenPost', field: 'citizen_post_points', label: "Citizen's approved post (points)", help: 'Only if they were logged in to their wallet when they sent it. 0–10,000.'},
+  {key: 'officialPost', field: 'official_post_points', label: "Admin's post (points)", help: 'Every post that goes live. 0–500.'},
+  {key: 'citizenPost', field: 'citizen_post_points', label: "Citizen's approved post (points)", help: 'Only if they were logged in to their wallet when they sent it. 0–500.'},
   {key: 'perRupee', field: 'points_per_rupee', label: 'Value of points', help: ''}, // its own row: "₹1 is worth [10] points"
 ];
+
+/** The numbers the server takes from 0 to 500 (30 Dec 2026). */
+const LIMIT_500: readonly WalletNum[] = ['reward', 'welcome', 'perMonth', 'officialPerMonth', 'officialPost', 'citizenPost'];
 
 /** The numbers as Settings shows them: who earns for a referral, then for a post (29 Dec 2026). */
 const WALLET_GROUPS: readonly {title: string; note: string; keys: readonly WalletNum[]}[] = [
@@ -217,8 +221,14 @@ function saveWallet(h: ConsoleHost) {
     h.setState((s) => ({settings: {...s.settings, walletErr: {points_per_rupee: 'Enter a number from 1 to 1,000.'}}}));
     return;
   }
-  if (w.distributorPoints !== null && (Number(w.distributorPoints) < 1 || Number(w.distributorPoints) > 100)) {
-    h.setState((s) => ({settings: {...s.settings, walletErr: {distributor_referral_points: 'Enter a number from 1 to 100.'}}}));
+  if (w.distributorPoints !== null && (Number(w.distributorPoints) < 1 || Number(w.distributorPoints) > 500)) {
+    h.setState((s) => ({settings: {...s.settings, walletErr: {distributor_referral_points: 'Enter a number from 1 to 500.'}}}));
+    return;
+  }
+  // The other points and monthly limits: 0 to 500, checked here so the box says so before saving.
+  const over = walletNums(w).filter((n) => LIMIT_500.includes(n.key) && Number(w[n.key]) > 500);
+  if (over.length) {
+    h.setState((s) => ({settings: {...s.settings, walletErr: Object.fromEntries(over.map((n) => [n.field, 'Enter a number from 0 to 500.']))}}));
     return;
   }
   const stayErr = stayErrors(w);
@@ -287,7 +297,7 @@ function walletSettingsView(h: ConsoleHost) {
     },
     walletErrPilot: err.wallet_pilot_mandals || '',
     // "₹1 is worth [10] points", with an example that follows what is typed.
-    walletRate: {value: w.perRupee, err: err.points_per_rupee || '', help: '100 points are worth ' + pointsWorth(100, w.perRupee) + '. Every wallet shows its money this way. 1–1,000.',
+    walletRate: {value: w.perRupee, err: err.points_per_rupee || '', help: '100 points are worth ' + pointsWorth(100, w.perRupee) + '. Every wallet shows its money this way.',
       onChange: (e: FieldChange) => setWallet(h, numPatch('perRupee', e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)))},
     walletGroups: WALLET_GROUPS.map((g) => ({title: g.title, note: g.note, nums: walletNums(w).filter((n) => g.keys.includes(n.key)).map((n) => ({id: 'set-w-' + n.key, label: n.label,
       help: n.key === 'officialMultiplier' ? distributorReward(w.reward, w.officialMultiplier) : n.help, value: w[n.key] ?? '', err: err[n.field] || '',
@@ -403,9 +413,10 @@ export function settingsView(h: ConsoleHost) {
     ...walletSettingsView(h),
     settings: s.settings, catRows, langRows, templates, badge36: {size: 36},
     canAddCat: h.can('posts.manage_categories'), addCat: () => addCategory(h),
-    onEscalation: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, escalation: typedViewSecs(e.target.value, 168)}})),
+    // What is typed stays (169 too), so the range turns red and Save waits, instead of the box quietly keeping 168.
+    onEscalation: (e: FieldChange) => h.setState((st) => ({settings: {...st.settings, escalation: typedViewSecs(e.target.value, 9999)}})),
     // Save waits for a number in range (an emptied box is not "no limit"), as the app's Settings.
-    escBad: Number(s.settings.escalation) < 6, citBad: s.settings.citizenPerDay === '', srBad: s.settings.srPerDay === '', adsBad: s.settings.adsLimit === '',
+    escBad: Number(s.settings.escalation) < 6 || Number(s.settings.escalation) > 168, citBad: s.settings.citizenPerDay === '', srBad: s.settings.srPerDay === '', adsBad: s.settings.adsLimit === '',
     saveSettings: () => patchSettings(h, {review_escalation_hours: s.settings.escalation}).then(() => h.toast('Settings saved · review time limit ' + s.settings.escalation + ' h')).catch((e: unknown) => h.fail(e)),
     // − and + beside the numbers, as the app's Settings: 6 hours a step (6 to 168), one post a step (0 to 1000).
     escLess: () => h.setState((st) => ({settings: {...st.settings, escalation: Math.max(6, (Number(st.settings.escalation) || 6) - 6)}})),
