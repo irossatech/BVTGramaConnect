@@ -95,11 +95,11 @@ export function roleChoices(h: ConsoleHost): Option[] {
   return ['super', 'district', 'mandal', 'village', 'panchayat', 'distributor'].filter((k) => h.can(MANAGE[k] || '')).map((k) => ({id: k, label: ROLE[k].label}));
 }
 
-/** Add role: nobody is both a Distributor and an admin or Panchayat member (owner, 29 Dec 2026). A Distributor may
- *  only get another village; to change sides, the old role is removed first. */
+/** Add role: nobody is both a Distributor and an admin or Panchayat member (owner, 29 Dec 2026), and a Distributor
+ *  gets no other role at all (30 Dec 2026), so their panel has no Add role. To change sides, the old role is removed first. */
 function addableRoles(h: ConsoleHost, u: AdminUser): Option[] {
-  const dist = u.ras.some((r) => r.role === 'DISTRIBUTOR'), official = u.ras.some((r) => r.role !== 'DISTRIBUTOR');
-  return roleChoices(h).filter((r) => r.id === 'distributor' ? !official : !dist);
+  if (u.ras.some((r) => r.role === 'DISTRIBUTOR')) return [];
+  return roleChoices(h).filter((r) => r.id !== 'distributor' || !u.ras.length);
 }
 
 function showSecret(h: ConsoleHost, name: string, secret: string) {
