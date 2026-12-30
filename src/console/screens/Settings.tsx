@@ -170,7 +170,6 @@ export default function Settings({ v }: { v: View }) {
             <Switch on={v.walletOn} onClick={v.toggleWallet} label="Citizen wallet on" />
           </div>
           <span style={{...help, marginTop: "0", marginBottom: "6px"}}>While off, the wallet is hidden in the app and on the website. Phones update within 5 minutes.</span>
-          {v.walletCost ? <span style={{alignSelf: "flex-start", padding: "8px 12px", borderRadius: "10px", background: "#f7f9fb", fontSize: "13px", fontWeight: "600", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(v.walletCost)}</span> : null}
           <div style={{...rowLine, flexDirection: "column", alignItems: "stretch", gap: "8px"}}>
             <span style={name}>Pilot mandals <span style={{fontWeight: "400", color: "#647182"}}>(empty = everywhere)</span></span>
             <div style={{display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center"}}>
