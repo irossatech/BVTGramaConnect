@@ -5,6 +5,7 @@ import type * as ds from "../ds";
 import { ApiError } from "../api";
 import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary } from "../types";
 import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
+import { distributorReward, pointsWorth } from "../offer";
 import type { ConsoleHost } from "./host";
 import { loadWalletReport, pointsGiven } from "./dashboard";
 import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError, typedViewSecs, viewRange, viewSecsBad } from "../walletText";
@@ -87,15 +88,12 @@ function editCategory(h: ConsoleHost, c: Category) {
     }});
 }
 
-// Delete a post category added by mistake (DELETE /admin/categories/{id}/, 2026-11-26). Only a switched-off one no post
-// uses: posts are kept permanently and keep their category, so the server answers 409 category_in_use otherwise.
+// Delete a switched-off post category (DELETE /admin/categories/{id}/). Its posts stay, with no category: citizens find
+// them under All (owner, 30 Dec 2026). A server from before that rule still answers 409 category_in_use when it has
+// posts, and its message shows.
 function deleteCategory(h: ConsoleHost, c: Category) {
   const n = c.post_count || 0;
-  if (n) {
-    h.ask({title: 'This category has posts', body: n + ' post' + (n === 1 ? ' uses' : 's use') + ' "' + c.name_en + '", and posts are never deleted, so the category cannot be deleted. Keep it switched off: it stays hidden from citizens and from New post.', confirmLabel: 'OK', bg: '#3b4a5c', noCancel: true, onConfirm: () => {}});
-    return;
-  }
-  h.ask({title: 'Delete "' + c.name_en + '"?', body: 'No post uses this category. It is removed from the app, the website and New post for good.', confirmLabel: 'Delete', bg: '#b3261e', onConfirm: () => h.api.del('/admin/categories/' + c.id + '/').then(() => {
+  h.ask({title: 'Delete "' + c.name_en + '"?', body: (n > 1 ? 'Its ' + n + ' posts are not deleted: citizens will see the published ones under All. ' : n ? 'Its 1 post is not deleted: if published, citizens will see it under All. ' : 'No post uses this category. ') + 'The category is removed from the app, the website and New post for good.', confirmLabel: 'Delete', bg: '#b3261e', onConfirm: () => h.api.del('/admin/categories/' + c.id + '/').then(() => {
     h.toast('Category deleted · ' + c.name_en, '#E9791E');
     loadAdminCategories(h);
   }).catch((e: unknown) => {
@@ -111,6 +109,8 @@ function walletFrom(st: Settings, before: WalletForm): WalletForm {
   if (st.wallet_enabled === undefined) return before;
   return {known: true, enabled: !!st.wallet_enabled, pilot: st.wallet_pilot_mandals || [], reward: st.referral_reward_points ?? 0, welcome: st.welcome_bonus_points ?? 0,
     perMonth: st.referrals_per_month ?? 0, perPhone: st.welcome_bonuses_per_phone ?? 0,
+    // Shown before the server has them (29 Dec 2026), with the lead's numbers.
+    officialPost: st.official_post_points ?? before.officialPost, citizenPost: st.citizen_post_points ?? before.citizenPost, perRupee: st.points_per_rupee ?? before.perRupee,
     officialPerMonth: st.official_referrals_per_month ?? null, officialMultiplier: st.official_referral_multiplier ?? null,
     // Stay-active bonus (BVTGC-218): shown before the server has it (BVTGC-217), with the form's defaults.
     stayOn: st.stay_bonus_enabled ?? before.stayOn, staySteps: st.stay_bonus_steps ? [...st.stay_bonus_steps].sort((a, b) => a.days - b.days) : before.staySteps,
@@ -154,17 +154,27 @@ export function loadSettings(h: ConsoleHost) {
 
 // ---- the citizen wallet (BVTGC-140; BackEnd contract section 21, "Settings"; mockup console.html frame 5) ----
 
-type WalletNum = 'reward' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
+type WalletNum = 'officialPost' | 'citizenPost' | 'perRupee' | 'reward' | 'officialMultiplier' | 'welcome' | 'perMonth' | 'officialPerMonth' | 'perPhone';
 /** Each number: its form key, the server's field, its words. The ranges are the server's; its 400 shows under the field. */
 const WALLET_NUMS: readonly {key: WalletNum; field: string; label: string; help: string}[] = [
-  {key: 'reward', field: 'referral_reward_points', label: 'Citizen referral reward (points)', help: 'Paid to the inviter when a friend joins. 0–10,000.'},
-  {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Officials' referral reward (× the citizen reward)", help: '2 = double. 1–10.'},
+  {key: 'reward', field: 'referral_reward_points', label: 'Citizen referral reward (points)', help: 'To a citizen when a friend joins with their code. 0–10,000.'},
+  {key: 'officialMultiplier', field: 'official_referral_multiplier', label: "Distributor's referral reward (× the citizen reward)", help: ''},
   // No holding period since 2026-12-16 (lead's decision): the inviter is paid at sign-up; hold and active days are gone.
   {key: 'perMonth', field: 'referrals_per_month', label: 'Confirmed referrals per citizen per month', help: '0 = no limit. Up to 1,000.'},
-  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per official per month', help: '0 = no limit. Up to 1,000.'},
+  {key: 'officialPerMonth', field: 'official_referrals_per_month', label: 'Confirmed referrals per Distributor per month', help: '0 = no limit. Up to 1,000.'},
   // Welcome bonus beside its per-phone limit (19 Dec 2026): rows are the rewards, the monthly limits, the welcome bonus.
-  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'For a new citizen who joins with a code. 0–10,000.'},
+  {key: 'welcome', field: 'welcome_bonus_points', label: 'Welcome bonus (points)', help: 'To the new citizen, whoever invited them: a citizen, a Distributor or an admin. 0–10,000.'},
   {key: 'perPhone', field: 'welcome_bonuses_per_phone', label: 'Welcome bonuses per phone', help: 'Accounts per phone that get it. 0–10.'},
+  {key: 'officialPost', field: 'official_post_points', label: "Admin's post (points)", help: 'Every post that goes live. 0–10,000.'},
+  {key: 'citizenPost', field: 'citizen_post_points', label: "Citizen's approved post (points)", help: 'Only if they were logged in to their wallet when they sent it. 0–10,000.'},
+  {key: 'perRupee', field: 'points_per_rupee', label: 'Value of points', help: ''}, // its own row: "₹1 is worth [10] points"
+];
+
+/** The numbers as Settings shows them: who earns for a referral, then for a post (29 Dec 2026). */
+const WALLET_GROUPS: readonly {title: string; note: string; keys: readonly WalletNum[]}[] = [
+  {title: 'Referral points', note: 'Admins can refer citizens but earn no points for it. Only Distributors do. The new citizen always gets the welcome bonus.',
+    keys: ['reward', 'officialMultiplier', 'perMonth', 'officialPerMonth', 'welcome', 'perPhone']},
+  {title: 'Post points', note: 'Given once, when the post goes live. Taken back if the post is taken down.', keys: ['officialPost', 'citizenPost']},
 ];
 
 /** One number of the form, typed: every WalletNum field holds a number, or '' while its box is empty. */
@@ -198,6 +208,10 @@ function saveWallet(h: ConsoleHost) {
     h.setState((s) => ({settings: {...s.settings, walletErr: Object.fromEntries(missing.map((n) => [n.field, 'Enter a number.']))}}));
     return;
   }
+  if (!w.perRupee) {
+    h.setState((s) => ({settings: {...s.settings, walletErr: {points_per_rupee: 'Enter a number from 1 to 1,000.'}}}));
+    return;
+  }
   const stayErr = stayErrors(w);
   if (Object.keys(stayErr).length) {
     h.setState((s) => ({settings: {...s.settings, walletErr: stayErr}}));
@@ -208,7 +222,9 @@ function saveWallet(h: ConsoleHost) {
   for (const n of walletNums(w)) body[n.field] = Number(w[n.key]) || 0;
   const send = (confirm: boolean) => patchSettings(h, confirm ? {...body, confirm_stay_payout: true} : body).then((st) => {
     if (st) h.setState((s) => ({settings: {...s.settings, wallet: walletFrom(st, s.settings.wallet), walletErr: {}}}));
-    h.toast('Wallet settings saved · live within 5 min');
+    // A server without the post points ignores them: say so instead of "saved".
+    if (st && st.points_per_rupee === undefined) h.toast('Saved, except the post points and ₹ value: they need the server update', '#E9791E');
+    else h.toast('Wallet settings saved · live within 5 min');
     loadStaySummary(h);
   }).catch((e: unknown) => {
     // BVTGC-217: the change pays citizens at once (a step at or below their active days, or switching the bonus on).
@@ -261,8 +277,12 @@ function walletSettingsView(h: ConsoleHost) {
       if (id) setWallet(h, {pilot: [...w.pilot, id]}, {walletPick: ''});
     },
     walletErrPilot: err.wallet_pilot_mandals || '',
-    walletNums: walletNums(w).map((n) => ({id: 'set-w-' + n.key, label: n.label, help: n.help, value: w[n.key] ?? '', err: err[n.field] || '',
-      onChange: (e: FieldChange) => setWallet(h, numPatch(n.key, e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)))})),
+    // "₹1 is worth [10] points", with an example that follows what is typed.
+    walletRate: {value: w.perRupee, err: err.points_per_rupee || '', help: '100 points are worth ' + pointsWorth(100, w.perRupee) + '. Every wallet shows its money this way. 1–1,000.',
+      onChange: (e: FieldChange) => setWallet(h, numPatch('perRupee', e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)))},
+    walletGroups: WALLET_GROUPS.map((g) => ({title: g.title, note: g.note, nums: walletNums(w).filter((n) => g.keys.includes(n.key)).map((n) => ({id: 'set-w-' + n.key, label: n.label,
+      help: n.key === 'officialMultiplier' ? distributorReward(w.reward, w.officialMultiplier) : n.help, value: w[n.key] ?? '', err: err[n.field] || '',
+      onChange: (e: FieldChange) => setWallet(h, numPatch(n.key, e.target.value === '' ? '' : Math.min(100000, Number(e.target.value.replace(/[^0-9]/g, '')) || 0)))}))})),
     saveWallet: () => saveWallet(h),
     ...stayView(h, w, err),
   };

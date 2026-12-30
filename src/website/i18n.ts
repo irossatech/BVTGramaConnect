@@ -23,7 +23,7 @@ void _enHasEveryTeKey, _teHasEveryEnKey;
 
 const LOCALES: Record<Lang, Locale> = { te, en };
 /** The FAQ's questions in page order (ui.q1 and ui.ans1, ...), on the page and in its search data. */
-export const FAQS: readonly number[] = [1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7];
+export const FAQS: readonly number[] = [1, 2, 3, 8, 12, 9, 10, 11, 4, 5, 6, 7];
 /** The one about points: left out while the wallet is switched off. */
 export const FAQ_POINTS = 10;
 export default LOCALES;

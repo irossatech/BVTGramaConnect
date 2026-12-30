@@ -4,9 +4,10 @@
 // still built in Console.tsx, which calls the actions exported here. Calls /users/ (.claude/api.md).
 import type React from "react";
 import type { Area, AreaLevel, OfficialWalletRow, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
-import { markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option, type AreaOption } from "../model";
+import { areaChain, markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option, type AreaOption } from "../model";
 import { maskLast4, mobileDigits } from "../mask";
 import { ApiError } from "../api";
+import { pointsWorth } from "../offer";
 import type { ConsoleHost } from "./host";
 import { adaptPost, postRow } from "./posts";
 import { handOver } from "./distributorHandover";
@@ -94,6 +95,13 @@ export function roleChoices(h: ConsoleHost): Option[] {
   return ['super', 'district', 'mandal', 'village', 'panchayat', 'distributor'].filter((k) => h.can(MANAGE[k] || '')).map((k) => ({id: k, label: ROLE[k].label}));
 }
 
+/** Add role: nobody is both a Distributor and an admin or Panchayat member (owner, 29 Dec 2026). A Distributor may
+ *  only get another village; to change sides, the old role is removed first. */
+function addableRoles(h: ConsoleHost, u: AdminUser): Option[] {
+  const dist = u.ras.some((r) => r.role === 'DISTRIBUTOR'), official = u.ras.some((r) => r.role !== 'DISTRIBUTOR');
+  return roleChoices(h).filter((r) => r.id === 'distributor' ? !official : !dist);
+}
+
 function showSecret(h: ConsoleHost, name: string, secret: string) {
   h.ask({title: 'Temporary password · ' + name, body: 'Shown only this once. Give it to ' + name + ' in person. They choose their own password when they first log in.', secret, confirmLabel: 'Done', noCancel: true, bg: '#0D3B7A', onConfirm: () => {}});
 }
@@ -178,8 +186,8 @@ function bulkBlock(h: ConsoleHost, list: AdminUser[], block: boolean) {
 
 // A village role's dialog lists every village: load them all first (once), then open it.
 /** A village for a village-level role, district → mandal → village, one short list at a time (a single list of
- *  every village froze the dialog), starting on [u]'s own area: a Village Admin given the Distributor role finds
- *  their own village already picked. Only the picked mandal's villages are loaded. */
+ *  every village froze the dialog), starting on [u]'s own area: a Village Admin made a Panchayat member too
+ *  finds their own village already picked. Only the picked mandal's villages are loaded. */
 function pickVillage(h: ConsoleHost, u: AdminUser, title: string, confirmLabel: string, done: (o: AreaOption) => void, skipId?: string) {
   const later = (f: () => void) => setTimeout(f, 0);
   const districts = h.state.geo.filter((d) => d.active && d.mandals.some((m) => m.active));
@@ -260,7 +268,7 @@ function refreshUser(h: ConsoleHost, id: string) {
 
 export function addRole(h: ConsoleHost, u: AdminUser) {
   const R = ROLE;
-  const roles = roleChoices(h);
+  const roles = addableRoles(h, u);
   if (!roles.length) {
     h.toast('You cannot add roles.', '#E9791E');
     return;
@@ -452,8 +460,8 @@ export function userPanelView(h: ConsoleHost) {
         canReassign: !!pu.raId && ra.id === pu.raId && userCan(pu, 'reassign'), reassign: () => reassignUser(h, pu)};
     }),
     // Edit details waits for the full mobile and email: the form sends them back, so masked values would erase them.
-    canEdit: pu.full && userCan(pu, 'edit'), edit: () => editUser(h, pu), canAddRole: userCan(pu, 'add_assignment') && roleChoices(h).length > 0, canReassign: !!pu.raId && userCan(pu, 'reassign'), canReset: userCan(pu, 'reset_password'), canUnlock: pu.locked && userCan(pu, 'unlock'), canToggle: userCan(pu, pu.active ? 'block' : 'unblock'),
-    wallet: uw === undefined ? (h.can('wallet.view_wallets') ? {line: 'Loading…', open: null} : null) : uw ? {line: uw.confirmed_points.toLocaleString('en-IN') + ' points' + (uw.referral_code ? ' · code ' + uw.referral_code : ''), open: () => { h.setState({panel: null}); openAccount(h, officialAsAccount(uw)); }} : {line: 'No wallet yet: email or mobile not confirmed.', open: null},
+    canEdit: pu.full && userCan(pu, 'edit'), edit: () => editUser(h, pu), canAddRole: userCan(pu, 'add_assignment') && addableRoles(h, pu).length > 0, canReassign: !!pu.raId && userCan(pu, 'reassign'), canReset: userCan(pu, 'reset_password'), canUnlock: pu.locked && userCan(pu, 'unlock'), canToggle: userCan(pu, pu.active ? 'block' : 'unblock'),
+    wallet: uw === undefined ? (h.can('wallet.view_wallets') ? {line: 'Loading…', open: null} : null) : uw ? {line: uw.confirmed_points.toLocaleString('en-IN') + ' points = ' + pointsWorth(uw.confirmed_points, h.state.settings.wallet.perRupee) + (uw.referral_code ? ' · code ' + uw.referral_code : ''), open: () => { h.setState({panel: null}); openAccount(h, officialAsAccount(uw)); }} : {line: 'No wallet yet: email or mobile not confirmed.', open: null},
     addRole: () => addRole(h, pu), reassign: () => reassignUser(h, pu), reset: () => resetPassword(h, pu), unlock: () => unlockUser(h, pu), toggle: () => toggleUser(h, pu), toggleLabel: pu.active ? 'Block user' : 'Unblock user', tbg: pu.active ? '#b3261e' : '#1d7a33'} : {fields: [], posts: [], roles: []};
   return {su};
 }
@@ -468,7 +476,9 @@ export function usersView(h: ConsoleHost) {
   // Second line under the name: the Telugu name, else the login username (never the English name twice).
   // Mobile column: the last 4 digits only (audit WEB-DP-001; the server sends no more since BVTGC-75); the user panel
   // ("View") shows it, or the email, in full.
-  const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ' + maskLast4(u.mobileLast4) : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: u.name[0], area: h.an(u.area),
+  // Area, from the district down to the user's own place (owner, 29 Dec 2026): Guntur › Tenali › Kolakaluru.
+  const place = (u: AdminUser) => { const c = areaChain(u.district, u.mandal, u.village); return c.own ? c : {up: [], own: h.an(u.area)}; };
+  const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ' + maskLast4(u.mobileLast4) : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: u.name[0], place: place(u),
     blocked: !u.active, lastLogin: u.last, locked: u.locked, never: u.active && u.last === 'Never', toggleLabel: u.active ? 'Block' : 'Unblock', tcolor: u.active ? '#b3261e' : '#1d7a33',
     // Reassign area is in the user panel (View); the table keeps View and Block / Unblock.
     canToggle: userCan(u, u.active ? 'block' : 'unblock'), view: () => openUser(h, u), toggle: () => toggleUser(h, u),

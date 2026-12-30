@@ -1,8 +1,10 @@
-// Services list (sidebar "Services", tab "Services list") and Bills & Recharges (sidebar "Bills & Recharges"): what
-// citizens see on the app's Home, with the add/edit form. One set of code for both lists; `b` (bills) picks which.
-// Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls /admin/services/ and /admin/bills/ (.claude/api.md).
-import type { CatalogItem, ListOrPage } from "../types";
-import { isStatus, one, orEmpty, pickFile, rows, type CatalogSet, type FieldChange, type ServiceForm } from "../model";
+// Services list (sidebar "Services", tab "Services list"), Products list (sidebar "Products", 29 Dec 2026) and Bills &
+// Recharges (sidebar "Bills & Recharges"): what citizens see on the app's Home, with the add/edit form. One set of code
+// for the three lists; `k` picks which.
+// Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls /admin/services/, /admin/products/ and /admin/bills/ (.claude/api.md).
+import type { Area, CatalogItem, ListOrPage } from "../types";
+import { areasText, areaText, discountError, offerText, priceError } from "../offer";
+import { isStatus, one, orEmpty, pickFile, rows, type CatalogKind, type CatalogSet, type FieldChange, type ServiceForm } from "../model";
 import type { ConsoleHost } from "./host";
 
 // ---- services citizens can request (mobile: Super Admin › Services; API: services-catalog-backend-plan.md) ----
@@ -24,23 +26,28 @@ const BILL_ICONS: Readonly<Record<string, string>> = {power:'M13 2 4 14h7l-1 8 9
   fastag:'M3 7h18v10H3zM7 7v10M17 11h-6M17 14h-4',credit_card:'M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM2 10h20M6 15h4',
   bill:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11'};
 
-// Where a list lives: state keys, endpoint, icon set and words.
-function catalogSet(b: boolean): CatalogSet {
-  return b
-    ? {l: 'bills', ld: 'billsLoading', un: 'billsUnavailable', path: '/admin/bills/', icon: 'bill', icons: BILL_ICONS, one: 'bill', what: 'bills list'}
-    : {l: 'svcs', ld: 'svcsLoading', un: 'svcsUnavailable', path: '/admin/services/', icon: 'services', icons: SVC_ICONS, one: 'service', what: 'services list'};
-}
+// A product has its own photo, never a service's icon or colour; without one, the box of the Products menu.
+const PROD_ICONS: Readonly<Record<string, string>> = {box:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8'};
 
-/** A service's or bill's English name from its key (the Audit log's "New order: …"): the loaded list, else the key in
+// Where a list lives: state keys, endpoint, icon set and words.
+const SETS: Readonly<Record<CatalogKind, CatalogSet>> = {
+  services: {l: 'svcs', ld: 'svcsLoading', un: 'svcsUnavailable', path: '/admin/services/', icon: 'services', icons: SVC_ICONS, one: 'service', what: 'services list'},
+  bills: {l: 'bills', ld: 'billsLoading', un: 'billsUnavailable', path: '/admin/bills/', icon: 'bill', icons: BILL_ICONS, one: 'bill', what: 'bills list'},
+  products: {l: 'prods', ld: 'prodsLoading', un: 'prodsUnavailable', path: '/admin/products/', icon: 'box', icons: PROD_ICONS, one: 'product', what: 'products list'},
+};
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** A service's, bill's or product's English name from its key (the Audit log's "New order: …"): the loaded list, else the key in
  *  words ("voter_id" → "Voter id"). */
-export function catalogName(h: ConsoleHost, key: string, b = false): string {
-  const c = catalogSet(b);
+export function catalogName(h: ConsoleHost, key: string, k: CatalogKind = 'services'): string {
+  const c = SETS[k];
   const hit = h.state[c.l].find((g) => g.key === key);
   return hit ? hit.name_en : key.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase());
 }
 
-export function loadServices(h: ConsoleHost, b = false) {
-  const c = catalogSet(b);
+export function loadServices(h: ConsoleHost, k: CatalogKind = 'services') {
+  const c = SETS[k];
+  if (k === 'products' && !h.state.geo.length) h.loadGeo(); // the form's area menus
   h.setState(one(c.ld, true));
   h.api.get<ListOrPage<CatalogItem>>(c.path)
     .then((d) => h.setState({...one(c.l, rows(d)), ...one(c.ld, false), ...one(c.un, false)}))
@@ -51,19 +58,21 @@ export function loadServices(h: ConsoleHost, b = false) {
     });
 }
 
-function openService(h: ConsoleHost, g: CatalogItem | null, b = false) {
-  const c = catalogSet(b);
-  if (h.state[c.un]) return;
+// What the server would refuse is not opened; Products open anyway, so the form can be seen before the server has them.
+function openService(h: ConsoleHost, g: CatalogItem | null, k: CatalogKind) {
+  const c = SETS[k];
+  if (h.state[c.un] && k !== 'products') return;
+  const offer = {price: g?.price ? String(g.price) : '', discount: g?.discount_percent ? String(g.discount_percent) : '', areas: g?.areas || [], d: '', m: '', v: ''};
   h.setState({sf: g
-    ? {bill: b, key: g.key, en: g.name_en, te: g.name_te || '', icon: g.icon || c.icon, color: g.color || 'blue', image: g.logo || '', had: !!g.logo, file: null, active: g.is_active !== false, tried: false, saving: false, hintEn: g.hint_en || '', hintTe: g.hint_te || ''}
-    : {bill: b, key: null, en: '', te: '', icon: c.icon, color: 'blue', image: '', had: false, file: null, active: true, tried: false, saving: false, hintEn: '', hintTe: ''}});
+    ? {kind: k, ...offer, key: g.key, en: g.name_en, te: g.name_te || '', icon: g.icon || c.icon, color: g.color || 'blue', image: g.logo || '', had: !!g.logo, file: null, active: g.is_active !== false, tried: false, saving: false, hintEn: g.hint_en || '', hintTe: g.hint_te || ''}
+    : {kind: k, ...offer, key: null, en: '', te: '', icon: c.icon, color: 'blue', image: '', had: false, file: null, active: true, tried: false, saving: false, hintEn: '', hintTe: ''}});
 }
 
 // The Super Admin's own logo (contract section 16: `logo`): PNG, JPG or WebP up to 2 MB.
 function pickServiceIcon(h: ConsoleHost) {
   pickFile('image/png,image/jpeg,image/webp', (file) => {
     if (file.size > 2 * 1024 * 1024) {
-      h.toast('The logo is larger than 2 MB', '#E9791E');
+      h.toast('The picture is larger than 2 MB', '#E9791E');
       return;
     }
     h.setState((st) => ({sf: st.sf && {...st.sf, file, image: URL.createObjectURL(file)}}));
@@ -71,34 +80,54 @@ function pickServiceIcon(h: ConsoleHost) {
 }
 
 function svcErr(h: ConsoleHost, f: ServiceForm) {
-  const c = catalogSet(f.bill), en = f.en.trim();
+  const c = SETS[f.kind], en = f.en.trim();
   if (en.length < 2) return 'Enter an English name of at least 2 letters';
   if (h.state[c.l].some((g) => g.key !== f.key && g.name_en.toLowerCase() === en.toLowerCase())) return 'A ' + c.one + ' with this name already exists';
   return '';
 }
 
+/** The area picked in the menus but not added yet, or null. */
+function pickedArea(h: ConsoleHost, f: ServiceForm): Area | null {
+  const d = h.state.geo.find((x) => String(x.id) === f.d);
+  const m = d?.mandals.find((x) => String(x.id) === f.m);
+  const v = m?.villages.find((x) => String(x.id) === f.v);
+  return v ? {level: 'VILLAGE', id: v.id, name: v.name} : m ? {level: 'MANDAL', id: m.id, name: m.name} : d ? {level: 'DISTRICT', id: d.id, name: d.name} : null;
+}
+
+/** The form's areas with the one still in the menus, so Save never loses a pick; each area once. */
+function allAreas(h: ConsoleHost, f: ServiceForm): Area[] {
+  const p = pickedArea(h, f);
+  return p && !f.areas.some((a) => a.level === p.level && a.id === p.id) ? [...f.areas, p] : f.areas;
+}
+
+const priceErr = (f: ServiceForm) => f.kind === 'products' ? priceError(f.price) : '';
+const discErr = (f: ServiceForm) => discountError(f.discount);
+
 function saveService(h: ConsoleHost) {
   const f = h.state.sf;
   if (!f || f.saving) return;
-  if (svcErr(h, f)) {
+  if (svcErr(h, f) || priceErr(f) || discErr(f)) {
     h.setState({sf: {...f, tried: true}});
     return;
   }
-  const c = catalogSet(f.bill), body = {name_en: f.en.trim(), name_te: f.te.trim(), icon: f.icon, color: f.color, is_active: f.active,
-    ...(f.bill ? {} : {hint_en: f.hintEn.trim(), hint_te: f.hintTe.trim()})};
+  const c = SETS[f.kind], off = Number(f.discount) || 0, body = {name_en: f.en.trim(), name_te: f.te.trim(), ...(f.kind === 'products' ? {} : {icon: f.icon, color: f.color}), is_active: f.active,
+    discount_percent: off, ...(f.kind === 'bills' ? {} : {hint_en: f.hintEn.trim(), hint_te: f.hintTe.trim()}),
+    ...(f.kind === 'products' ? {price: Number(f.price), areas: allAreas(h, f).map((a) => ({level: a.level, id: a.id}))} : {})};
   h.setState({sf: {...f, saving: true}});
   const path = f.key ? c.path + f.key + '/' : c.path;
-  let req: Promise<unknown>;
+  let req: Promise<CatalogItem | null>;
   if (f.file) {
     const fd = new FormData();
-    Object.entries(body).forEach(([k, v]) => fd.append(k, String(v)));
+    Object.entries(body).forEach(([k, v]) => fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
     fd.append('logo', f.file);
     req = h.api.upload(path, fd, undefined, f.key ? 'PATCH' : 'POST');
   } else req = f.key ? h.api.patch(path, {...body, ...(f.had && !f.image ? {logo: null} : {})}) : h.api.post(path, body);
-  req.then(() => {
+  req.then((saved) => {
     h.setState({sf: null});
-    h.toast(f.key ? 'Changes saved' : (f.bill ? 'Bill added · ' : 'Service added · ') + body.name_en);
-    loadServices(h, f.bill);
+    // A server without discounts yet drops the field: say so rather than lose it quietly.
+    if (off && saved && saved.discount_percent === undefined) h.toast('Saved without the discount: the server does not have discounts yet.', '#E9791E');
+    else h.toast(f.key ? 'Changes saved' : cap(c.one) + ' added · ' + body.name_en);
+    loadServices(h, f.kind);
   }).catch((e: unknown) => {
     h.setState((x) => ({sf: x.sf && {...x.sf, saving: false}}));
     if (isStatus(e, 404)) {
@@ -110,35 +139,35 @@ function saveService(h: ConsoleHost) {
   });
 }
 
-function toggleService(h: ConsoleHost, g: CatalogItem, b = false) {
-  const c = catalogSet(b);
+function toggleService(h: ConsoleHost, g: CatalogItem, k: CatalogKind) {
+  const c = SETS[k];
   if (h.state[c.un]) return;
   h.api.patch(c.path + g.key + '/', {is_active: g.is_active === false}).then(() => {
-    h.toast(g.is_active === false ? (b ? 'Bill is on Home' : 'Service is on Home') : (b ? 'Bill hidden' : 'Service hidden'));
-    loadServices(h, b);
+    h.toast(cap(c.one) + (g.is_active === false ? ' is on Home' : ' hidden'));
+    loadServices(h, k);
   }).catch((e: unknown) => h.fail(e));
 }
 
 // Delete a service or bill added by mistake (DELETE /admin/services/{key}/ and /admin/bills/{key}/, BackEnd contract
 // sections 16 and 18, 2026-11-26): only a hidden one. A service citizens have requested answers 409 service_in_use
 // (requests are kept permanently); nothing refers to a bill yet, so any hidden bill can go.
-function deleteService(h: ConsoleHost, g: CatalogItem, b = false) {
-  const c = catalogSet(b);
+function deleteService(h: ConsoleHost, g: CatalogItem, k: CatalogKind) {
+  const c = SETS[k];
   if (h.state[c.un] || g.is_active !== false) return;
-  const body = b ? 'It is removed from Bills & Recharges for good.' : 'It is removed from the services list for good. A service that citizens have already requested cannot be deleted: keep it hidden instead.';
+  const body = k === 'bills' ? 'It is removed from Bills & Recharges for good.' : 'It is removed from the ' + c.what + ' for good. A ' + c.one + ' that citizens have already requested cannot be deleted: keep it hidden instead.';
   h.ask({title: 'Delete "' + g.name_en + '"?', body, confirmLabel: 'Delete', bg: '#b3261e', onConfirm: () => h.api.del(c.path + g.key + '/').then(() => {
-    h.toast((b ? 'Bill deleted · ' : 'Service deleted · ') + g.name_en, '#E9791E');
-    loadServices(h, b);
+    h.toast(cap(c.one) + ' deleted · ' + g.name_en, '#E9791E');
+    loadServices(h, k);
   }).catch((e: unknown) => {
     // A server without the delete yet (BackEnd before 2026-11-26) answers 405.
     if (isStatus(e, 405)) h.ask({title: 'Not available yet', body: 'Deleting a ' + c.one + ' needs a server update. For now, keep it hidden: citizens do not see it.', confirmLabel: 'OK', bg: '#3b4a5c', noCancel: true, onConfirm: () => {}});
     else h.fail(e);
-    loadServices(h, b);
+    loadServices(h, k);
   })});
 }
 
-function moveService(h: ConsoleHost, g: CatalogItem, by: number, b = false) {
-  const c = catalogSet(b), items = h.state[c.l], i = items.findIndex((x) => x.key === g.key), j = i + by;
+function moveService(h: ConsoleHost, g: CatalogItem, by: number, k: CatalogKind) {
+  const c = SETS[k], items = h.state[c.l], i = items.findIndex((x) => x.key === g.key), j = i + by;
   if (h.state[c.un] || i < 0 || j < 0 || j >= items.length) return;
   const next = [...items];
   next[i] = items[j];
@@ -157,13 +186,14 @@ export function servicesView(h: ConsoleHost) {
   return {
     // Services page
     ...(() => {
-      const b = s.page === 'bills', c = catalogSet(b), L = s[c.l];
+      const kind: CatalogKind = s.page === 'bills' || s.page === 'products' ? s.page : 'services', c = SETS[kind], L = s[c.l];
+      const b = kind === 'bills', p = kind === 'products';
       return {
         catShow: b || (s.svcView === 'catalog' && h.navOk('services')),
-        catSub: b ? "Bills & Recharges on the app's Home." : "Services citizens can request from the app's Home.",
-        catNew: b ? 'New bill / recharge' : 'New service',
-        catUnavailText: b ? "The bills list is not on the server yet. Until it is, citizens see the built-in bills below, and changes can't be saved." : "The services list is not on the server yet. Until it is, citizens see the built-in list below, and changes can't be saved.",
-        catHelp: b ? 'The arrows set the order on Home. Hide a bill to edit or delete it.' :'The arrows set the order on Home. Hiding a service keeps the requests already sent. Hide a service to edit or delete it.',
+        catSub: p ? "Products citizens can request from the app's Home. Each request goes to the village's Distributor." : b ? "Bills & Recharges on the app's Home." : "Services citizens can request from the app's Home.",
+        catNew: p ? 'New product' : b ? 'New bill / recharge' : 'New service', catNewOff: s[c.un] && !p,
+        catUnavailText: p ? "Products are not on the server yet. You can open the form, but products can't be saved." : b ? "The bills list is not on the server yet. Until it is, citizens see the built-in bills below, and changes can't be saved." : "The services list is not on the server yet. Until it is, citizens see the built-in list below, and changes can't be saved.",
+        catHelp: p ? 'The arrows set the order on Home. Citizens see a product only in its areas. Hide a product to edit or delete it.' : b ? 'The arrows set the order on Home. Hide a bill to edit or delete it.' : 'The arrows set the order on Home. Hiding a service keeps the requests already sent. Hide a service to edit or delete it.',
         svcRows: L.map((g, i) => {
           const [col, tint] = SVC_COLORS[g.color] || SVC_COLORS.blue;
           const icon = g.logo ? 'img:' + g.logo : (c.icons[g.icon] || c.icons[c.icon]);
@@ -171,23 +201,33 @@ export function servicesView(h: ConsoleHost) {
           // Services and bills are edited and deleted only while hidden (2026-11-26; the server answers 409
           // switch_off_first otherwise); shown, Edit and Delete are greyed.
           const canChange = !s[c.un] && !on;
-          return {name: g.name_en, sub: g.name_te && g.name_te !== g.name_en ? g.name_te : '', on, c: col, tint, img: icon.startsWith('img:') ? icon.slice(4) : '', d: icon.startsWith('img:') ? '' : icon,
-            up: () => moveService(h, g, -1, b), down: () => moveService(h, g, 1, b), canUp: i > 0 && !s[c.un], canDown: i < L.length - 1 && !s[c.un], toggle: () => toggleService(h, g, b), open: () => { if (canChange) openService(h, g, b); }, locked: s[c.un],
-            canChange, hasDelete: true, del: () => deleteService(h, g, b), offHint: on ? 'Hide the ' + c.one + ' to edit or delete it' : undefined};
+          return {name: g.name_en, offer: offerText(g.price, g.discount_percent), where: p ? areasText(g.areas) : '', photo: p && !!g.logo, sub: g.name_te && g.name_te !== g.name_en ? g.name_te : '', on, c: col, tint, img: icon.startsWith('img:') ? icon.slice(4) : '', d: icon.startsWith('img:') ? '' : icon,
+            up: () => moveService(h, g, -1, kind), down: () => moveService(h, g, 1, kind), canUp: i > 0 && !s[c.un], canDown: i < L.length - 1 && !s[c.un], toggle: () => toggleService(h, g, kind), open: () => { if (canChange) openService(h, g, kind); }, locked: s[c.un],
+            canChange, hasDelete: true, del: () => deleteService(h, g, kind), offHint: on ? 'Hide the ' + c.one + ' to edit or delete it' : undefined};
         }),
-        svcsUnavailable: s[c.un], svcsEmpty: !L.length, svcsEmptyText: s[c.ld] ? 'Loading…' : b ? 'No bills yet. Add one and citizens see it under Bills & Recharges.' : 'No services yet. Add one and citizens can request it from Home.',
-        svcShownLabel: L.length ? L.filter((g) => g.is_active !== false).length + ' of ' + L.length + ' on Home' : '', newService: () => openService(h, null, b),
+        svcsUnavailable: s[c.un], svcsEmpty: !L.length, svcsEmptyText: s[c.ld] ? 'Loading…' : p ? 'No products yet. Add one and citizens in its areas can request it from Home.' : b ? 'No bills yet. Add one and citizens see it under Bills & Recharges.' : 'No services yet. Add one and citizens can request it from Home.',
+        svcShownLabel: L.length ? L.filter((g) => g.is_active !== false).length + ' of ' + L.length + ' on Home' : '', newService: () => openService(h, null, kind),
       };
     })(),
     sfShow: !!sf, closeSF: () => { if (!h.state.sf?.saving) h.setState({sf: null}); }, saveSF: () => saveService(h),
     sf: orEmpty(sf ? (() => {
-      const f = sf, set = catalogSet(f.bill), [c, tint] = SVC_COLORS[f.color] || SVC_COLORS.blue, icon = f.image ? 'img:' + f.image : (set.icons[f.icon] || set.icons[set.icon]);
-      return {...f, err: f.tried ? svcErr(h, f) : '', c, tint, img: icon.startsWith('img:') ? icon.slice(4) : '', d: icon.startsWith('img:') ? '' : icon, preview: f.en.trim() || (f.bill ? 'e.g. Gas Booking' : 'e.g. Ration Card'),
-        title: f.bill ? (f.key ? 'Edit bill / recharge' : 'New bill / recharge') : (f.key ? 'Edit service' : 'New service'), saveLabel: f.saving ? 'Saving…' : (f.key ? 'Save' : 'Add'),
+      const f = sf, bill = f.kind === 'bills', product = f.kind === 'products', set = SETS[f.kind], [c, tint] = SVC_COLORS[f.color] || SVC_COLORS.blue, icon = f.image ? 'img:' + f.image : (set.icons[f.icon] || set.icons[set.icon]);
+            const d = s.geo.find((x) => String(x.id) === f.d), m = d?.mandals.find((x) => String(x.id) === f.m), chosen = allAreas(h, f);
+      const opts = (l: readonly {id: number; name: string; active: boolean}[] | undefined) => (l || []).filter((x) => x.active).map((x) => ({id: String(x.id), label: x.name}));
+      return {...f, bill, product, errPrice: f.tried ? priceErr(f) : '', errDiscount: discErr(f),
+        offer: !priceErr(f) && !discErr(f) ? offerText(Number(f.price), Number(f.discount)) : '',
+        areaChips: f.areas.map((a) => ({label: areaText(a), remove: () => h.setState((st) => st.sf ? {sf: {...st.sf, areas: st.sf.areas.filter((x) => x.level !== a.level || x.id !== a.id)}} : null)})),
+        where: chosen.length ? 'Only citizens in: ' + areasText(chosen) : 'Every village. Pick a district, mandal or village to limit it.',
+        canAddArea: !!f.d, addArea: () => h.setState((st) => st.sf ? {sf: {...st.sf, areas: allAreas(h, st.sf), d: '', m: '', v: ''}} : null),
+        dOpts: opts(s.geo), mOpts: opts(d?.mandals), vOpts: opts(m?.villages), showM: !!d, showV: !!m,
+        phTe: product ? 'ఉదా: వేప నూనె 1 లీ' : 'ఉదా: రేషన్ కార్డు', ph: product ? 'e.g. Neem Oil 1 L' : bill ? 'e.g. Gas Booking' : 'e.g. Ration Card', err: f.tried ? svcErr(h, f) : '', c, tint, img: icon.startsWith('img:') ? icon.slice(4) : '', d: icon.startsWith('img:') ? '' : icon, preview: f.en.trim() || (bill ? 'e.g. Gas Booking' : 'e.g. Ration Card'),
+        title: product ? (f.key ? 'Edit product' : 'New product') : bill ? (f.key ? 'Edit bill / recharge' : 'New bill / recharge') : (f.key ? 'Edit service' : 'New service'), saveLabel: f.saving ? 'Saving…' : (f.key ? 'Save' : 'Add'),
         onField: (e: FieldChange) => {
           const {name, value} = e.target;
           if (name === 'en') h.suggestTe('sf', value);
-          h.setState((st) => st.sf ? {sf: {...st.sf, [name]: value}} : null);
+          if (name === 'm' && value) void h.loadVillages(value); // the Village menu lists this mandal's villages
+          const digits = name === 'price' || name === 'discount' ? value.replace(/[^0-9]/g, '') : value;
+          h.setState((st) => st.sf ? {sf: {...st.sf, [name]: digits, ...(name === 'd' ? {m: '', v: ''} : name === 'm' ? {v: ''} : {})}} : null);
         },
         toggle: () => h.setState((st) => st.sf ? {sf: {...st.sf, active: !st.sf.active}} : null),
         icons: Object.entries(set.icons).map(([k, v]) => ({k, on: !f.image && f.icon === k, img: v.startsWith('img:') ? v.slice(4) : '', d: v.startsWith('img:') ? '' : v, pick: () => h.setState((st) => st.sf ? {sf: {...st.sf, icon: k, image: '', file: null}} : null)})),
@@ -195,6 +235,6 @@ export function servicesView(h: ConsoleHost) {
         colors: Object.entries(SVC_COLORS).map(([k, [cc, tt, label]]) => ({label, c: cc, tint: tt, on: f.color === k, pick: () => h.setState((st) => st.sf ? {sf: {...st.sf, color: k}} : null)}))};
     })() : null),
     svcView: s.svcView, canCatalog: h.navOk('services'),
-    svcTabs: ([['requests', 'Citizen requests'], ['catalog', 'Services list']] as const).map(([k, label]) => ({label, count: k === 'requests' ? (s.reqCounts?.NEW || 0) : 0, countLabel: (s.reqCounts?.NEW || 0) + ' new', on: s.svcView === k, go: () => h.setState({svcView: k}), bg: s.svcView === k ? '#fff' : 'transparent', color: s.svcView === k ? '#0A2550' : '#647182', shadow: s.svcView === k ? '0 1px 3px rgba(10,37,80,.12)' : 'none'})),
+    svcTabs: ([['requests', s.page === 'products' ? 'Product requests' : 'Citizen requests'], ['catalog', s.page === 'products' ? 'Products list' : 'Services list']] as const).map(([k, label]) => ({label, count: k === 'requests' ? (s.reqCounts?.NEW || 0) : 0, countLabel: (s.reqCounts?.NEW || 0) + ' new', on: s.svcView === k, go: () => h.setState({svcView: k}), bg: s.svcView === k ? '#fff' : 'transparent', color: s.svcView === k ? '#0A2550' : '#647182', shadow: s.svcView === k ? '0 1px 3px rgba(10,37,80,.12)' : 'none'})),
   };
 }

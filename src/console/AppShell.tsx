@@ -81,14 +81,14 @@ export default function AppShell({ v }: { v: View }) {
             {v.pg?.audit ? <Audit v={v} /> : null}
             {/* CONTACT MESSAGES */}
             {v.pg?.contact ? <Messages v={v} /> : null}
-            {/* SERVICE REQUESTS */}
-            {v.pg?.requests && v.canCatalog ? <ServiceTabs v={v} /> : null}
-            {v.pg?.requests && (v.svcView === "requests" || !v.canCatalog) ? <Requests v={v} /> : null}
+            {/* SERVICE REQUESTS, PRODUCT REQUESTS */}
+            {(v.pg?.requests || v.pg?.products) && v.canCatalog ? <ServiceTabs v={v} /> : null}
+            {(v.pg?.requests || v.pg?.products) && (v.svcView === "requests" || !v.canCatalog) ? <Requests v={v} /> : null}
             {/* ADS */}
             {v.pg?.ads ? <Ads v={v} /> : null}
             {/* SERVICES / BILLS: the services citizens can request, or the bills & recharges, on the app's Home
                 (same as the app's Super Admin › Services and › Bills & Recharges) */}
-            {(v.pg?.requests || v.pg?.bills) && v.catShow ? <Services v={v} /> : null}
+            {(v.pg?.requests || v.pg?.products || v.pg?.bills) && v.catShow ? <Services v={v} /> : null}
             {/* IMPORTANT NUMBERS */}
             {v.pg?.numbers ? <Numbers v={v} /> : null}
             {/* SETTINGS */}

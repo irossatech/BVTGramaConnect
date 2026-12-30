@@ -4,7 +4,7 @@
 //   GET  /admin/citizen-accounts/?q=&status=&village_id=&page=&page_size=20
 //   POST /admin/citizen-accounts/find/ {mobile} or {email}  (a POST, so the number never goes in a URL)
 //   POST /admin/citizen-accounts/{id}/email/ {email, reason, called_back}, /release-mobile/ {reason, called_back},
-//        /block/, /unblock/, /delete/ {reason}  → the account's row
+//        /block/, /unblock/, /delete/, /subscribe/, /unsubscribe/ {reason}  → the account's row
 //   GET  /admin/wallets/{id}/?page_size=20  (the account panel's history)
 //   GET  /admin/settings/  (the pilot mandals, for the village filter)
 //   POST /admin/wallets/{id}/adjust/ {points, reason, client_ref}  → the wallet summary; 409 not_enough_points  (BVTGC-140)
@@ -20,6 +20,7 @@ import type { CitizenAccountRow, MyReferralRow, User, OfficialWalletRow, Paged, 
 import { markLoad, LOAD_FAILED, orEmpty, pageCount, pager, PAGE_SIZE, ROLE, RK, sessionEnded, type FieldChange, type State, type WalletDialog, type WalletDialogKind } from "../model";
 import { accountTone, contactLine, entryKind, entryTone, findBody, parsePoints, PERSONAL_SEARCH_HINT, PERSONAL_SEARCH_TEXT, reasonWords, referralTone, signed, tooPersonalToSearch } from "../walletText";
 import { maskLast4 } from "../mask";
+import { pointsWorth } from "../offer";
 import type { ConsoleHost } from "./host";
 import type { ActLook } from "../ui/parts";
 import { all as allPages, treeView } from "./referralTree";
@@ -214,7 +215,7 @@ function loadPilot(h: ConsoleHost) {
   if (!h.can('posts.manage_settings')) return;
   h.api.get<Settings>('/admin/settings/').then((st) => {
     const pilot = st.wallet_pilot_mandals || [];
-    h.setState({waPilot: pilot});
+    h.setState((s) => ({waPilot: pilot, settings: {...s.settings, wallet: {...s.settings.wallet, perRupee: st.points_per_rupee ?? s.settings.wallet.perRupee}}}));
     for (const m of pilot) void h.loadVillages(m);
   }).catch((e: unknown) => {
     if (sessionEnded(e)) h.fail(e);
@@ -316,6 +317,8 @@ function accountCall(h: ConsoleHost, d: WalletDialog): [Promise<CitizenAccountRo
     case 'block': return [h.api.post<CitizenAccountRow>(url + 'block/', {reason}), 'Account blocked · every session ended'];
     case 'unblock': return [h.api.post<CitizenAccountRow>(url + 'unblock/', {reason}), 'Account unblocked'];
     case 'delete': return [h.api.post<CitizenAccountRow>(url + 'delete/', {reason}), 'Account deleted'];
+    case 'subscribe': return [h.api.post<CitizenAccountRow>(url + 'subscribe/', {reason}), 'Now a subscriber'];
+    case 'unsubscribe': return [h.api.post<CitizenAccountRow>(url + 'unsubscribe/', {reason}), 'Subscription stopped'];
     default: return null;
   }
 }
@@ -349,7 +352,11 @@ export function submitDialog(h: ConsoleHost) {
     putAccount(h, row);
     h.setState({waDlg: null});
     h.toast(call[1], d.kind === 'delete' || d.kind === 'block' ? '#E9791E' : undefined);
-  }).catch((e: unknown) => dialogError(h, e));
+  }).catch((e: unknown) => {
+    // A server without subscriptions yet (29 Dec 2026).
+    if (d.account?.is_subscribed === undefined && d.kind === 'subscribe' && e instanceof ApiError && (e.status === 404 || e.status === 405)) patchDialog(h, {busy: false, err: {form: 'Subscriptions need the server update. Nothing was changed.'}});
+    else dialogError(h, e);
+  });
 }
 
 /** Whether the button may be pressed: the call-back tick and a reason where the server needs them. */
@@ -379,6 +386,10 @@ function dialogText(d: WalletDialog): {title: string; warn: string; info: string
     case 'unblock': return {title: 'Unblock ' + name + '?', warn: '', reasonLabel: audit, confirm: 'Unblock', bg: GREEN, info: 'The citizen can log in again with their password.'};
     case 'delete': return {title: 'Delete the account of ' + name + '?', info: '', reasonLabel: 'Reason (e.g. fraud, legal request)', confirm: 'Delete account', bg: RED,
       warn: 'Removes the name, email and mobile now. Points and referrals stay. This can’t be undone.'};
+    case 'subscribe': return {title: 'Make ' + name + ' a subscriber?', warn: '', reasonLabel: audit, confirm: 'Make subscriber', bg: GREEN,
+      info: 'They pay the subscriber price for products and services.'};
+    case 'unsubscribe': return {title: 'Stop the subscription of ' + name + '?', warn: '', reasonLabel: audit, confirm: 'Stop subscription', bg: RED,
+      info: 'They pay the normal price again. Requests already sent keep their price.'};
     case 'find': return {title: 'Find a citizen’s account', warn: '', reasonLabel: '', confirm: 'Find', bg: NAVY, info: 'Type the full mobile number or email the caller gives. Only an exact match is shown.'};
     case 'adjust': {
       const n = parsePoints(d.points);
@@ -453,7 +464,7 @@ const TAB_LABEL: Readonly<Record<Tab, string>> = {referrals: 'Referrals', entrie
 const REF_TYPE_OPTS = [{id: '', label: 'Referred by: Anyone'}, {id: 'official', label: 'Referred by: Officials'}, {id: 'citizen', label: 'Referred by: Citizens'}] as const;
 // No hold since 2026-12-16 (lead's decision): referrals are confirmed at sign-up; nothing waits for a decision.
 const REF_TABS = [{id: 'CONFIRMED', label: 'Confirmed'}, {id: 'REJECTED', label: 'Not counted'}] as const;
-const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'STAY_BONUS', label: 'Stay-active bonus'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
+const KIND_OPTS = [{id: '', label: 'All kinds'}, {id: 'REFERRAL_REWARD', label: 'Referral reward'}, {id: 'WELCOME_BONUS', label: 'Welcome bonus'}, {id: 'STAY_BONUS', label: 'Stay-active bonus'}, {id: 'POST_REWARD', label: 'Post reward'}, {id: 'ADJUSTMENT', label: 'Adjustment'}] as const;
 const ENTRY_STATUS_OPTS = [{id: '', label: 'All statuses'}, {id: 'CONFIRMED', label: 'Confirmed'}, {id: 'CANCELLED', label: 'Cancelled'}] as const;
 
 /** A date without its time: "02 Dec". */
@@ -550,6 +561,7 @@ export function walletView(h: ConsoleHost) {
         email: a.email_hint || '—', points: a.status === 'deleted' ? '—' : a.confirmed_points.toLocaleString('en-IN'),
         ...referredOf(a, s.waRefIndex), joined: day(h, a.created_at),
         // The Citizens page (20 Dec 2026): who brings people in, who keeps using the app, and how they are reached.
+        subscribed: a.status !== 'deleted' && !!a.is_subscribed, worth: a.status === 'deleted' ? '' : pointsWorth(a.confirmed_points, s.settings.wallet.perRupee),
         emailUnconfirmed: a.status !== 'deleted' && !a.email_verified,
         daysActive: a.active_days_total != null ? a.active_days_total.toLocaleString('en-IN') : '—',
         lastSeen: a.status === 'deleted' ? '—' : h.fmtLast(a.last_active_at),
@@ -576,7 +588,10 @@ export function walletPanelView(h: ConsoleHost) {
     }});
   const allowed = new Set(a ? a.allowed_actions || [] : []);
   const pointsActs = allowed.has('adjust') && h.can('wallet.adjust_points') ? [act('Adjust points', 'adjust', 'primary')] : [];
+  // Subscribed or normal (29 Dec 2026): for whoever may block the account.
+  const canSubscribe = !!a && !a.official && a.status !== 'deleted' && (allowed.has('block') || allowed.has('unblock'));
   const helpActs = [
+    ...(canSubscribe ? [a.is_subscribed ? act('Stop subscription', 'unsubscribe', 'secondary') : act('Make subscriber', 'subscribe', 'secondary')] : []),
     ...(allowed.has('set_email') ? [act('Set new email', 'email', 'secondary')] : []),
     ...(allowed.has('release_mobile') ? [act('Remove mobile number', 'mobile', 'secondary')] : []),
   ];
@@ -593,7 +608,8 @@ export function walletPanelView(h: ConsoleHost) {
     wa: orEmpty(a ? {name: a.name, statusLabel: tone.label, sbg: tone.bg, scolor: tone.color, deleted: a.status === 'deleted',
       // An official's wallet (official wallet): their roles instead of a village; no account dates.
       official: !!a.official, roles: a.official ? roleWords(a.official.roles) : '',
-      confirmed: String(bal ? bal.confirmed_points : a.confirmed_points),
+      confirmed: String(bal ? bal.confirmed_points : a.confirmed_points), worth: pointsWorth(bal ? bal.confirmed_points : a.confirmed_points, s.settings.wallet.perRupee),
+      subscribed: !!a.is_subscribed,
       village: a.village?.name || '—', contact: contactLine(a.email_hint, a.mobile_last4, a.mobile_missing),
       mobile: a.status === 'deleted' ? '—' : a.mobile_missing ? 'No number: the citizen adds one at their next visit' : a.mobile || maskLast4(a.mobile_last4),
       mobileVerified: a.mobile_verified ? 'Confirmed' : 'Not confirmed', mobileOk: a.mobile_verified, email: a.email || a.email_hint || '—', emailVerified: a.email_verified ? 'Confirmed' : 'Not confirmed', emailOk: a.email_verified,
@@ -642,22 +658,22 @@ function entryLine(h: ConsoleHost, e: WalletEntryRow) {
 
 // ---- My wallet (profile menu, official wallet): the signed-in Super Admin's own code, invite link and points ----
 
-interface RewardConfig { referral_reward_points?: number; welcome_bonus_points?: number; official_referral_multiplier?: number | null }
+interface RewardConfig { welcome_bonus_points?: number; official_post_points?: number; points_per_rupee?: number }
 
 function openMyWallet(h: ConsoleHost) {
   // Backend plan #23: confirmed in the console, the wallet waits for the Android app: the panel only says so.
   const waits = !h.state.me?.wallet;
-  h.setState({menuOpen: false, myWa: {loading: !waits, balance: null, entries: [], mine: null, friend: null, refs: [], refsMsg: waits ? '' : 'Loading…'}});
+  h.setState({menuOpen: false, myWa: {loading: !waits, balance: null, entries: [], friend: null, post: 50, perRupee: 10, refs: [], refsMsg: waits ? '' : 'Loading…'}});
   if (waits) return;
   const latest = h.ticket('myWa');
   const put = (x: Partial<NonNullable<State['myWa']>>) => latest() && h.setState((s) => (s.myWa ? {myWa: {...s.myWa, ...x}} : null));
   // My referrals (backend plan #20): none yet, or a server without the list (404): how to start. Nothing else fails.
-  const none = 'No referrals yet. Share your invite link to earn points.';
+  const none = 'No referrals yet. Share your invite link.';
   h.api.get<{results?: MyReferralRow[]}>('/wallet/referrals/')
     .then((d) => put({refs: d.results || [], refsMsg: d.results?.length ? '' : none}))
     .catch((e: unknown) => put({refsMsg: e instanceof ApiError && e.status === 404 ? none : 'Could not load the list.'}));
   h.api.get<RewardConfig>('/app-config/')
-    .then((c) => put({mine: c.referral_reward_points == null ? null : c.referral_reward_points * (c.official_referral_multiplier || 2), friend: c.welcome_bonus_points ?? null}))
+    .then((c) => put({friend: c.welcome_bonus_points ?? null, post: c.official_post_points ?? 50, perRupee: c.points_per_rupee || 10}))
     .catch(() => undefined); // only the reward words: the panel still works without them
   h.api.get<{results?: WalletEntryRow[]} & WalletSummary>('/wallet/')
     .then((d) => put({loading: false, entries: d.results || [], balance: {confirmed_points: d.confirmed_points}}))
@@ -674,16 +690,17 @@ export function myWalletView(h: ConsoleHost) {
     // it waits for the Android app (backend plan #23), to say so.
     hasMyWallet: !!link || !!s.me?.wallet_needs_app,
     menuMyWallet: () => openMyWallet(h),
-    // Dashboard's invite card: the reward once My wallet has read it, else the general line.
-    dashInviteSub: w?.mine != null ? w.mine + ' points for you when a citizen joins with your code.' : 'You get points when a citizen joins with your code.',
+    // Only Distributors earn for referrals (lead's rule, 29 Dec 2026); the console is for admins.
+    dashInviteSub: 'New citizens get welcome points when they join with your code.',
     myWaShow: !!w && (!!link || !!s.me?.wallet_needs_app),
     myWaWaits: !link,
     myWaRefs: (w?.refs || []).map((r) => ({
       rowKey: r.id,
       label: r.friend || 'Deleted account',
-      sub: r.status === 'REJECTED' ? r.reason || 'Not counted' : 'Confirmed ' + h.fmt(r.decided_at, false),
+      // A reason also comes with a confirmed referral that paid nothing (both accounts on one phone).
+      sub: r.reason || (r.status === 'REJECTED' ? 'Not counted' : 'Confirmed ' + h.fmt(r.decided_at, false)),
       points: signed(r.points),
-      color: r.status === 'REJECTED' ? '#647182' : GREEN,
+      color: r.status === 'REJECTED' || !r.points ? '#647182' : GREEN,
     })),
     myWaRefsMsg: w?.refsMsg || '',
     closeMyWa: () => h.setState({myWa: null}),
@@ -691,9 +708,9 @@ export function myWalletView(h: ConsoleHost) {
     myWaUrl: link?.invite_url || '',
     myWaCopyCode: () => link && h.copy(link.referral_code, 'Select the code and copy it'),
     myWaCopyUrl: () => link && h.copy(link.invite_url, 'Select the link and copy it'),
-    myWaReward: w?.mine != null && w.friend != null ? w.mine + ' points for you, ' + w.friend + ' for your friend, when a citizen joins with your code.'
-      : 'You get points when a citizen joins with your code.',
-    myWaConfirmed: bal ? String(bal.confirmed_points) : '—',
+    myWaReward: w?.friend != null ? 'You get ' + w.post + ' points for each of your posts that goes live. A citizen who joins with your code gets ' + w.friend + '.'
+      : 'You get points for each of your posts that goes live.',
+    myWaConfirmed: bal ? String(bal.confirmed_points) : '—', myWaWorth: bal ? pointsWorth(bal.confirmed_points, w?.perRupee) : '',
     myWaHist: (w?.entries || []).map((e) => entryLine(h, e)),
     myWaHistEmpty: !w?.entries.length,
     myWaHistText: w?.loading ? 'Loading…' : 'No points yet',

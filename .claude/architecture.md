@@ -22,7 +22,7 @@ src/
     SitePage.tsx            page <head>: titles, descriptions, structured data, page CSS
     sections/               what you see, one file per part
       Header.tsx  Footer.tsx
-      Home.tsx              → home/Hero, Missed, Audiences, Evening, DayInVillage, Points, Download
+      Home.tsx              → home/Hero, Missed, Audiences, Evening, DayInVillage, Offers, Points, Download
       HowItWorks.tsx        → how/Levels, PostJourney
       Officials.tsx  Faq.tsx  Contact.tsx  Legal.tsx  DeleteAccount.tsx (BVTGC-142)  NotFound.tsx
     locales/                the words: every text a visitor sees, and nothing else

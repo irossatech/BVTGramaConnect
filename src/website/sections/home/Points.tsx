@@ -19,7 +19,7 @@ const LAST = STEPS.length - 1;
 const FIXED = "(prefers-reduced-motion:no-preference) and (min-height:600px),(prefers-reduced-motion:no-preference) and (min-width:820px) and (min-height:480px)";
 
 export default function Points({ v }: { v: View }) {
-  const { fs, wrap, h2, h3, lead, body } = ui(v);
+  const { fs, wrap, h2, h3, body, small } = ui(v);
   const [open, setOpen] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   const p = v.points;
@@ -49,18 +49,20 @@ export default function Points({ v }: { v: View }) {
     const { top, height } = el.getBoundingClientRect();
     window.scrollTo({ top: window.scrollY + top + ((i + 0.5) / STEPS.length) * (height - window.innerHeight) });
   };
+  const worth = <p className="gc-worth"><i aria-hidden="true"><Icon name="stars" size="20px" /></i><span style={{fontSize: fs.sm}}><b style={{fontFamily: display, fontSize: fs.md}}>{I(p.rate)}</b>{I(v.t?.ptRateOn)}</span></p>;
   return (
     <section aria-labelledby="points-title">
       <div ref={track} className="gc-points" data-step={open}>
         <div className="gc-points-view">
           <div className="gc-points-grid" style={{...wrap, ...split, alignItems: "center"}}>
             <div style={{display: "flex", flexDirection: "column", gap: "14px"}}>
-              <div><Mark text={v.story.marks[4]} /><h2 id="points-title" style={h2}>{I(v.t?.ptTitle)}</h2></div>
-              <p className="gc-wide" style={lead}>{I(v.t?.ptSub)}</p>
-              {p.amounts.length ? <ul className="gc-sums">{p.amounts.map((a) => (
-                <li key={a.label} style={{fontSize: fs.base}}><i aria-hidden="true"><Icon name="stars" size="20px" /></i><b style={{fontFamily: display}}>{"+" + a.n}</b>{I(a.label)}</li>
+              <div><Mark text={v.story.marks[5]} /><h2 id="points-title" style={h2}>{I(v.t?.ptTitle)}</h2></div>
+              {p.amounts.length ? <ul className="gc-sums">{p.amounts.map((a, i) => (
+                <li key={a.label} style={{"--i": i, fontSize: fs.base}}><b style={{fontFamily: display, fontSize: fs.xl}}><span>{"+" + a.n}</span></b><span>{I(a.label)}{a.note ? <small className="gc-wide" style={{fontSize: fs.sm}}>{I(a.note)}</small> : null}</span></li>
               ))}</ul> : null}
-              {p.pilot ? <p className="gc-wide" style={{...body, fontWeight: "700", color: ink}}>{I(v.t?.ptPilot)}</p> : null}
+              <div className="gc-wide">{worth}</div>
+              <p className="gc-wide" style={small}>{I(v.t?.ptSub)}</p>
+              {p.pilot ? <p className="gc-wide" style={{...small, fontWeight: "700", color: ink}}>{I(v.t?.ptPilot)}</p> : null}
             </div>
             <div className="gc-wallet-stage">
               <div className="gc-wallet">
@@ -81,8 +83,9 @@ export default function Points({ v }: { v: View }) {
         </div>
       </div>
       <div className="gc-points-more gc-phone" style={{...wrap, display: "flex", flexDirection: "column", gap: "10px"}}>
-        <p style={lead}>{I(v.t?.ptSub)}</p>
-        {p.pilot ? <p style={{...body, fontWeight: "700", color: ink}}>{I(v.t?.ptPilot)}</p> : null}
+        {worth}
+        <p style={small}>{I(v.t?.ptSub)}</p>
+        {p.pilot ? <p style={{...small, fontWeight: "700", color: ink}}>{I(v.t?.ptPilot)}</p> : null}
       </div>
     </section>
   );

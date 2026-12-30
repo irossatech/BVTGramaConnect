@@ -32,7 +32,7 @@ export interface ContactForm {
 }
 
 export const EMPTY_CONTACT: ContactForm = {email: '', mobile: '', codeStep: false, code: '', hint: '', errs: {}, err: '', resendAt: 0, now: 0, busy: false};
-export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet" | "referrals" | "citizens";
+export type PageKey = "dashboard" | "geography" | "users" | "posts" | "requests" | "products" | "bills" | "ads" | "reports" | "audit" | "contact" | "numbers" | "settings" | "wallet" | "referrals" | "citizens";
 /** A page, or the services list (a view of the requests page with its own permissions). */
 export type NavKey = PageKey | "services";
 export type StatusTab = "All" | "Pending" | "Escalated" | "Published" | "Recheck" | "Rejected" | "Blocked";
@@ -97,7 +97,7 @@ export interface ModalSpec {
 
 /** What a Citizens & wallet dialog does (BVTGC-139/140): the Super Admin's help after a call-back, block, unblock,
  *  delete, find a caller's account, adjust points, or decide a referral. */
-export type WalletDialogKind = "email" | "mobile" | "block" | "unblock" | "delete" | "find" | "adjust";
+export type WalletDialogKind = "subscribe" | "unsubscribe" | "email" | "mobile" | "block" | "unblock" | "delete" | "find" | "adjust";
 
 /** The open Citizens & wallet dialog and what is typed in it. */
 export interface WalletDialog {
@@ -235,6 +235,12 @@ export interface GeoErrs {
 }
 
 /** A user from GET /users/, in the prototype's shape. */
+/** A place from the district down for `AreaChain` (ui/parts.tsx): the places above it, and the place itself. */
+export function areaChain(...names: (string | null | undefined)[]): {up: string[]; own: string} {
+  const l = names.filter((x): x is string => !!x);
+  return {up: l.slice(0, -1), own: l[l.length - 1] || ''};
+}
+
 export interface AdminUser {
   id: string;
   name: string;
@@ -348,9 +354,12 @@ export interface AdForm {
 
 export type AdErrors = Partial<Record<"title" | "image" | "link" | "end", string>>;
 
-/** The service or bill form. */
+/** The three lists on the app's Home that the Super Admin keeps. */
+export type CatalogKind = "services" | "bills" | "products";
+
+/** The service, bill or product form. */
 export interface ServiceForm {
-  bill: boolean;
+  kind: CatalogKind;
   key: string | null;
   en: string;
   te: string;
@@ -364,13 +373,20 @@ export interface ServiceForm {
   saving: boolean;
   hintEn: string;
   hintTe: string;
+  /** As typed. A product has a price and areas (none: every village); d, m, v are the area being picked. */
+  price: string;
+  discount: string;
+  areas: Area[];
+  d: string;
+  m: string;
+  v: string;
 }
 
-/** Where a list (services or bills) lives: state keys, endpoint, icon set and words. */
+/** Where a list (services, bills or products) lives: state keys, endpoint, icon set and words. */
 export interface CatalogSet {
-  l: "bills" | "svcs";
-  ld: "billsLoading" | "svcsLoading";
-  un: "billsUnavailable" | "svcsUnavailable";
+  l: "bills" | "svcs" | "prods";
+  ld: "billsLoading" | "svcsLoading" | "prodsLoading";
+  un: "billsUnavailable" | "svcsUnavailable" | "prodsUnavailable";
   path: string;
   icon: string;
   icons: Readonly<Record<string, string>>;
@@ -454,6 +470,10 @@ export interface WalletForm {
   welcome: number | "";
   perMonth: number | "";
   perPhone: number | "";
+  /** Points for an approved post (an official's, a citizen's) and points for ₹1 (29 Dec 2026). */
+  officialPost: number | "";
+  citizenPost: number | "";
+  perRupee: number | "";
   /** Officials' own monthly limit (2026-12-12); null while the server does not have it (the field stays hidden). */
   officialPerMonth: number | "" | null;
   /** Officials' reward multiplier (2026-12-12; was fixed at 2); null while the server does not have it. */
@@ -555,6 +575,9 @@ export interface State {
   bills: CatalogItem[];
   billsLoading: boolean;
   billsUnavailable: boolean;
+  prods: CatalogItem[];
+  prodsLoading: boolean;
+  prodsUnavailable: boolean;
   sf: ServiceForm | null;
   reqQ: string;
   reqCounts: Record<string, number>;
@@ -861,9 +884,10 @@ export interface MyWallet {
   loading: boolean;
   balance: WalletSummary | null;
   entries: WalletEntryRow[];
-  /** referral_reward_points × official_referral_multiplier, and welcome_bonus_points; null until app-config answers. */
-  mine: number | null;
+  /** From app-config: welcome_bonus_points (null until it answers), official_post_points and points_per_rupee. */
   friend: number | null;
+  post: number;
+  perRupee: number;
   /** My referrals (GET /wallet/referrals/); refsMsg replaces the list: loading, coming soon, could not load. */
   refs: MyReferralRow[];
   refsMsg: string;

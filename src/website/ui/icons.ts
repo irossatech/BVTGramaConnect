@@ -32,4 +32,6 @@ export type IconName =
   | "notifications_active"
   | "admin_panel_settings"
   | "account_balance_wallet"
-  | "bolt";
+  | "bolt"
+  | "receipt_long"
+  | "inventory_2";

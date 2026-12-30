@@ -26,7 +26,8 @@ type Category = Exclude<keyof typeof CAT, "location">;
 
 /** A post in GET /public/showcase/. */
 interface ShowcasePost {
-  category: string;
+  /** null once its category was deleted. */
+  category: string | null;
   title: string;
   /** The post's own language, and its title in the other language once translated. */
   language?: string;
@@ -76,6 +77,9 @@ interface WalletInfo {
   pilot: boolean;
   you: number;
   friend: number;
+  /** For a citizen's approved post (0: none), and how many points count as ₹1: 10 and 10 until the server sends them. */
+  post: number;
+  perRupee: number;
 }
 
 interface AppConfig {
@@ -84,6 +88,8 @@ interface AppConfig {
   wallet_pilot_mandals?: number[];
   referral_reward_points?: number;
   welcome_bonus_points?: number;
+  citizen_post_points?: number;
+  points_per_rupee?: number;
 }
 
 interface ContactForm {
@@ -95,6 +101,8 @@ interface ContactForm {
 
 /** A line in the hero ticker. */
 interface FeedItem {
+  /** Its category, for the icon. */
+  cat: Category;
   chip: string;
   title: string;
   meta: string;
@@ -130,8 +138,6 @@ interface State {
   toast: string | null;
   sending: boolean;
   scrolled: boolean;
-  /** The visitor has scrolled, touched or typed and the animations are in: the opening may fetch its other photos. */
-  live: boolean;
   /** The Super Admin switched English off (GET /app-config/): Telugu only, no language switch. */
   enOff: boolean;
   /** Null until the server has answered: the points section then shows without amounts. */
@@ -142,7 +148,7 @@ interface State {
 }
 
 const CATEGORIES: readonly Category[] = ["announce", "schemes", "news", "updates"];
-const isCategory = (x: string): x is Category => (CATEGORIES as readonly string[]).includes(x);
+const isCategory = (x: string | null): x is Category => (CATEGORIES as readonly (string | null)[]).includes(x);
 const EMPTY_FORM: ContactForm = { name: "", mobile: "", village: "", message: "" };
 const isFormField = (x: string): x is keyof ContactForm => x in EMPTY_FORM;
 /** Every contact field is required; the mobile is an Indian 10-digit number (starts 6-9). */
@@ -216,7 +222,6 @@ export default class Site extends React.Component<Props, State> {
     toast: null,
     sending: false,
     scrolled: false,
-    live: false,
     enOff: false,
     wallet: null,
     friend: null,
@@ -330,7 +335,6 @@ export default class Site extends React.Component<Props, State> {
         .then((m) => {
           this.startMotion = m.startMotion;
           this.playMotion();
-          if (!this.dead) this.setState({ live: true });
         })
         .catch(() => {});
     };
@@ -360,7 +364,7 @@ export default class Site extends React.Component<Props, State> {
     GCApi.get<AppConfig | null>("/app-config/")
       .then((c) => {
         if (this.dead || !c) return;
-        this.setState({ wallet: { on: c.wallet_enabled !== false, pilot: !!c.wallet_pilot_mandals?.length, you: c.referral_reward_points ?? 0, friend: c.welcome_bonus_points ?? 0 } });
+        this.setState({ wallet: { on: c.wallet_enabled !== false, pilot: !!c.wallet_pilot_mandals?.length, you: c.referral_reward_points ?? 0, friend: c.welcome_bonus_points ?? 0, post: c.citizen_post_points ?? 10, perRupee: c.points_per_rupee || 10 } });
         if (c.languages?.en !== false) return;
         this.setState({ enOff: true });
         if (this.state.lang === "en") {
@@ -385,7 +389,7 @@ export default class Site extends React.Component<Props, State> {
         this.setState((st) => ({ showcase: { ...st.showcase, [L]: d } }));
         // A post in a category the Super Admin added later (say "Health"): its name from the server, asked only
         // then, so the usual page makes no extra request (Jira BVTGC-49).
-        if ([d.featured, ...(d.items || [])].some((p) => !isCategory(p.category))) this.loadCatNames(L);
+        if ([d.featured, ...(d.items || [])].some((p) => p.category && !isCategory(p.category))) this.loadCatNames(L);
       })
       .catch(() => this.showcaseAsked.delete(L));
   }
@@ -550,7 +554,7 @@ export default class Site extends React.Component<Props, State> {
       ] as const
     ).map(([k, lk]) => {
       const on = !s.missing && s.page === k;
-      return { label: t[lk], on, bg: !on ? "transparent" : over ? "rgba(255,255,255,.18)" : "#e3f0fb", color: over ? "#fff" : on ? blue : "#17212e", href: pathOf(k), link: this.link(k) };
+      return { label: t[lk], on, bg: !on ? "transparent" : over ? "rgba(255,255,255,.18)" : "#c9dff9", color: over ? "#fff" : on ? blue : "#17212e", href: pathOf(k), link: this.link(k) };
     });
     const features = (
       [
@@ -576,8 +580,9 @@ export default class Site extends React.Component<Props, State> {
         ["l3", CAT.location.color],
         ["l4", greenText],
         ["l5", orangeText],
+        ["l6", ink],
       ] as const
-    ).map(([k, color]) => ({ name: t[k], role: tx[k + "r"], desc: tx[k + "d"], color }));
+    ).map(([k, color]) => ({ role: tx[k + "r"], place: tx[k + "p"], work: ["a", "b", "c"].map((w) => tx[k + w]).filter(Boolean), color }));
     // How it works: a post's path. Contact: the topics to pick from.
     const howDetails = [1, 2, 3, 4, 5].map((n) => ({ title: tx["hw" + n], desc: tx["hw" + n + "d"] }));
     const contactHelp = [1, 2, 3, 4, 5].map((n) => ({ title: tx["ct" + n], desc: tx["ct" + n + "d"] }));
@@ -587,17 +592,20 @@ export default class Site extends React.Component<Props, State> {
       [
         ["o1", "abcd"],
         ["o2", "abc"],
-        ["o4", walletOn ? "abc" : "ab"],
+        ["o4", walletOn ? "abdc" : "abd"],
         ["o3", "abc"],
       ] as const
     ).map(([k, items]) => ({ title: t[k], items: [...items].map((x) => ({ text: tx[k + x] })) }));
+    const postPoints = s.wallet?.post ?? 10, rate = t.ptRate.replace("{n}", String(s.wallet?.perRupee ?? 10));
     const points = walletOn
       ? {
           pilot: !!s.wallet?.pilot,
           amounts: [
-            { n: s.wallet?.you ?? 0, label: t.ptYou },
-            { n: s.wallet?.friend ?? 0, label: t.ptFriend },
+            { n: s.wallet?.you ?? 0, label: t.ptYou, note: "" },
+            { n: s.wallet?.friend ?? 0, label: t.ptFriend, note: "" },
+            { n: postPoints, label: t.ptPost, note: t.ptPostHow },
           ].filter((a) => a.n > 0),
+          rate,
           steps: [1, 2, 3].map((n) => ({ title: tx["pt" + n], desc: tx["pt" + n + "d"] })),
         }
       : null;
@@ -616,7 +624,7 @@ export default class Site extends React.Component<Props, State> {
       const open = s.faqOpen === i;
       return {
         q: tx["q" + n],
-        a: tx["ans" + n],
+        a: n === FAQ_POINTS ? [tx.ans10, rate, t.ptRateOn].join(" ") : tx["ans" + n],
         open,
         rot: open ? "rotate(45deg)" : "none",
         toggle: () => this.setState({ faqOpen: open ? -1 : i }),
@@ -630,11 +638,11 @@ export default class Site extends React.Component<Props, State> {
       const tr = p.language && p.language !== L && p.translation?.language === L ? p.translation.title : "";
       const lang = !tr && p.language && p.language !== L ? p.language : undefined;
       // An added category keeps the Updates look, under its own name from the server.
-      const chip = isCategory(p.category) ? loc.categories[k] : s.catNames[L]?.[p.category] || loc.categories[k];
-      return { chip, title: tr || p.title, lang, meta: [day(p.published_at, L), p.area?.name].filter(Boolean).join(" · ") };
+      const chip = isCategory(p.category) ? loc.categories[k] : s.catNames[L]?.[p.category || ""] || loc.categories[k];
+      return { cat: k, chip, title: tr || p.title, lang, meta: [day(p.published_at, L), p.area?.name].filter(Boolean).join(" · ") };
     };
     const sc = s.showcase[L];
-    const feed = (sc?.featured ? [sc.featured, ...(sc.items || [])].slice(0, 3).map(card) : features.map((x): FeedItem => ({ chip: x.title, title: x.desc, meta: "" })));
+    const feed = (sc?.featured ? [sc.featured, ...(sc.items || [])].slice(0, 3).map(card) : features.map((x): FeedItem => ({ cat: x.cat, chip: x.title, title: x.desc, meta: "" })));
     const f = s.form;
     const addr = loc.office.address.split("\n");
     const contact = {
@@ -647,7 +655,7 @@ export default class Site extends React.Component<Props, State> {
       hours: t.hours,
       email: loc.office.email,
     };
-    // Hero: the words that take turns every few seconds (ui/parts.tsx RotatingWord), each in its category's colour.
+    // Hero: the words that take turns every few seconds (Hero.tsx), each in its category's colour.
     const words = CATEGORIES.map((cat) => ({ cat, text: loc.words[cat] }));
     const legalPage = !s.missing && (s.page === "privacy" || s.page === "terms") ? s.page : null;
     const fill = (x: string) => x.replace("{email}", contact.email).replace("{phone}", contact.phone).replace("{delete}", (config.siteUrl || "") + DELETE_PATH);
@@ -676,7 +684,6 @@ export default class Site extends React.Component<Props, State> {
       },
       words,
       scrolled: s.scrolled,
-      live: s.live,
       photos: loc.photos,
       story: loc.story,
       over,
@@ -728,12 +735,14 @@ export default class Site extends React.Component<Props, State> {
         this.setState({ menuOpen: false });
         this.getApp(t);
       },
+      legalWords: loc.legal.words,
       legal: legalPage
         ? {
             title: loc.legal[legalPage].title,
             updated: loc.legal[legalPage].updated,
             intro: loc.legal[legalPage].intro,
             note: loc.legal.note,
+            short: loc.legal[legalPage].short,
             sections: loc.legal[legalPage].sections.map((x) => ({
               h: x.h,
               body: x.body.map((b) => (Array.isArray(b) ? { list: b.map(fill), text: undefined } : { list: undefined, text: fill(b) })),

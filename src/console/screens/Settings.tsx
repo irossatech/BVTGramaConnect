@@ -118,7 +118,7 @@ export default function Settings({ v }: { v: View }) {
             <div style={ruleRow}>
               <label htmlFor="set-requests" style={{flex: "1 1 140px"}}>
                 <span style={name}>Service requests per day</span>
-                <span style={help}>Per phone, in 24 hours. Cancelled requests count too. 0 means no limit.</span>
+                <span style={help}>Per phone, in 24 hours. Cancelled requests count too. Products have the same limit, counted separately. 0 means no limit.</span>
               </label>
               <span style={controls}>
                 <span style={stepper}>
@@ -193,8 +193,24 @@ export default function Settings({ v }: { v: View }) {
             </div>
             {v.walletErrPilot ? <span style={{fontSize: "12px", color: "#b3261e"}}>{I(v.walletErrPilot)}</span> : null}
           </div>
+          <div style={{...rowLine, flexWrap: "wrap"}}>
+            <label htmlFor="set-w-perRupee" style={{flex: "1 1 240px", minWidth: "0"}}>
+              <span style={name}>Value of points</span>
+              <span style={help}>{I(v.walletRate?.help)}</span>
+              {v.walletRate?.err ? <span style={{...help, color: "#b3261e"}}>{I(v.walletRate.err)}</span> : null}
+            </label>
+            <span style={{display: "inline-flex", alignItems: "center", gap: "10px", fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>
+              ₹1 is worth
+              <input id="set-w-perRupee" type="text" inputMode="numeric" value={val<number | "">(v.walletRate?.value, "")} onChange={v.walletRate?.onChange} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.walletRate?.err ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+              points
+            </span>
+          </div>
+          {list(v.walletGroups).map((_g) => (
+          <div key={_g.title} role="group" aria-label={_g.title} style={{borderTop: "1px solid #f3f5f8", paddingTop: "16px", marginTop: "4px"}}>
+          <span style={{...name, fontSize: "15px"}}>{I(_g.title)}</span>
+          <span style={{...help, marginBottom: "8px"}}>{I(_g.note)}</span>
           <div className="sa-cols" style={{display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "28px"}}>
-            {list(v.walletNums).map((_n, _i1) => (
+            {list(_g.nums).map((_n, _i1) => (
               <React.Fragment key={_i1}>
                 <div style={rowLine}>
                   <label htmlFor={_n.id} style={{flex: "1", minWidth: "0"}}>
@@ -207,6 +223,8 @@ export default function Settings({ v }: { v: View }) {
               </React.Fragment>
             ))}
           </div>
+          </div>
+          ))}
           <div style={{...rowLine, flexDirection: "column", alignItems: "stretch", gap: "10px"}}>
             <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
               <span style={{...name, flex: "1"}}>Stay-active bonus</span>

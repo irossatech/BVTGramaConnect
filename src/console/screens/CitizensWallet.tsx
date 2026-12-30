@@ -73,14 +73,14 @@ function CitizenTable({ v }: { v: View }) {
         {list(v.waRows).map((r, i) => (
           <OpenRow key={r?.rowKey ?? i} on={r?.on} open={r?.open} label={"Open the account of " + (r?.name || "")}>
             <td className="sa-main sa-top" style={td}>
-              <div style={strong}>{I(r?.name)}</div>
+              <div style={strong}>{I(r?.name)}{r?.subscribed ? <Tag ok>Subscribed</Tag> : null}</div>
               <div style={{...sub, fontVariantNumeric: "tabular-nums"}}>{r?.noNumber ? <Tag warn>No number</Tag> : I(r?.mobile)}</div>
               <div style={sub}>{I(r?.email)}{r?.emailUnconfirmed ? <Tag warn>Not confirmed</Tag> : null}</div>
             </td>
             <td className="sa-up" data-l="Village" style={td}>{I(r?.village)}</td>
             <td className="sa-main" data-l="Referred by" style={r?.referredNone ? quiet : td}>{I(r?.referredBy)}{r?.referredOfficial ? <>{" "}<span style={{marginLeft: "-6px"}}><Tag>Official</Tag></span></> : null}</td>
             <td data-l="Referrals" style={count(r?.invited)}>{I(r?.invited)}</td>
-            <td data-l="Points" style={count(r?.points)}>{I(r?.points)}</td>
+            <td className="sa-flat" data-l="Points" style={{...count(r?.points), whiteSpace: "nowrap"}}>{I(r?.points)}{r?.worth ? <span style={{...sub, marginLeft: "8px", fontWeight: "600", color: "#1d7a33"}}>{r.worth}</span> : null}</td>
             <td data-l="Active days" style={count(r?.daysActive)}>{I(r?.daysActive)}</td>
             <td data-l="Last active" style={td}>{I(r?.lastSeen)}</td>
             <td data-l="Joined" style={{...td, whiteSpace: "nowrap"}}>{I(r?.joined)}</td>
@@ -205,7 +205,7 @@ function Chart({ tiers, rank, total, tools }: { tiers: readonly Tier[]; rank: Ti
                   ? <span style={{fontSize: "12px", color: "#647182", textAlign: "right"}}>No wallet</span>
                   : <span style={{display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: "1.15"}}>
                       <span style={{fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontSize: "16px", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{r.points}</span>
-                      <span style={{fontSize: "11px", color: "#647182"}}>points</span>
+                      <span style={{fontSize: "12px", color: "#647182", fontVariantNumeric: "tabular-nums"}}>{"points" + (r.worth ? " · " + r.worth : "")}</span>
                     </span>}
               </button>
             </li>
@@ -282,7 +282,7 @@ export function ReferralTree({ v }: { v: View }) {
         <PanelHeading>Details</PanelHeading>
         <Facts rows={list(sel.details)} />
         <PanelHeading>Wallet</PanelHeading>
-        <Balance confirmed={sel.confirmed} />
+        <Balance confirmed={sel.confirmed} worth={sel.worth} />
         <div style={{display: "flex", alignItems: "center", gap: "10px"}}>
           <span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>Referral code</span>
           {sel.code

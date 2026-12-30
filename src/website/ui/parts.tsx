@@ -1,26 +1,10 @@
 // Small pieces more than one section uses.
-import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { I } from "../../shared/dc";
 import type { View } from "../Site";
 import type { PhotoName } from "../photos";
 import type { IconName } from "./icons";
-import { CAT, green, ink, radius, sun, ui } from "./theme";
-
-/** The hero's word that changes every 3.2 s (the words come from renderVals(), `v.words`). It keeps its own turn so
- *  each change re-renders this word only, not the whole page (audit WEB-REACT-001). It stands still under reduced
- *  motion and while the tab is hidden. The exported HTML shows the first word, as before. */
-export function RotatingWord({ words }: { words: View["words"] }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const iv = window.setInterval(() => {
-      if (!document.hidden) setI((n) => n + 1);
-    }, 3200);
-    return () => clearInterval(iv);
-  }, []);
-  return <Word key={i} w={words[i % words.length]} />;
-}
+import { green, ink, radius, ui } from "./theme";
 
 // The icons' shapes (ui/icons.svg), read while the pages are built only: they are part of each page's HTML and of no script.
 const SHAPES: string = typeof window === "undefined" ? (require("node:fs") as typeof import("node:fs")).readFileSync("src/website/ui/icons.svg", "utf8").replace(/^[\s\S]*?<symbol/, "<symbol").replace(/<\/svg>\s*$/, "").replace(/ id="/g, ' id="i-') : "";
@@ -68,11 +52,6 @@ export function Phone({ src, small, w, h, alt, cut, first }: { src: string; smal
       </picture>
     </div>
   );
-}
-
-/** One of the hero's words with its icon, on a line of its own. */
-function Word({ w }: { w: View["words"][number] }) {
-  return <span className="gc-word" style={{display: "block", whiteSpace: "nowrap", color: sun}}><IconDot name={CAT[w.cat].icon} color={CAT[w.cat].color} size="1em" style={{verticalAlign: "-.12em", marginRight: ".22em"}} />{I(w.text)}</span>;
 }
 
 /** The India tricolour as a small flag strip. */

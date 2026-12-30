@@ -24,6 +24,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string | undefined,
     readonly body: ApiErrorBody,
+    /** The address that answered; empty when nothing did. */
+    readonly url = "",
   ) {
     super(message);
   }
@@ -57,7 +59,7 @@ async function toError(response: Response): Promise<ApiError> {
   const words = response.status === 429 ? "The server is busy right now. Wait a minute and try again."
     : response.status >= 500 ? "The server had a problem. Try again in a minute."
       : "Request failed (" + response.status + ")";
-  return new ApiError(err.message || words, response.status, err.code, err);
+  return new ApiError(err.message || words, response.status, err.code, err, response.url);
 }
 
 /** No (whole) answer: offline, the server down, or the time limit. Plain words instead of the browser's own. */

@@ -52,6 +52,14 @@ test("icons are the icon library's, never emoji, and each one named is in the ic
   for (const f of [...files.map((x) => "sections/" + x.replaceAll("\\", "/")), "ui/parts.tsx", "locales/te.json", "locales/en.json"]) assert.doesNotMatch(src(f), /\p{Emoji_Presentation}/u, f);
 });
 
+test("no text name is used twice in a locale file: the later one would silently replace the earlier", () => {
+  for (const f of ["locales/te.json", "locales/en.json"]) {
+    const names = [...readFileSync("src/website/" + f, "utf8").split(/^  \},?\r?$/m)[0].matchAll(/^    "(\w+)":/gm)].map((m) => m[1]);
+    assert.ok(names.length > 100, f);
+    assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], f);
+  }
+});
+
 // Owner, 23 Dec 2026: web pictures are .webp only, so pages load fast. Left out: Apple's home-screen icon (needs a PNG)
 // and the share picture (WhatsApp and others may not show WebP); no page draws either.
 test("pictures are small .webp files that exist, and every village photo names its photographer", () => {
@@ -63,7 +71,9 @@ test("pictures are small .webp files that exist, and every village photo names i
   assert.deepEqual(assets.filter((f) => /\.(png|jpe?g|gif)$/.test(f)).sort(), ["logo-mark.png", "og-image.jpg"]);
   for (const [, f] of sources.matchAll(/\/assets\/([\w-]+\.webp)/g)) assert.ok(assets.includes(f), f);
   const credited = [...readFileSync(new URL("src/website/photos.ts", root), "utf8").matchAll(/^ {2}"?([\w-]+)"?: \{ place/gm)].map((m) => m[1]);
-  assert.deepEqual(assets.filter((f) => /^village-/.test(f) && f !== "village-landscape.webp").map((f) => f.slice(8, -5).replace(/-phone$/, "")).filter((n) => !credited.includes(n)), []);
-  for (const n of credited) if (n !== "pulletikurru-street") assert.ok(assets.includes(`village-${n}.webp`), n);
-  for (const f of assets.filter((x) => x.endsWith(".webp"))) assert.ok(statSync(new URL("public/assets/" + f, root)).size <= (f.includes("-phone") ? 50_000 : 122_000), f + " is too heavy");
+  assert.deepEqual(assets.filter((f) => /^village-/.test(f) && f !== "village-landscape.webp").map((f) => f.slice(8, -5).replace(/-2x$/, "").replace(/-phone$/, "")).filter((n) => !credited.includes(n)), []);
+  for (const n of credited) if (!["pulletikurru-street", "chinalingala"].includes(n)) assert.ok(assets.some((f) => f === `village-${n}.webp` || f === `village-${n}-phone.webp`), n);
+  // The opening's photo may be heavier (owner, 29 Dec 2026: it looked soft); a "-2x" file goes to sharp screens only.
+  const opening = {"village-araku-evening.webp": 240_000, "village-araku-evening-2x.webp": 450_000, "village-araku-evening-phone.webp": 95_000, "village-araku-evening-phone-2x.webp": 200_000};
+  for (const f of assets.filter((x) => x.endsWith(".webp"))) assert.ok(statSync(new URL("public/assets/" + f, root)).size <= (opening[f] ?? (f.includes("-phone") ? 50_000 : 122_000)), f + " is too heavy");
 });

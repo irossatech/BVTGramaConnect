@@ -36,26 +36,29 @@
 .gc-reply img{flex-shrink:0;border-radius:18.5%}
 @keyframes gc-unfold{from{opacity:0;transform:perspective(800px) rotateX(-75deg)}}
 @media (max-width:819.98px){.gc-tilt{height:400px}}
-/* Levels (How it works): five bars, wider on the way down; --i the level. */
+/* Roles (How it works): a row per role, a line through the rounds of the five levels. --i the row, --k its colour. */
 :root{--spring:cubic-bezier(.34,1.56,.64,1)}
 @supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}}
-.gc-levels{list-style:none;box-sizing:border-box;width:100%;max-width:920px;margin:0 auto;padding:0;perspective:1400px}
-.gc-levels li{position:relative;width:calc(56% + var(--i)*11%);margin:0 auto}
-.gc-levels li+li{padding-top:40px}
-.gc-levels li+li::before{content:"";position:absolute;left:22%;right:22%;top:0;height:40px;color:#9fb0c3;background:linear-gradient(currentColor,currentColor) 50% 0/3px 100%,linear-gradient(currentColor,currentColor) 0 50%/100% 3px,linear-gradient(currentColor,currentColor) 0 100%/3px 50%,linear-gradient(currentColor,currentColor) 100% 100%/3px 50%;background-repeat:no-repeat;animation:gc-draw .4s cubic-bezier(.65,0,.35,1) calc(var(--i)*.26s - .1s) backwards}
-.gc-levels li>div{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:4px 14px;padding:clamp(16px,1.6vw,22px) clamp(18px,2vw,28px);border-radius:20px;background:var(--k);box-shadow:0 18px 30px -20px rgba(10,37,80,.7);transform-origin:50% 0;animation:gc-unfold .8s var(--spring) calc(var(--i)*.26s) backwards}
-.gc-levels li>div>span{grid-row:1/3;display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:#fff;color:var(--k)}
-.gc-levels h2+p{border-left:2px solid rgba(255,255,255,.45);padding-left:14px}
-.gc-levels p+p{grid-column:2/4;max-width:none!important}
-@keyframes gc-unfold{from{opacity:0;transform:rotateX(-88deg)}}
-@keyframes gc-draw{from{clip-path:inset(0 0 100% 0)}}
-@media (max-width:819.98px){.gc-levels li{width:auto;margin:0 0 0 calc(var(--i)*12px)}.gc-levels li+li{padding-top:24px}.gc-levels li+li::before{left:22px;right:auto;width:3px;height:24px;background:currentColor}
-.gc-levels li>div{gap:2px 12px;padding:16px;border-radius:16px}.gc-levels li>div>span{width:44px;height:44px}.gc-levels li>div>span svg{width:24px!important;height:24px!important}.gc-levels h2+p{grid-column:2/4;padding:0;border:0}.gc-levels p+p{grid-column:1/4;margin-top:6px!important}}
+.gc-who,.gc-who ul{list-style:none;margin:0;padding:0}
+.gc-who>li{position:relative;display:grid;grid-template-columns:52px 216px minmax(0,1fr);align-items:center;column-gap:24px;padding:20px 0}
+.gc-who>li>span{position:relative;animation:gc-pop .5s var(--spring) calc(var(--i)*.12s) backwards}
+.gc-who>li::before{content:"";position:absolute;left:25px;top:0;bottom:0;width:2px;background:#9fb0c3;transform-origin:50% 0;animation:gc-who-line .2s linear calc(var(--i)*.12s) backwards}
+.gc-who>li:first-child::before{top:50%}.gc-who>li:nth-child(5)::before{bottom:50%}.gc-who>li:last-child::before{display:none}
+.gc-who>li+li::after{content:"";position:absolute;left:76px;right:0;top:0;height:1px;background:#E3E8DF}
+.gc-who ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 28px}
+.gc-who ul li{display:flex;gap:10px}.gc-who ul svg{margin-top:2px;color:var(--k)}
+@keyframes gc-who-line{from{transform:scaleY(0)}}
+@media (max-width:1099.98px){.gc-who ul{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:819.98px){.gc-who>li{grid-template-columns:52px minmax(0,1fr);align-items:start;column-gap:16px;padding:22px 0}.gc-who ul{grid-column:2;margin-top:12px}
+.gc-who>li:first-child::before{top:40px}.gc-who>li:nth-child(5)::before{bottom:auto;height:40px}.gc-who>li+li::after{left:68px}}
 /* Post's journey (How it works): one card, five scenes, data-step on the section. Written: the lines draw and a pen moves.
    Checked: the card turns round, a clock draws itself, a stamp lands. Sent: rings spread like a radar. On record: a board
    folds open and ticks itself. On the phone: it rises, the notification drops, the bell rings. Between them the next
    colour wipes in, each time in another shape. First the still page, then, at the end, the fixed one. */
-.gc-go{position:relative;color:#fff}
+/* Its end: the last step's green goes down in a round edge, as the home page's does, and under it is empty page as high as the
+   footer's fade (10.), so the sky never lies over the steps. */
+.gc-go{--cap:clamp(28px,4.5vw,72px);position:relative;margin-bottom:calc(var(--cap) + clamp(48px,6vw,88px));color:#fff}
+.gc-go::after{content:"";position:absolute;top:calc(100% - 1px);left:0;right:0;height:var(--cap);border-radius:0 0 50% 50%/0 0 100% 100%;background:#1d7a33;pointer-events:none}
 .gc-go-view{position:relative;overflow:hidden}
 .gc-go-bg{position:absolute;inset:0;transition:clip-path 1s cubic-bezier(.65,0,.35,1)}
 .gc-go-bg:nth-child(2):not(.is-on){clip-path:circle(0 at 70% 50%)}.gc-go-bg:nth-child(2){clip-path:circle(150% at 70% 50%)}
@@ -149,12 +152,40 @@
 @media (max-width:819.98px) and (max-height:700px){.gc-go-in{--z:.47}.gc-go-grid{padding-top:82px;padding-bottom:14px;row-gap:8px}.gc-go-head h2{font-size:20px!important}.gc-go-num{font-size:44px}.gc-go-text h3{font-size:18px!important;margin-bottom:4px!important}.gc-go-text p{font-size:14px!important;line-height:1.5!important}}
 }
 @media (max-width:359.98px) and (max-height:620px){.gc-go-in{--z:.38!important}}
-@media (prefers-reduced-motion:reduce){.gc-levels *,.gc-levels ::before,.gc-go *{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.gc-who *,.gc-who ::before,.gc-go *{animation:none!important;transition:none!important}}
 /* The story (home page). Every part opens with the time it plays at; the numbers count themselves. */
 .gc-story{counter-reset:part}
 .gc-mark{counter-increment:part;display:flex;align-items:center;gap:12px;margin:0 0 14px;color:#9a4a08;font-weight:700;font-size:17px;line-height:1.4}
 .gc-mark::before{content:counter(part);display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:currentColor;box-sizing:border-box;-webkit-text-fill-color:#fff;font-family:Rubik,sans-serif}
 .gc-dark .gc-mark{color:#f2dd3d}.m-drum .gc-mark{color:#fff}.gc-dark .gc-mark::before{-webkit-text-fill-color:#0A2550}
+/* 0. The opening (home): the village tree at dusk on the left, the message large on the right, a text in each lower corner.
+   As the page opens, once: the title comes up, the two corners come in from their sides. */
+.gc-hero{--at:0% 62%;position:relative;overflow:clip;display:flex;flex-direction:column;margin-top:-74px;min-height:min(100vh,1000px);min-height:min(100svh,1000px)}
+.gc-hero-photo{position:absolute;inset:0 -1.5%}
+.gc-hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:var(--at)}
+.gc-hero-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,24,52,0) 58%,rgba(8,24,52,.76) 82%,#081834),radial-gradient(52% 60% at 66% 46%,rgba(8,24,52,.6),rgba(8,24,52,.5) 35%,rgba(8,24,52,.2) 72%,rgba(8,24,52,0))}
+.gc-hero-in{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(16px,5vh,56px);padding-top:98px!important;padding-bottom:clamp(20px,3.6vh,36px)!important}
+.gc-hero h1{margin:auto 0 auto auto!important;width:64%}
+.gc-hero-corners{display:flex;justify-content:space-between;align-items:flex-end;gap:32px}
+.gc-corner{display:flex;flex-direction:column;gap:8px;max-width:420px}
+.gc-hero .gc-stores{align-items:stretch!important;min-width:280px;text-align:center}.gc-hero .gc-stores>div>a{flex:1}
+/* The news line: always in sight at the foot of the first screen, also where the opening is taller than the screen. */
+.gc-hero-news{position:sticky;bottom:0;z-index:2;display:flex;background:#0A2550;color:#fff}
+.gc-hero-news>b{flex-shrink:0;display:flex;align-items:center;padding:0 18px;background:#E9791E;color:#0A2550}
+.gc-ticker{flex:1;min-width:0;overflow:hidden;padding:14px 0}
+.gc-ticker-track{display:flex;width:max-content}.gc-ticker-track>div{display:flex;gap:40px;padding-right:40px;white-space:nowrap}
+@media (max-width:819.98px){.gc-hero-photo::after{background:linear-gradient(180deg,rgba(8,24,52,0) 34%,rgba(8,24,52,.62) 62%,rgba(8,24,52,.9) 82%)}.gc-hero{--at:50% 0}
+.gc-hero-in{padding-top:26vh!important}.gc-hero h1{margin:0!important;width:auto;text-align:center}
+.gc-hero-corners{flex-direction:column;align-items:stretch;gap:16px}.gc-corner{align-items:center;max-width:none;text-align:center}}
+@media (prefers-reduced-motion:no-preference){
+.gc-hero h1{animation:gc-up .9s var(--ease-out) .15s backwards}
+.gc-corner{--from:-48px;animation:gc-side .9s var(--ease-out) .45s backwards}.gc-corner+.gc-corner{--from:48px;animation-delay:.6s}
+.gc-hero .gc-stores a>svg{animation:gc-drop .5s ease-in-out 2s 2;transition:transform .2s var(--ease-out)}
+}
+@media (hover:hover){.gc-hero .gc-stores a:hover>svg{transform:translateY(3px)}}
+@keyframes gc-up{from{opacity:0;transform:translateY(36px)}}
+@keyframes gc-side{from{opacity:0;transform:translateX(var(--from))}}
+@keyframes gc-drop{50%{transform:translateY(4px)}}
 /* 1. Before the app: the drum, the field, the questions, the last date. First as it stands without movement. */
 .gc-missed-view{position:relative;overflow:hidden;padding:96px 0 64px;box-sizing:border-box}
 .gc-missed-photo,.gc-missed-night{position:absolute;inset:0}
@@ -178,12 +209,51 @@
 @media (max-width:819.98px){.gc-missed-grid{grid-template-columns:minmax(0,1fr)}.gc-missed-stage{--d:min(66vw,40vh,300px)}.gc-missed-photo::after{background:linear-gradient(180deg,rgba(10,37,80,.82),rgba(10,37,80,.5))}}
 @media (prefers-reduced-motion:no-preference){.gc-drum i{animation:gc-beat 2.4s cubic-bezier(.2,.6,.4,1) infinite}.gc-drum i:nth-child(2){animation-delay:.3s}.gc-drum i:nth-child(3){animation-delay:.6s}}
 @keyframes gc-beat{0%{opacity:.85;transform:none}70%,to{opacity:0;transform:scale(1.55)}}
+/* 5b. Services, and bills and recharges: two panels, the text above, a small picture of its own below. As they stand here
+   they have played; .is-wait (Offers.tsx) is how they look before, and taking it away plays them. --i: the turn. */
+.gc-offers{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(16px,2vw,24px)}
+.gc-offer{box-sizing:border-box;flex-direction:column;justify-content:space-between;align-items:stretch!important;flex-wrap:nowrap!important;gap:clamp(32px,4vw,56px)!important;display:flex}
+.gc-offer-text{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.gc-offer-line{grid-column:1/-1;display:flex;align-items:center;gap:16px 20px}.gc-offer-line>div{min-width:0}.gc-offer-line h3{margin-bottom:4px}
+.gc-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-weight:700;line-height:1.35;text-wrap:balance}
+.gc-steps li{position:relative;padding-right:16px}
+.gc-steps .gc-step{position:relative;z-index:1;display:grid;place-items:center;width:52px;height:52px;margin-bottom:12px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.45);color:#0A2550;transition:color .2s linear calc(var(--i)*.5s + .25s)}
+.gc-steps .gc-step::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:#f2dd3d;transition:transform .55s var(--spring) calc(var(--i)*.5s + .2s)}
+.gc-steps li:not(:last-child)::before,.gc-steps li:not(:last-child)::after{content:"";position:absolute;top:25px;left:60px;right:8px;height:2px;border-radius:2px;background:rgba(255,255,255,.3)}
+.gc-steps li:not(:last-child)::after{background:#f2dd3d;transform-origin:0 50%;transition:transform .4s ease-in-out calc(var(--i)*.5s + .35s)}
+.gc-offer:has(.gc-bill){overflow:hidden}
+.gc-bill{position:relative;display:grid;justify-items:center;height:168px;margin-bottom:calc(-1*clamp(24px,3vw,40px))}
+.gc-bill>div{box-sizing:border-box;width:min(100%,250px);height:190px;padding:28px 26px;border-radius:14px 14px 0 0;background:#f6f8f3;box-shadow:inset 0 0 0 2px #e3e8df;transition:transform .7s var(--ease-out),translate .25s var(--ease-out)}
+.gc-bill i{display:block;height:8px;margin-bottom:16px;border-radius:4px;background:#d5dccf}
+.gc-bill i:first-child{width:45%;background:#b9c4d6}
+.gc-bill i:nth-child(3){width:80%}
+.gc-bill b{position:absolute;top:58px;padding:8px 18px;border:3px solid;border-radius:12px;background:#fff;line-height:1.4;white-space:nowrap;rotate:-6deg;transition:transform .4s var(--spring) .75s,opacity .15s linear .75s}
+.gc-offer.is-wait .gc-steps .gc-step{color:#fff}
+.gc-offer.is-wait .gc-steps .gc-step::before{transform:scale(0)}
+.gc-offer.is-wait .gc-steps li::after{transform:scaleX(0)}
+.gc-offer.is-wait .gc-bill>div{transform:translateY(100%)}
+.gc-offer.is-wait .gc-bill b{opacity:0;transform:scale(1.7)}
+.gc-offer.is-wait *,.gc-offer.is-wait ::before,.gc-offer.is-wait ::after{transition:none!important;animation:none!important}
+@media (max-width:819.98px){.gc-offers{grid-template-columns:minmax(0,1fr)}.gc-steps{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr)}.gc-steps li{padding-right:10px}}
+@media (prefers-reduced-motion:no-preference){
+.gc-steps li:last-child svg{animation:gc-ring .9s ease-in-out 1.75s 1}
+@media (hover:hover){.gc-offer:has(.gc-pill:hover) .gc-steps li:last-child .gc-step{animation:gc-ring .7s ease-in-out}.gc-offer:hover .gc-bill>div{translate:0 -8px}}
+}
+@keyframes gc-ring{0%,to{rotate:none}12%,36%,60%{rotate:-16deg}24%,48%,72%{rotate:16deg}84%{rotate:-6deg}}
 /* 6. The wallet: three cards in it, one pulled out. */
 .gc-points{padding:clamp(48px,6vw,88px) 0 0}
 .gc-points-more{padding-top:20px!important}
-.gc-sums{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 28px;color:#0A2550;font-weight:600}
-.gc-sums li{display:flex;align-items:center;gap:8px}.gc-sums b{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
-.gc-sums i,.gc-coins i{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#f2dd3d;color:#7a3b06}.gc-sums i{width:32px;height:32px}
+.gc-sums{list-style:none;margin:4px 0 0;padding:0;color:#0A2550}
+.gc-sums li{position:relative;display:grid;grid-template-columns:3.4em minmax(0,1fr);align-items:baseline;padding:11px 0;font-weight:600;line-height:1.4}
+.gc-sums li::before,.gc-sums li::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:#d5dccf;transform-origin:0 50%}
+.gc-sums li::after{height:2px;border-radius:2px;background:#0D3B7A;transform:scaleX(0);transition:transform .35s var(--ease-out)}
+.gc-sums b{overflow:clip;line-height:1.3;font-variant-numeric:tabular-nums;transition:color .2s ease}.gc-sums b span{display:block}
+.gc-sums small{display:block;font-weight:400;color:#4A5868}
+@media (max-width:819.98px){.gc-sums{margin-top:0}.gc-sums li{padding:5px 0;line-height:1.3}}
+@media (hover:hover){.gc-sums li:hover::after{transform:none}.gc-sums li:hover b{color:#0D3B7A}.gc-worth:hover i{transform:rotateY(360deg)}}
+.gc-worth{display:flex;align-items:center;gap:12px;margin:6px 0;padding:12px 16px 12px 12px;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(17,17,17,.04),0 12px 32px -12px rgba(17,17,17,.12);color:#4A5868;line-height:1.45}
+.gc-worth b{display:block;color:#0A2550;line-height:1.35}.gc-worth i{flex:none;width:36px;height:36px;transition:transform .7s var(--ease-out)}
+.gc-worth i,.gc-coins i{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#f2dd3d;color:#7a3b06}
 .gc-points-grid>div:first-child{position:relative;z-index:1}
 .gc-wallet-stage{position:relative;display:grid;place-items:center}
 .gc-wallet-stage::before{content:"";position:absolute;width:min(480px,100%);aspect-ratio:1;border-radius:50%;background:#e6eddc;scale:.86;transition:scale .9s var(--spring)}
@@ -212,11 +282,10 @@
 .gc-wallet .is-done b{animation:gc-pop .5s var(--spring) backwards}.gc-wallet .is-done path{stroke-dasharray:1;animation:gc-tick .35s ease-out .15s backwards}
 .gc-coins i{animation:gc-coin .8s linear calc(.35s + var(--i)*.13s) both}
 [data-step="2"] .gc-wallet-front{animation:gc-gulp .22s ease-in-out 1.05s 4}
-[data-step="2"] .gc-sums i{animation:gc-coinflip .9s var(--ease-out) 1.2s backwards}[data-step="2"] .gc-sums b{animation:gc-bump .6s var(--ease-out) 1.3s}
+[data-step="2"] .gc-worth i{animation:gc-coinflip .9s var(--ease-out) 1.6s backwards}[data-step="2"] .gc-sums b span{animation:gc-roll .55s var(--ease-out) calc(.9s + var(--i)*.13s)}[data-step="2"] .gc-sums li::after{animation:gc-run .9s var(--ease-out) calc(.9s + var(--i)*.13s)}
 }
 @keyframes gc-pop{from{scale:.3;rotate:-50deg}}
 @keyframes gc-tick{from{stroke-dashoffset:1}}
-@keyframes gc-bump{35%{scale:1.18}}
 @keyframes gc-coinflip{from{transform:rotateY(540deg)}}
 @keyframes gc-gulp{50%{transform:scale(1.02,.94)}}
 /* Up, over the top, and faster all the way down. */
@@ -231,7 +300,7 @@
 .gc-points-more{padding-top:0!important}
 @media (max-width:819.98px){.gc-points-grid{gap:20px!important}}
 @media (max-width:819.98px) and (max-height:700px){.gc-points-grid{gap:12px!important}.gc-points .gc-mark{margin-bottom:6px}.gc-wallet button{min-height:54px;padding:4px 14px 16px}.gc-wallet-front{padding:24px 16px 14px}.gc-wallet-front img{width:28px;height:28px}.gc-wallet .is-open>div>p{padding-bottom:16px}}
-@media (max-width:819.98px) and (max-height:639.98px){.gc-points-view{padding-top:70px}.gc-points .gc-mark{margin-bottom:2px}.gc-points .gc-mark::before{width:28px;height:28px}.gc-sums{gap:4px 20px;margin-top:0}.gc-sums i{width:24px;height:24px}.gc-wallet{padding-top:10px}.gc-wallet-front{font-size:0!important;padding:20px 16px 10px}.gc-wallet .is-open>div>p{min-height:0;line-height:1.5!important}}
+@media (max-width:819.98px) and (max-height:639.98px){.gc-points-view{padding-top:70px}.gc-points .gc-mark{margin-bottom:2px}.gc-points .gc-mark::before{width:28px;height:28px}.gc-sums li{padding:3px 0}.gc-sums li::before{display:none}.gc-wallet{padding-top:10px}.gc-wallet-front{font-size:0!important;padding:20px 16px 10px}.gc-wallet .is-open>div>p{min-height:0;line-height:1.5!important}}
 }
 @media (prefers-reduced-motion:reduce){.gc-wallet,.gc-wallet *,.gc-wallet-stage::before{transition:none!important}.gc-wallet{rotate:none!important}}
 /* 3. By evening: photo prints over the sunset. */
@@ -255,7 +324,14 @@
 @keyframes gc-hang{0%{transform:rotate(-13deg)}35%{transform:rotate(8deg)}65%{transform:rotate(-4deg)}85%{transform:rotate(2.5deg)}to{transform:rotate(var(--tilt))}}
 }
 @media (prefers-reduced-motion:no-preference) and (min-height:550px),(prefers-reduced-motion:no-preference) and (min-width:820px) and (min-height:480px){
-.gc-missed{height:420vh;view-timeline:--missed block}
+/* The first scroll (owner, 29 Dec 2026, after tonemaki.com): the opening stays where it is and this part slides up over it,
+   its top a wide arc that grows, then flattens as it reaches the top of the screen (--arc: flatter on phones). view(block 0px):
+   without it the page's scroll-padding (88 px) counts and the opening runs ahead of the scroll. */
+.gc-hero{animation:gc-stay linear both;animation-timeline:view(block 0px);animation-range:exit 0% exit 100%}
+@keyframes gc-stay{to{transform:translateY(min(100%,100vh))}}
+.gc-missed{position:relative;z-index:1;background:none!important;height:420vh;view-timeline:--missed block}
+.gc-missed-view{background:#0A2550;animation:gc-arc linear both;animation-timeline:--missed;animation-range:entry 0% entry 100%}
+@keyframes gc-arc{0%{clip-path:ellipse(calc(var(--arc,1)*866%) 120% at 50% 120%)}12%{clip-path:ellipse(calc(var(--arc,1)*175%) 120% at 50% 120%)}25%{clip-path:ellipse(calc(var(--arc,1)*125%) 120% at 50% 120%)}38%{clip-path:ellipse(calc(var(--arc,1)*103%) 120% at 50% 120%)}50%{clip-path:ellipse(calc(var(--arc,1)*95%) 120% at 50% 120%)}62%{clip-path:ellipse(calc(var(--arc,1)*97%) 120% at 50% 120%)}75%{clip-path:ellipse(calc(var(--arc,1)*115%) 120% at 50% 120%)}87%{clip-path:ellipse(calc(var(--arc,1)*167%) 120% at 50% 120%)}100%{clip-path:ellipse(calc(var(--arc,1)*1732%) 120% at 50% 120%)}}
 .gc-missed-view{position:sticky;top:0;height:100vh;height:100svh;padding-bottom:32px;display:flex;align-items:center}
 .gc-missed h2+div{height:4.4em;align-items:start}.gc-missed h2+div p{grid-area:1/1}
 .gc-missed-stage{height:min(560px,72vh)}.gc-missed-stage>*{grid-area:1/1}
@@ -280,7 +356,7 @@
 @keyframes gc-ms-page{from{opacity:1;transform:none}60%{opacity:1}to{opacity:0;transform:translate(60%,90%) rotate(50deg)}}
 @keyframes gc-ms-cross{from{stroke-dashoffset:1;opacity:0}1%{opacity:1}to{stroke-dashoffset:0}}
 }
-@media (prefers-reduced-motion:no-preference) and (min-height:550px) and (max-width:819.98px){.gc-missed-view{padding-top:92px;padding-bottom:20px;align-items:stretch}.gc-missed-grid{height:100%;grid-template-rows:auto minmax(0,1fr);gap:12px}.gc-missed-stage{height:auto;min-height:0}.gc-asks{height:min(260px,90%)}.gc-cal{width:auto;height:min(270px,88%)}.gc-missed h2+div{margin-top:14px;height:3.2em}}
+@media (prefers-reduced-motion:no-preference) and (min-height:550px) and (max-width:819.98px){.gc-missed-view{--arc:1.4;padding-top:92px;padding-bottom:20px;align-items:stretch}.gc-missed-grid{height:100%;grid-template-rows:auto minmax(0,1fr);gap:12px}.gc-missed-stage{height:auto;min-height:0}.gc-asks{height:min(260px,90%)}.gc-cal{width:auto;height:min(270px,88%)}.gc-missed h2+div{margin-top:14px;height:3.2em}}
 @media (prefers-reduced-motion:no-preference){.gc-wallet li{animation:gc-tuck linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
 @keyframes gc-tuck{from{transform:translateY(90px)}}
 }}
@@ -309,3 +385,102 @@
 .gc-faq{transform-origin:0 100%;animation:gc-swing linear both;animation-timeline:view();animation-range:entry 0% entry 120%}
 @keyframes gc-swing{from{transform:perspective(700px) rotateY(34deg) translateX(-12px)}}
 }}
+/* Services, bills and recharges (5b): the panels come up a little as the page scrolls them in, the second just after. */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+.gc-offer,.gc-offer-line{animation:gc-rise linear both;animation-timeline:view();animation-range:entry 0% entry 75%}
+@media (min-width:820px){.gc-offer+.gc-offer{animation-range:entry 12% entry 95%}}
+}}
+@keyframes gc-rise{from{transform:translateY(56px) scale(.96)}}
+/* 9. Privacy and Terms: a navy opening, "In short" half on it, then the text on a white sheet beside the list of its parts. */
+.gc-legal-top{padding:clamp(40px,4.5vw,64px) 0 calc(clamp(40px,4.5vw,64px) + 56px)}
+.gc-legal-tabs{display:flex;flex-wrap:wrap;padding:4px;margin-bottom:12px;border-radius:32px;background:rgba(255,255,255,.14)}
+.gc-short{position:relative;display:grid;gap:20px;margin-top:-64px}
+.gc-short ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px clamp(20px,2.5vw,36px);color:#0A2550;font-weight:600;line-height:1.45}
+.gc-short li{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.gc-legal{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:clamp(24px,3vw,48px);align-items:start;padding-top:clamp(24px,3vw,40px)!important}
+.gc-toc{max-height:calc(100vh - 168px);overflow:auto;scrollbar-width:none}
+.gc-toc a{position:relative;display:flex;gap:8px;padding:7px 12px;border-radius:12px;font-size:15px;line-height:1.4;color:#4A5868;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+.gc-toc b{flex:none;min-width:20px;font-variant-numeric:tabular-nums}
+.gc-toc a.is-now{background:#e3f0fb;color:#0D3B7A}
+.gc-sheet{display:flex;flex-direction:column;gap:clamp(32px,3.5vw,44px)}
+.gc-sheet section{display:flex;flex-direction:column;gap:14px}
+.gc-sheet h2{display:flex;align-items:center;gap:12px;margin-bottom:2px!important}
+.gc-num{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e3f0fb;color:#0D3B7A;font-size:15px;line-height:1;transition:background-color .25s ease,color .25s ease}
+.gc-sheet .is-now .gc-num{background:#0D3B7A;color:#fff}
+.gc-sheet ul{display:flex;flex-direction:column;gap:10px;padding-left:20px!important}
+.gc-sheet li::marker{color:#1c63ad}
+.gc-sheet .gc-named{list-style:none;gap:18px;padding-left:0!important}
+.gc-named b{display:block;color:#0A2550}
+.gc-sheet .gc-credits{display:block;columns:2;column-gap:40px}.gc-credits li{break-inside:avoid;padding-bottom:10px}.gc-credits a:last-child{white-space:nowrap}
+.gc-jump{position:sticky;top:84px;z-index:5;margin:16px clamp(16px,4vw,48px) 0;color:#0A2550}
+.gc-jump summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 20px;border-radius:26px;background:#fff;box-shadow:0 12px 28px -14px rgba(10,37,80,.45);font-weight:700;list-style:none;cursor:pointer}
+.gc-jump summary::-webkit-details-marker{display:none}
+.gc-jump svg{transition:transform .25s var(--ease-out)}.gc-jump[open] svg{transform:rotate(180deg)}
+.gc-jump .gc-toc{position:absolute;left:0;right:0;top:60px;max-height:calc(100vh - 172px);padding:8px;border-radius:24px;background:#fff;box-shadow:0 24px 48px -16px rgba(10,37,80,.5)}
+.gc-jump .gc-toc a{min-height:44px;box-sizing:border-box;align-items:center}
+@media (hover:hover){.gc-toc a:not(.is-now):hover{background:#eef2ea;color:#0D3B7A}.gc-legal-tabs a:not([aria-current]):hover{background:rgba(255,255,255,.16)}}
+@media (max-width:819.98px){
+.gc-legal-top{padding-top:32px}
+.gc-short ul{grid-template-columns:minmax(0,1fr);gap:16px}.gc-short li{flex-direction:row;align-items:center}
+.gc-legal{grid-template-columns:minmax(0,1fr)}
+.gc-sheet{margin:0 calc(-1*clamp(16px,4vw,48px));padding:28px clamp(16px,4vw,48px)!important}
+.gc-sheet .m-part{scroll-margin-top:64px}.gc-sheet .gc-credits{columns:1}
+}
+@media (prefers-reduced-motion:no-preference){
+.gc-short li>:first-child{animation:gc-legal-pop .5s var(--spring) calc(var(--i)*.09s + .15s) backwards}
+.gc-jump[open] .gc-toc{animation:gc-legal-drop .2s var(--ease-out)}
+.m-part:target .gc-num{animation:gc-legal-pop .5s var(--spring) .35s}
+}
+@keyframes gc-legal-pop{from{transform:scale(.4)}}
+@keyframes gc-legal-drop{from{opacity:0;transform:translateY(-10px)}}
+/* 10. The footer: the page melts into it. .gc-foot-view: a field whose sky fades out of the page above (it lies over that
+   page's empty last strip, as high as the space under a section, theme.ts sec), and a navy veil (i) that closes over it. */
+.gc-foot{--h:clamp(300px,36vw,580px);position:relative;margin-top:calc(-1*clamp(48px,6vw,88px));padding:calc(var(--h)*.74) 0 20px;overflow:clip;background:linear-gradient(transparent calc(var(--h)*.7),#0A2550 calc(var(--h)*.7))}
+.gc-foot-view{position:absolute;inset:0 0 auto;height:var(--h);overflow:clip;pointer-events:none;-webkit-mask-image:linear-gradient(transparent,#000 clamp(48px,6vw,88px));mask-image:linear-gradient(transparent,#000 clamp(48px,6vw,88px))}
+.gc-foot-view>div{height:100%;background:linear-gradient(#fff 14%,#f6dfc4 41%,#6b7f58 43%,#33503f)}
+.gc-foot-view>i{position:absolute;inset:0;background:linear-gradient(rgba(10,37,80,0) 42%,rgba(10,37,80,.5) 57%,rgba(10,37,80,.92) 69%,#0A2550 76%)}
+.gc-foot-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:28px 48px}
+.gc-foot-nav{display:flex;flex-wrap:wrap;gap:0 28px}
+.gc-foot a{display:inline-flex;align-items:center;min-height:44px;color:#fff;text-decoration:none}
+.gc-foot a>span{padding:4px 0;background:linear-gradient(#f2dd3d,#f2dd3d) 0 100%/0 2px no-repeat;transition:background-size .3s var(--ease-out),color .2s ease}
+.gc-foot-line{display:flex;height:3px;margin:clamp(24px,3vw,40px) 0 12px;border-radius:3px;overflow:hidden;transform-origin:0 50%}.gc-foot-line i{flex:1}
+.gc-foot-logo{display:flex;align-items:center;gap:12px}.gc-foot p[lang]>span{display:inline-block;white-space:pre}
+.gc-foot-end{display:flex;flex-direction:row-reverse;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 24px;color:rgba(255,255,255,.75)}
+.gc-foot-end p{margin:0;line-height:1.6}.gc-foot-end p a{font-weight:700}.gc-foot-end>div{display:flex;gap:24px}
+@media (hover:hover){.gc-foot a:hover>span{background-size:100% 2px;color:#f2dd3d}}
+@media (max-width:819.98px){.gc-foot-view img{object-position:50% 75%}.gc-foot-top,.gc-foot-end{flex-direction:column;align-items:center;text-align:center}.gc-foot-top{gap:20px}.gc-foot-logo{justify-content:center}
+.gc-foot-nav{justify-content:center;gap:0 clamp(20px,7vw,28px)}.gc-foot-nav::before{content:"";order:1;flex-basis:100%}.gc-foot-nav a:nth-child(n+4){order:2}.gc-foot-line{margin:20px 0 8px}
+.gc-foot-end>div{gap:28px}.gc-foot-end p{line-height:1.7;text-wrap:balance}.gc-foot-end p>span{display:block}}
+@media (min-width:500px) and (max-width:819.98px){.gc-foot{--h:360px}.gc-foot-view img{object-position:50% 52%}.gc-foot-nav::before{display:none}}
+@supports (animation-timeline:scroll()){@media (prefers-reduced-motion:no-preference){
+.gc-foot-in,.gc-foot-nav a,.gc-foot-line,.gc-foot-view>div,.gc-foot-view>i{animation:gc-foot-up both cubic-bezier(.22,.61,.36,1);animation-timeline:scroll(root);animation-range:calc(100% - 280px) 100%}
+.gc-foot-in{--y:36px}.gc-foot-nav a{--y:calc(32px + var(--i)*12px)}
+.gc-foot-line{animation-name:gc-foot-draw}
+.gc-foot-view>div,.gc-foot-view>i{animation-timing-function:linear;animation-range:calc(100% - 640px) 100%}
+.gc-foot-view>div{animation-name:gc-foot-field}
+.gc-foot-view>i{--y:42%}
+}}
+/* Home (owner, 29 Dec 2026): the footer lies still at the bottom of the screen, behind the page; at the end the page lifts
+   off it, with a round lower edge like the opening's arc. Only where the whole footer fits on the screen. A link in it
+   reached with the keyboard puts it back in the page, so it is never hidden. */
+@media (min-height:700px),(min-width:820px) and (min-height:600px),(min-width:1000px) and (min-height:480px){
+.gc-story{--cap:clamp(28px,4.5vw,72px);position:relative;z-index:1;background:#F6F8F3}
+.gc-foot-home{--cap:clamp(28px,4.5vw,72px);--h:min(clamp(300px,36vw,580px),64vh);position:sticky;bottom:0;margin-top:0}
+.gc-foot-home:focus-within{position:relative}
+/* The sky starts in the page's own colour, so no line shows where the page ends. */
+.gc-foot-home .gc-foot-view{-webkit-mask-image:none;mask-image:none}
+.gc-foot-home .gc-foot-view::after{content:"";position:absolute;inset:0;background:linear-gradient(#F6F8F3 var(--cap),rgba(246,248,243,.75) calc(var(--cap) + 14px),rgba(246,248,243,.3) calc(var(--cap) + 38px),rgba(246,248,243,0) calc(var(--cap) + 72px))}
+.gc-foot-home :is(.gc-foot-in,.gc-foot-nav a,.gc-foot-view>div,.gc-foot-view>i){animation:none}
+.gc-story::after{content:"";position:absolute;top:calc(100% - 1px);left:0;right:0;height:var(--cap);border-radius:0 0 50% 50%/0 0 100% 100%;background:inherit;pointer-events:none}
+}
+@keyframes gc-foot-field{from{transform:translateY(-9%) scale(1.12)}}
+@keyframes gc-foot-up{from{transform:translateY(var(--y,64px))}}
+@keyframes gc-foot-draw{from{transform:scaleX(0)}}
+/* The points beside the wallet (6): each line draws itself and its number rolls up as the part comes in; with the last card,
+   when the points drop into the wallet, the numbers roll once more. */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+.gc-sums li{view-timeline:--sum}
+.gc-sums li::before{animation:gc-foot-draw both var(--ease-out);animation-timeline:--sum;animation-range:entry 20% cover 32%}
+}}
+@keyframes gc-roll{from{transform:translateY(110%)}}
+@keyframes gc-run{0%{transform:scaleX(0)}55%{transform:none;opacity:1}to{transform:none;opacity:0}}

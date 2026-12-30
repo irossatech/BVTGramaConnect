@@ -54,7 +54,7 @@ export default function PostJourney({ v }: { v: View }) {
           </div>
           <div className="gc-go-stage" aria-hidden="true">
             <div className="gc-go-in">
-              <div className="gc-go-rings">{[1, 2, 3].map((l) => <span key={l} style={{fontSize: fs.sm}}><b>{I(v.levels[l].name)}</b></span>)}</div>
+              <div className="gc-go-rings">{[v.t?.l2, v.t?.l3, v.t?.l4].map((name, i) => <span key={i} style={{fontSize: fs.sm}}><b>{I(name)}</b></span>)}</div>
               <div className="gc-go-clock"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round"><circle cx="50" cy="50" r="45" pathLength="1" /><path d="M50 12v5M50 83v5M12 50h5M83 50h5" /><path className="gc-go-min" d="M50 50V22" /><path className="gc-go-hour" d="M50 50V34" /></svg><b style={{fontFamily: display}}>24</b></div>
               <ul className="gc-go-log">{LOG.map((n) => <li key={n}><IconDot name={n} color={blue} size="40px" /><i /><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={greenText} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5l5.5 5.5L20 7" pathLength="1" /></svg></li>)}</ul>
               <div className="gc-go-phone"><Phone src="/assets/app-home.webp" w={640} h={676} alt="" />

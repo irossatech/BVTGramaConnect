@@ -29,7 +29,7 @@ export function entryTone(status: string): Tone {
   return { label: "Confirmed", bg: "#e4f4df", color: "#1d7a33" };
 }
 
-const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment", STAY_BONUS: "Stay-active bonus" };
+const KINDS: Readonly<Record<string, string>> = { REFERRAL_REWARD: "Referral reward", WELCOME_BONUS: "Welcome bonus", ADJUSTMENT: "Adjustment", STAY_BONUS: "Stay-active bonus", POST_REWARD: "Post reward" };
 
 /** An entry's kind in words. */
 export const entryKind = (kind: string): string => KINDS[kind] || kind;

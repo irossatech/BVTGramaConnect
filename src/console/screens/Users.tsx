@@ -2,7 +2,7 @@
 import React from "react";
 import { I, css, list, val } from "../../shared/dc";
 import type { View } from "../Console";
-import { Pager, DistrictOptions, EmptyState, StatusPills, SearchSelect, TickBox, BulkBar, OpenRow, GoCell } from "../ui/parts";
+import { Pager, DistrictOptions, EmptyState, StatusPills, SearchSelect, TickBox, BulkBar, OpenRow, GoCell, AreaChain } from "../ui/parts";
 
 export default function Users({ v }: { v: View }) {
   return (
@@ -69,7 +69,9 @@ export default function Users({ v }: { v: View }) {
                   <td style={{padding: "12px 16px"}}>
                     <span style={css(`padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background: ${_u?.rbg ?? ""};color: ${_u?.rcolor ?? ""}`)}>{I(_u?.roleLabel)}</span>
                   </td>
-                  <td className="sa-mid" style={{padding: "12px 16px", color: "#3b4a5c"}}>{I(_u?.area)}</td>
+                  <td className="sa-mid" style={{padding: "12px 16px", color: "#647182", lineHeight: "1.5"}}>
+                    <AreaChain place={_u?.place} />
+                  </td>
                   <td className="sa-later" style={{padding: "12px 16px", color: "#3b4a5c", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap"}}>{I(_u?.mobile)}</td>
                   <td className="sa-later" data-l="Last login" style={{padding: "12px 16px", color: _u?.never ? "#b35a0e" : "#647182", fontWeight: _u?.never ? "700" : "400", whiteSpace: "nowrap"}}>
                     {I(_u?.lastLogin)}

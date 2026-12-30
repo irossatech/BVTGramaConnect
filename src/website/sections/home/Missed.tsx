@@ -24,7 +24,8 @@ export default function Missed({ v }: { v: View }) {
             <div className="gc-drum">
               <span aria-hidden="true"><i /><i /><i /></span>
               {/* The drummers of Chinalingala, larger (credited in photos.ts). */}
-              <img src="/assets/drum.webp" alt="" width="640" height="640" loading="lazy" decoding="async" />
+              {/* sizes: the drum's width in scenes.css (--d of .gc-missed-stage). */}
+              <img src="/assets/drum.webp" srcSet="/assets/drum-400.webp 400w, /assets/drum.webp 640w" sizes="(max-width:819.98px) min(66vw,40vh,300px), min(400px,34vw,56vh)" alt="" width="640" height="640" loading="lazy" decoding="async" />
             </div>
             <ul className="gc-asks" style={{fontFamily: display}}>{s.asks.map((x) => <li key={x}>{I(x)}</li>)}</ul>
             <div className="gc-cal" aria-hidden="true" style={{fontFamily: display}}>

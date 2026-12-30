@@ -35,10 +35,10 @@ export default function CitizenAccountPanel({ v }: { v: View }) {
         {label: "Email", value: <>{I(w?.email)}{w?.deleted ? null : verified(w?.emailOk, w?.emailVerified)}</>},
         {label: "Referral code", value: <span style={{letterSpacing: ".06em"}}>{I(w?.code)}</span>},
         ...(v.waShowRefs ? [{label: "Referred by", value: <>{I(v.waReferredBy)}{v.waReferredOfficial ? <Tag>Official</Tag> : null}</>}] : []),
-        ...(w?.official ? [] : [{label: "Active days", value: I(w?.activeFor)}]),
+        ...(w?.official ? [] : [{label: "Active days", value: I(w?.activeFor)}, {label: "Subscription", value: w?.subscribed ? "Subscribed" : "Normal"}]),
       ]} />
       {v.waCanHistory || !w?.deleted ? <>
-          <PanelHeading note={v.waHistMore} link={v.waHistAll} aside={w?.deleted ? null : <span style={{fontVariantNumeric: "tabular-nums"}}>{I(w?.confirmed)}<span style={{marginLeft: "4px", fontFamily: "inherit", fontSize: "12px", fontWeight: "600", color: "#647182"}}>points</span></span>}>Wallet history</PanelHeading>
+          <PanelHeading note={v.waHistMore} link={v.waHistAll} aside={w?.deleted ? null : <span style={{fontVariantNumeric: "tabular-nums"}}>{I(w?.confirmed)}<span style={{marginLeft: "4px", fontFamily: "inherit", fontSize: "12px", fontWeight: "600", color: "#647182"}}>{"points" + (w?.worth ? " · " + w.worth : "")}</span></span>}>Wallet history</PanelHeading>
           {v.waCanHistory ? <PointsList rows={v.waHist} empty={v.waHistEmpty ? v.waHistText : ""} /> : null}
         </> : null}
       {v.waShowRefs ? <>

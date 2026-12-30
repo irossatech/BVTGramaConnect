@@ -1,7 +1,7 @@
 // The website's village photos: real places in Andhra Pradesh, from Wikimedia Commons (owner's request, 23 Dec 2026).
 // Their licence (Creative Commons BY-SA) asks us to name the photographer and say what we changed: the list at the end
 // of Terms (Legal.tsx). Files: public/assets/village-<name>.webp, and -phone.webp where phones get a crop of their own.
-// pulletikurru-street has no file of its own: it is the video picture inside app-videos.webp.
+// pulletikurru-street and chinalingala have no file of their own: they are the pictures inside app-videos.webp and drum.webp.
 // To add one: both files, its line here, and its place in locales/*.json `photos.places`.
 import type { Locale } from "./i18n";
 
@@ -17,7 +17,6 @@ export interface Credit {
 export const PHOTOS = {
   perugugudem: { place: "perugugudem", by: "iMahesh", v: "4.0", file: "Paddy_Fields_near_Perugugudem,_Denduluru.jpg" },
   "eluru-sunrise": { place: "eluru", by: "iMahesh", v: "4.0", file: "Sunrise_on_paddy_fields_near_Eluru_(3).jpg" },
-  "maddi-hill": { place: "maddi", by: "Srichakra Pranav", v: "3.0", file: "Paddy_Fields_at_Maddi_Village_01.jpg" },
   "kothapeta-straw": { place: "kothapeta", by: "iMahesh", v: "4.0", file: "Paddy_straw_near_Kothapeta,_Eluru.jpg" },
   ayodhyalanka: { place: "ayodhyalanka", by: "PagillaVijay", v: "4.0", file: "Ramalayam_in_Ayodhyalanka_village,_Konaseema,_Andhrapradesh.jpg" },
   "eluru-dusk": { place: "eluru", by: "iMahesh", v: "4.0", file: "Paddy_fields_before_sunrise.jpg" },
@@ -36,6 +35,7 @@ export const PHOTOS = {
   chagallu: { place: "chagallu", by: "Adityamadhav83", v: "3.0", file: "Scenic_view_at_Chagallu_in_West_Godavari_district.jpg" },
   chinamallam: { place: "chinamallam", by: "విశ్వనాధ్.బి.కె.", v: "4.0", file: "A.P_Village_Chinamallam-1.jpg" },
   yalamanchili: { place: "yalamanchili", by: "B.K.Viswanadh", v: "4.0", file: "A.P.Village_Yalamanchili.jpg" },
+  "eluru-field": { place: "eluru", by: "iMahesh", v: "4.0", file: "Paddy_Fields_near_Eluru.jpg" },
 } satisfies Record<string, Credit>;
 
 export type PhotoName = keyof typeof PHOTOS;

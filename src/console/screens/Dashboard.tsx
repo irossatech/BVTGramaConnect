@@ -36,7 +36,7 @@ export default function Dashboard({ v }: { v: View }) {
         ))}
       </div>
       {/* The Super Admin's own wallet (official wallet), as on the app's Dashboard: invite citizens, then My wallet. */}
-      {v.hasMyWallet ? <Panel title="Invite citizens, earn points" note={v.dashInviteSub} aside={<button type="button" onClick={v.menuMyWallet} style={{alignSelf: "center", height: "38px", border: "0", borderRadius: "10px", padding: "0 16px", background: "#1F8A3B", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit"}}>Invite citizens</button>}>{null}</Panel> : null}
+      {v.hasMyWallet ? <Panel title="Invite citizens" note={v.dashInviteSub} aside={<button type="button" onClick={v.menuMyWallet} style={{alignSelf: "center", height: "38px", border: "0", borderRadius: "10px", padding: "0 16px", background: "#1F8A3B", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit"}}>Invite citizens</button>}>{null}</Panel> : null}
       <Pair>
         {/* Needs attention: lists waiting on someone, each opening already filtered; 0 reads as done, in grey. */}
         {list(v.attention).length ? <Panel title="Needs attention">

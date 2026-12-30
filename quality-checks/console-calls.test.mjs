@@ -160,3 +160,31 @@ test("the website's calls end too, name a busy server, and work in a browser wit
     AbortSignal.timeout = real;
   }
 });
+
+test("a page loads only once it is the page on screen: Products never fetches the service requests", () => {
+  const src = readFileSync(new URL("../src/console/Console.tsx", import.meta.url), "utf8").replace(/\r/g, "");
+  const start = src.indexOf("  private goPage(");
+  const method = src.slice(start, src.indexOf("\n  }\n", start) + 4).replace("private goPage", "function goPage");
+  const goPage = new Function(stripTypeScriptTypes(method) + "; return goPage;")();
+  // React keeps a click's setState until the click is over, then runs its callback.
+  let wait = [];
+  const at = [];
+  const c = { state: { page: "requests" }, scrollEl: null, setState(f, done) { wait.push([f, done]); }, loadPage(p) { at.push([p, this.state.page]); } };
+  goPage.call(c, "products");
+  for (const [f, done] of wait) { Object.assign(c.state, f(c.state)); done?.(); }
+  assert.deepEqual(at, [["products", "products"]]);
+});
+
+test("a product request brings the Distributors it may go to; the users list is not asked for", async () => {
+  const { openRequest } = await import("../src/console/logic/requests.ts");
+  const asked = [];
+  const h = {
+    state: {}, setState(p) { Object.assign(this.state, typeof p === "function" ? p(this.state) : p); }, ticket: () => () => true, fail() {},
+    api: { get: (path) => { asked.push(path); return Promise.resolve({ results: [] }); } },
+  };
+  const r = { id: 7, kind: "PRODUCT", village: { id: 1, name: "Kolakaluru" }, allowed_actions: ["assign"] };
+  openRequest(h, { ...r, assignable_to: [{ id: "u2", name: "Dist Two" }] });
+  assert.deepEqual([h.state.rqAssignees, asked], [[{ id: "u2", label: "Dist Two" }], []]);
+  openRequest(h, r);
+  assert.deepEqual(asked, ["/users/"], "a service request, or an older server");
+});

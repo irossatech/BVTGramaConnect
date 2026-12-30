@@ -41,7 +41,7 @@ Text needs 4.5:1 contrast. No gradients for decoration (only as shading behind t
 
 ### Type and space
 
-- `ui(v)` gives the text styles: `h1`, `h2`, `h3`, `lead`, `body`, `small`, `label`, `kicker`. Titles are Rubik, text Nunito Sans, Telugu the "Telugu UI" face. Titles stay modest: page titles at most 42 px (Telugu 36), section titles 34 (30). Running text is 16 px; nothing under 13 px.
+- `ui(v)` gives the text styles: `h1`, `h2`, `h3`, `lead`, `body`, `small`, `label`, `kicker`. Titles are Rubik, text Nunito Sans, Telugu the "Telugu UI" face. Titles stay modest: the home opening at most 76 px (Telugu 70), page titles 42 (36), section titles 34 (30). Running text is 16 px; nothing under 13 px.
 - `wrap` is the page width (1184 px of content), `gutter` the side space, `sec` the space above a section, `headGap` from a heading to its content, `split` two columns (title left, content right; one column on phones), `radius` the corners (24, 16, 12 px).
 - Phone or wide values: `rsp(wide, phone)` in the style, or the classes `gc-wide` / `gc-phone`. Phone is below 820 px. Never choose by JavaScript: the page is built ahead of time.
 
@@ -61,7 +61,7 @@ Text needs 4.5:1 contrast. No gradients for decoration (only as shading behind t
 
 - Going to a page is a link; doing something is a button. Only what can be pressed moves on hover. Touch targets are 44 px or more.
 - **Icons:** Google Material Symbols only, from `ui/icons.svg` (add the shape there and its name in `ui/icons.ts`). Never emoji or emoji-style pictures.
-- **Pictures:** `.webp` only; at most 50 KB for a `-phone` file, 122 KB for a wide one. Real village photos, one place per section, no people's backs in the opening. A new one needs its place, photographer and licence in `photos.ts`. No drawn houses, and no computer-made pictures: the opening shows real villages.
+- **Pictures:** `.webp` only; at most 50 KB for a `-phone` file, 122 KB for a wide one. Only the home opening's photo may be heavier, with a `-2x` file for sharp screens (owner, 29 Dec 2026: it looked soft; limits in `quality-checks/website-ui.test.mjs`). Real village photos, one place per section, no people's backs in the opening. A new one needs its place, photographer and licence in `photos.ts`. No drawn houses, and no computer-made pictures: the opening shows real villages.
 
 ### Sections
 
@@ -69,6 +69,7 @@ Text needs 4.5:1 contrast. No gradients for decoration (only as shading behind t
 - Forms, help and contact pages are the opposite: ordinary, still and obvious, every answer open.
 - The 404 page says what happened in plain words, gives the way home, and lists the main pages with a line on each. No big "404".
 - The home page is one story, in the order of `sections/Home.tsx`. Each part says one thing once: before adding a text, photo or app screen, check that no other part has it (the owner found repeats: the write-check-read steps twice, the same drummers, two orange suns). At most two dark parts in a row, the opening included.
+- The home opening: the tree on the left, the message large on the right, a text in each lower corner; no phone picture in it (owner, 29 Dec 2026; `conventions.md` item 25).
 - Nothing may leave a gap or be cut off at any size. Test the opening from 320 to 1920 px wide and at low heights (a 1080p laptop at 150 % has only about 540 px).
 
 ### Movement
@@ -79,11 +80,10 @@ Text needs 4.5:1 contrast. No gradients for decoration (only as shading behind t
 - Nothing loops without end. The FAQ's question marks stay (the owner wants them, moving): they pop up, nod twice, drift apart on scroll and lean to the search box in use.
 - Write the still page first. Scroll scenes are CSS in `public/assets/scenes.css`, inside `@supports (animation-timeline:view())` and `prefers-reduced-motion:no-preference`; GSAP (`motion.ts`, `m-…` classes, one movement per section) only for what CSS cannot do.
 - A scene that stays fixed uses `position: sticky`, and only where it fits: computers (820 px wide or more) from 480 px of height, phones from 550 to 600 px. Keep the same condition in the CSS and the script. On lower screens the same content simply scrolls. Ancestors use `overflow: clip`, not `hidden`, or sticky stops working.
-- Never lift the opening's phone picture: it stands behind the news line, and lifting it shows a gap.
 
 ### Owner said no (do not bring back)
 
-A progress line on the top edge; "Tap the drum" or play buttons; a yellow background behind the wallet; the "7 Now it's your turn" mark; "Points are not money…" on the home page; any "on hold" wording for points; the envelope look, sentence form or topic wheel on Contact; a visible scroll bar; real place names in the How it works levels; a zoom icon on pictures, or pictures that enlarge.
+Services or bills on the home page as shop fronts, shutters, coloured tiles, a list of samples or giant words; a progress line on the top edge; "Tap the drum" or play buttons; a yellow background behind the wallet; the "7 Now it's your turn" mark; "Points are not money…" on the home page; any "on hold" wording for points; the steps of asking for a product (say only that we have products people can buy, in the village, from the distributor); the envelope look, sentence form or topic wheel on Contact; a visible scroll bar; real place names in the How it works levels; a zoom icon on pictures, or pictures that enlarge.
 
 ## Console (`src/console/`)
 
@@ -96,6 +96,7 @@ A work tool for Super Admins: calm, dense, the same on every screen. Keep its lo
 | Table | `TableFrame` with `th`, `td`, `strong`, `sub`; `OpenRow` ending in `GoCell`; `Pager` |
 | White panel with a title, note and link; two side by side | `Panel`, `PanelLink`, `Pair`; `ExportCsv` in a report |
 | Names with a number each | `Numbers` |
+| Place in a table: Guntur › Tenali › **Kolakaluru** | `AreaChain` with `areaChain()` (`model.ts`) |
 | Ticked rows and actions on them | `TickBox`, `BulkBar` |
 | Empty list or failed load | `EmptyState` |
 | Status, small mark | `Tone`, `Tag` |
@@ -112,6 +113,7 @@ A work tool for Super Admins: calm, dense, the same on every screen. Keep its lo
 - Every column and the arrow must be in sight at 1280 px. Below 900 px the side bar is a drawer; below 1220 px a table with `className="sa-stack"` shows each row as a short block: `sa-main` on the name cell, `data-l="Points"` on a cell that needs its column's name (all the `sa-*` cell classes are explained in `ConsolePage.tsx`). Nothing scrolls sideways on a phone except the status pills. A line with its own buttons uses `sa-line` and `sa-line-acts`.
 - Dashboard: few panels, each a plain list. Numbers in one strip, what waits on someone first, two equal columns, orange or red only for what waits or is overdue; no box per number.
 - A console feature the app also has must change in the app too, with the same words and flow.
+- Products are not a shop (owner, 29 Dec 2026): no icon set, colours or product tiles. A product is a name, a price, who sees it and one optional photo; without a photo, a plain box. Citizens see a plain list, apart from the services' tiles.
 - New UI is shown even while the backend is not ready, saying so ("Not available yet"); it is never hidden for that reason. Hiding by permission, or by a setting the owner switched off, stays.
 
 ## Never

@@ -20,7 +20,7 @@ export default function MyWalletPanel({ v }: { v: View }) {
           Sign in once on the Android app to open your wallet and code.
         </div>
       ) : <>
-        <Balance confirmed={v.myWaConfirmed} />
+        <Balance confirmed={v.myWaConfirmed} worth={v.myWaWorth} />
         <PanelHeading note="Share on WhatsApp. New citizens enter your code at sign-up.">Invite citizens</PanelHeading>
         <div style={{border: "1px solid #eef2f6", borderRadius: "14px", overflow: "hidden", flexShrink: "0"}}>
           <div style={row}>

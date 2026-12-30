@@ -13,7 +13,7 @@ export default function ContactDetails({ v }: { v: View }) {
     <div style={{display: "flex", flexDirection: "column", gap: "18px", animation: "sa-fade .2s ease-out"}}>
         <div>
           <div style={{fontFamily: "'Rubik',sans-serif", fontSize: "26px", fontWeight: "700", color: "#0A2550"}}>{v.ctCode ? "Check your email" : "Your email and mobile number"}</div>
-          <div style={{color: "#647182", marginTop: "4px", lineHeight: "1.5"}}>{v.ctCode ? <>We sent a 6-digit code to <b style={{color: "#0A2550"}}>{I(v.ctHint)}</b>. Can't see it? Check your spam folder too.</> : "Add your email and mobile number before you continue. We will send a 6-digit code to the email."}</div>
+          <div style={{color: "#647182", marginTop: "4px", lineHeight: "1.5"}}>{v.ctCode ? <>We sent a 6-digit code to <b style={{color: "#0A2550"}}>{I(v.ctHint)}</b>. Can't see it? Check your spam folder too.</> : v.ctLaterLabel ? "Add your email and mobile number. We will send a 6-digit code to the email. Confirm it by the last day below to keep working." : "Add your email and mobile number before you continue. We will send a 6-digit code to the email."}</div>
         </div>
         {v.ctCode ? (
           <>

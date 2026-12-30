@@ -261,10 +261,13 @@ export const PanelHeading = ({children, note, aside, link}: {children: React.Rea
 );
 
 /** The balance: the wallet's points (no hold since 2026-12-16, lead's decision). */
-export const Balance = ({confirmed}: {confirmed?: string}) => (
+export const Balance = ({confirmed, worth}: {confirmed?: string; worth?: string}) => (
   <div style={{display: "flex", flexDirection: "column", gap: "2px", padding: "16px", borderRadius: "14px", background: "#f3f8fd", border: "1px solid #e3edf8", flexShrink: "0"}}>
     <span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>Points</span>
-    <span style={{fontFamily: "'Rubik',sans-serif", fontSize: "28px", fontWeight: "700", color: "#0A2550", fontVariantNumeric: "tabular-nums"}}>{I(confirmed)}</span>
+    <div style={{display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: "12px", fontFamily: "'Rubik',sans-serif", fontWeight: "700", fontVariantNumeric: "tabular-nums"}}>
+      <span style={{fontSize: "28px", color: "#0A2550"}}>{I(confirmed)}</span>
+      {worth ? <span style={{fontSize: "20px", color: "#1d7a33"}}>{worth}</span> : null}
+    </div>
   </div>
 );
 
@@ -351,3 +354,8 @@ export const Numbers = ({rows}: {rows: readonly {label: string; value: string; n
 export const ExportCsv = ({v, name, go}: {v: View; name: string; go?: () => void}) => (
   <button onClick={go} disabled={!!v.exporting} aria-busy={v.exporting === name} style={{height: "32px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "999px", background: "#fff", color: "#0D3B7A", fontWeight: "700", cursor: v.exporting ? "not-allowed" : "pointer", opacity: v.exporting ? ".6" : "1", fontSize: "12px", flexShrink: "0", whiteSpace: "nowrap"}}>{v.exporting === name ? "Exporting…" : "Export CSV"}</button>
 );
+
+/** A place in a table, from the district down: Guntur › Tenali › **Kolakaluru** (owner, 29 Dec 2026). Data: `areaChain`. */
+export function AreaChain({ place }: { place?: {up: string[]; own: string} }) {
+  return <>{(place?.up || []).map((x, i) => <React.Fragment key={i}>{x}{"\u00a0\u203a "}</React.Fragment>)}<span style={{fontWeight: "700", color: "#0A2550"}}>{place?.own || "—"}</span></>;
+}

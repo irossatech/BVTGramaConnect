@@ -85,7 +85,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .gc-link:hover{text-decoration:underline}
 .gc-nf a:hover b{text-decoration:underline;text-underline-offset:4px}
 .gc-link:hover .gc-arrow,.gc-pill:hover .gc-arrow,.gc-nf a:hover .gc-arrow{transform:translateX(4px)}
-.gc-foot a:hover{color:#fff!important;text-decoration:underline!important;text-underline-offset:4px}
 .gc-lang:hover{background:#eef4fb!important}
 .gc-lang:hover .gc-globe{transform:rotate(-20deg)}
 .gc-faq:hover{box-shadow:0 10px 24px -12px rgba(10,37,80,.45)}
@@ -99,25 +98,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 :root{--gc-m:initial;--gc-d: }
 @media (max-width:819.98px){:root{--gc-m: ;--gc-d:initial}.gc-wide{display:none!important}}
 @media (min-width:820px){.gc-phone{display:none!important}.gc-stick{position:sticky;top:112px}}
-/* A day in the village: the dot of the moment being read fills. */
-.gc-tl-dot{transition:background-color .3s ease,transform .3s var(--ease-out)}
-.is-now>div>.gc-tl-dot{background:currentColor!important;transform:scale(1.2)}
-/* Privacy and Terms: the list of parts. */
-.gc-toc{max-height:calc(100vh - 400px);overflow:auto;border-left:2px solid #E3E8DF}
-.gc-toc a{display:block;padding:5px 12px;margin-left:-2px;border-left:2px solid transparent;font-size:14px;line-height:1.45;color:#4A5868;text-decoration:none}
-.gc-toc a:hover{color:#0D3B7A}
-.gc-toc a.is-now{border-color:#0D3B7A;color:#0D3B7A;font-weight:700}
-/* The opening fills the screen, header and ticker included (min-height twice: older browsers have no svh). */
-.gc-hero{min-height:min(100vh,1000px);min-height:min(100svh,1000px)}
+/* The header's glass (owner, 29 Dec 2026): see-through fill, strong blur, a thin white line. About 65% white, so the text
+   stays readable over every section. Only while the page is scrolled. Solid where there is no
+   blur or the visitor asked for less transparency. Phones blur less: a wide blur is slow on cheap ones. */
+.gc-glass{border:1px solid rgba(255,255,255,.6);border-radius:18px;background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(60px) saturate(180%);backdrop-filter:blur(60px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(10,37,80,.06),0 12px 32px -14px rgba(10,37,80,.3);transition:background-color .35s ease,border-color .35s ease}
+.gc-glass[data-open]{background:rgba(255,255,255,.82)}
+@media (max-width:819.98px){.gc-glass{-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.gc-glass{background:rgba(255,255,255,.95)}}
+@media (prefers-reduced-transparency:reduce){.gc-glass{background:#fff}}
 /* The header while it lies on the opening photo. */
 .gc-over .gc-nav:hover{color:#fff!important}
 .gc-over .gc-nav::after{background:#fff}
 .gc-over .gc-lang:hover{background:rgba(255,255,255,.16)!important}
 .gc-over :focus-visible{outline-color:#fff!important}
-/* Announcement waves behind the opening's phone. */
-.gc-waves i{position:absolute;left:50%;top:30%;width:120%;aspect-ratio:1;margin-left:-60%;margin-top:-60%;border-radius:50%;border:2px solid #fff;opacity:0;animation:gc-wave 6s cubic-bezier(.2,.6,.4,1) infinite}
-.gc-waves i:nth-child(2){animation-delay:2s}.gc-waves i:nth-child(3){animation-delay:4s}
-@keyframes gc-wave{0%{opacity:0;transform:scale(.55)}15%{opacity:.5}100%{opacity:0;transform:scale(1.5)}}
+/* A day in the village: the dot of the moment being read fills. */
+.gc-tl-dot{transition:background-color .3s ease,transform .3s var(--ease-out)}
+.is-now>div>.gc-tl-dot{background:currentColor!important;transform:scale(1.2)}
 /* One app, three roles: panels side by side, the open one wide; on phones all open, swiped sideways. */
 .gc-roles{display:flex;gap:16px;height:440px}
 .gc-role{position:relative;overflow:hidden;flex:1 1 0;min-width:0;border-radius:24px;background:#0A2550;color:#fff;transition:flex-grow .6s var(--ease-out)}
@@ -145,9 +141,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .gc-scene>picture{position:absolute;inset:0;transform:scale(1.12);transition:transform 1.6s var(--ease-out)}
 .gc-scene.is-now>picture{transform:none}
 .gc-place{position:absolute;top:24px;right:20px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 170px);padding:5px 12px 5px 8px;border-radius:999px;background:rgba(10,37,80,.78);color:#fff;font-weight:700;line-height:1.35}
-/* The opening's other village: it shows for 8 of 16 seconds, over the first one. */
-.gc-slides picture{position:absolute;inset:0;opacity:0;animation:gc-slide 16s 6s linear infinite}
-@keyframes gc-slide{8%,50%{opacity:1}58%,to{opacity:0}}
 .gc-scene-phone{position:absolute;left:50%;bottom:0;width:min(72%,290px);transform:translate(-50%,40px);transition:transform .7s var(--ease-out)}
 .gc-scene.is-now .gc-scene-phone{transform:translate(-50%,0)}
 /* The 3D scenes of How it works, For officials and FAQ are in public/assets/scenes.css. */
@@ -172,8 +165,8 @@ html,body{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{d
 .gc-ticker-track{animation:gc-marquee 36s linear infinite}
 .gc-ticker:hover .gc-ticker-track,.gc-ticker:focus .gc-ticker-track{animation-play-state:paused}
 /* Reduced motion: keep the gentle fades and colour changes, drop movement, parallax and pulsing. */
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.gc-burger path{transition:none}.gc-slides{display:none}.gc-scene>picture{transform:none;transition:none}.gc-pill:hover,.gc-pill:active,.gc-site button:active,.gc-logo:hover img{transform:none!important}.gc-word,.gc-float,.gc-in,.gc-waves i{animation:none}.gc-role{transition:none}.gc-reply{animation:none}.gc-scene-phone{transform:translate(-50%,0)!important}.gc-ticker{overflow-x:auto!important}.gc-ticker-track{animation:none}}
-@media (max-width:600px){.gc-foot-nav{display:grid!important;grid-template-columns:1fr 1fr;width:100%}.gc-dl-head{flex-direction:column;align-items:flex-start!important;gap:14px!important}.gc-dl-actions,.gc-stores,.gc-stores>div,.gc-stores .gc-pill{width:100%}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.gc-burger path{transition:none}.gc-scene>picture{transform:none;transition:none}.gc-pill:hover,.gc-pill:active,.gc-site button:active,.gc-logo:hover img{transform:none!important}.gc-word,.gc-float,.gc-in{animation:none}.gc-role{transition:none}.gc-reply{animation:none}.gc-scene-phone{transform:translate(-50%,0)!important}.gc-ticker{overflow-x:auto!important}.gc-ticker-track{animation:none}}
+@media (max-width:600px){.gc-dl-head{flex-direction:column;align-items:flex-start!important;gap:14px!important}.gc-dl-actions,.gc-stores,.gc-stores>div,.gc-stores .gc-pill{width:100%}}
 html,body{height:100%;margin:0}#__next{height:100%}
 `;
 

@@ -29,29 +29,24 @@ export function startMotion(root: HTMLElement): () => void {
       // The first counts from the top of the page and the last to its end: a quick scroll that jumps over one still ends on it.
       moments.forEach((li, i) => ScrollTrigger.create({ trigger: li, start: i ? "top 55%" : 0, end: i < moments.length - 1 ? "bottom 55%" : "max", onToggle: (t) => t.isActive && show(i) }));
     }
-    // Privacy and Terms: the part being read is marked in the list beside it.
-    if (wide) {
-      const links = all(".m-toc");
-      all(".m-part").forEach((e, i) => ScrollTrigger.create({ trigger: e, start: "top 40%", end: "bottom 40%", onToggle: (t) => t.isActive && links.forEach((a, k) => a.classList.toggle("is-now", k === i)) }));
-    }
+    // Privacy and Terms: the part being read, its number and its line in the list of parts are marked.
+    const links = all(".m-toc"), parts = all(".m-part");
+    parts.forEach((e) => ScrollTrigger.create({ trigger: e, start: "top 40%", end: "bottom 40%", onToggle: (t) => {
+      if (!t.isActive) return;
+      parts.forEach((p) => p.classList.toggle("is-now", p === e));
+      links.forEach((a) => a.classList.toggle("is-now", a.getAttribute("href") === "#" + e.id));
+    } }));
     if (!move) return;
 
-    // Opening: the village drifts slower than the page, the words leave first and the phone comes nearer.
+    // Opening: the photo comes a little closer (never moves down: that would open a gap over it), the words leave first (the next part slides over it: scenes.css gc-stay, gc-arc).
     const hero = one(".m-hero");
     if (hero) {
-      const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
-      tl.to(".m-hero-photo", { yPercent: 10, scale: 1.08 }, 0).to(".m-hero-text", { y: wide ? -70 : -30, opacity: 0.15 }, 0);
-      // It grows from its lower edge, which must stay behind the ticker: lifted, it left a gap over the ticker.
-      if (wide) tl.to(".m-hero-phone", { scale: 1.12, transformOrigin: "50% 100%" }, 0);
-      // A mouse moves the photo and the phone a little against each other, for depth.
+      const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { start: 0, end: "+=100%", scrub: true } });
+      tl.to(".m-hero-photo", { scale: 1.08 }, 0).to(".m-hero-text", { y: wide ? -70 : -30, opacity: 0.15 }, 0);
+      // A mouse moves the photo a little, for depth.
       if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
         const photo = gsap.quickTo(".m-hero-photo", "x", { duration: 0.9, ease: "power3.out" });
-        const phone = gsap.quickTo(".m-hero-phone", "x", { duration: 0.6, ease: "power3.out" });
-        const onMove = (e: PointerEvent) => {
-          const x = e.clientX / window.innerWidth - 0.5;
-          photo(x * -18);
-          phone(x * 26);
-        };
+        const onMove = (e: PointerEvent) => void photo((e.clientX / window.innerWidth - 0.5) * -18);
         hero.addEventListener("pointermove", onMove);
         undo.push(() => hero.removeEventListener("pointermove", onMove));
       }

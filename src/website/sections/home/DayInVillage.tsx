@@ -10,7 +10,7 @@ import { Mark, Icon, Phone, Village } from "../../ui/parts";
 /** The app's screen for each moment, in the order of the locale files' `day.moments`. */
 const SCREENS = ["home", "request", "videos", "news", "saved", "contacts"];
 /** And the village behind it. */
-const PLACES = ["eluru-dusk", "chagallu", "chinamallam", "ayodhyalanka", "araku-evening", "huts"] as const;
+const PLACES = ["perugugudem", "chagallu", "chinamallam", "ayodhyalanka", "eluru-dusk", "huts"] as const;
 
 export default function DayInVillage({ v }: { v: View }) {
   const { fs, wrap, h2, body } = ui(v);

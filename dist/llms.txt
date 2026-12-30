@@ -3,7 +3,7 @@
 > A free mobile app that brings verified village news to the people of Andhra Pradesh: Panchayat notices, scheme deadlines, water and power updates, checked by local officials and sent straight to the phone. In Telugu and English, with no sign-up.
 
 - Citizens read news for their own village, save and share posts, send news from their village (officials check it first), and request services such as Aadhaar and PAN help and follow each request.
-- An optional wallet account, for people aged 18 or over, earns points for inviting friends. Points have no cash value.
+- An optional wallet account, for people aged 18 or over, earns points for inviting friends. Points are not cash; they are used in the app as a discount.
 - Panchayat members and Village, Mandal and District admins post updates; admins review them before they reach citizens.
 - The website explains the app, how it works, the officials' role, FAQs and how to contact the team.
 

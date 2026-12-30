@@ -483,7 +483,7 @@ export interface ContactImportError {
 
 // ---- services and bills (sections 16 and 18) ----
 
-/** A service or a bill: the two lists have the same fields. */
+/** A service, a bill or a product: the lists share their fields. */
 export interface CatalogItem {
   key: string;
   name_en: string;
@@ -495,6 +495,11 @@ export interface CatalogItem {
   // Services only: the example under "Your request" on the citizen's request form (backend plan: service hint).
   hint_en?: string;
   hint_te?: string;
+  /** Products and services (29 Dec 2026): what a subscribed citizen gets off, 0 to 100. */
+  discount_percent?: number | null;
+  /** Products only: whole rupees, and where it is offered (none: every village). */
+  price?: number | null;
+  areas?: Area[] | null;
 }
 
 interface Named {
@@ -514,6 +519,12 @@ export interface ServiceRequestEvent {
 
 export interface ServiceRequest {
   id: number;
+  /** PRODUCT for one from /product-requests/ (29 Dec 2026), where `service` is the product's key. */
+  kind?: string;
+  /** Saved when it was sent: a product's price, the discount this citizen got (0: not subscribed), what they pay. */
+  price?: number | null;
+  discount_percent?: number | null;
+  amount?: number | null;
   service: string;
   service_name?: string;
   name: string;
@@ -530,6 +541,8 @@ export interface ServiceRequest {
   created_at: string;
   assigned_to?: { id: string; name: string } | null;
   allowed_actions?: string[];
+  /** One product request only (30 Dec 2026): the village's Distributors it may be given to. */
+  assignable_to?: { id: string; name: string }[];
   history?: ServiceRequestEvent[];
 }
 
@@ -598,6 +611,8 @@ export interface CitizenAccountRow {
   referral_code: string;
   confirmed_points: number;
   status: "active" | "blocked" | "deleted";
+  /** A subscribed citizen pays less for products and services (29 Dec 2026); missing on an older server. */
+  is_subscribed?: boolean;
   created_at: string;
   last_active_at: string | null;
   /** Days the app was opened with the account, all time (BVTGC-217); missing on an older server. */
@@ -674,7 +689,7 @@ export interface ReferralRow {
 export interface WalletEntryRow {
   id: string;
   points: number;
-  kind: "REFERRAL_REWARD" | "WELCOME_BONUS" | "ADJUSTMENT" | "STAY_BONUS";
+  kind: "REFERRAL_REWARD" | "WELCOME_BONUS" | "ADJUSTMENT" | "STAY_BONUS" | "POST_REWARD";
   status: "HELD" | "CONFIRMED" | "CANCELLED";
   reason_key: string | null;
   /** The reason's words in English (the console asks in English), or the Super Admin's own text. */
@@ -724,7 +739,11 @@ export interface WalletSettings {
   referrals_per_month?: number;
   /** Officials' own monthly limit (BackEnd, 2026-12-12). */
   official_referrals_per_month?: number;
-  /** An official's reward = this × referral_reward_points (BackEnd, 2026-12-12). */
+  /** Points for an approved post, an official's and a citizen's, and how many points are ₹1 (29 Dec 2026). */
+  official_post_points?: number;
+  citizen_post_points?: number;
+  points_per_rupee?: number;
+  /** A Distributor's reward = this × referral_reward_points; other officials earn none (29 Dec 2026). */
   official_referral_multiplier?: number;
   welcome_bonuses_per_phone?: number;
   /** Stay-active bonus (BVTGC-217): on/off and each step's active days and points. The multiplier and the cap

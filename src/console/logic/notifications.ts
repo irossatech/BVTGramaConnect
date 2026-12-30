@@ -5,7 +5,7 @@ import type { ConsoleNotification, NotificationPage, Post, ServiceRequest } from
 import { sessionEnded } from "../model";
 import type { ConsoleHost } from "./host";
 import { adaptPost, openPost } from "./posts";
-import { openRequest } from "./requests";
+import { openRequest, requestPath } from "./requests";
 
 // ---- notifications (the bell) ----
 /** background: the once-a-minute refresh (Console.tsx), sent as an automatic check (BVTGC-72). */
@@ -46,7 +46,7 @@ function openNotif(h: ConsoleHost, n: ConsoleNotification) {
   if (n.post_id) {
     h.api.get<Post>('/posts/' + n.post_id + '/').then((p) => openPost(h, adaptPost(h, p))).catch((e: unknown) => h.fail(e));
   } else if (n.service_request_id) {
-    h.api.get<ServiceRequest>('/service-requests/' + n.service_request_id + '/').then((r) => openRequest(h, r)).catch((e: unknown) => h.fail(e));
+    h.api.get<ServiceRequest>(requestPath(n.kind === 'PRODUCT_REQUEST') + n.service_request_id + '/').then((r) => openRequest(h, n.kind === 'PRODUCT_REQUEST' ? {...r, kind: 'PRODUCT'} : r)).catch((e: unknown) => h.fail(e));
   }
 }
 
@@ -81,6 +81,7 @@ export function notificationsView(h: ConsoleHost) {
     REVIEW_PENDING: {label: 'Waiting for review', color: '#b35a0e', bg: '#fff0dc', d: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'},
     ESCALATION: {label: 'Escalated', color: '#b3261e', bg: '#fde8e6', d: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'},
     ACCOUNT: {label: 'Account', color: '#0D3B7A', bg: '#e3f0fb', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'},
+    PRODUCT_REQUEST: {label: 'Product request', color: '#07818e', bg: '#dff3f4', d: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8'},
     SERVICE_REQUEST: {label: 'Service request', color: '#07818e', bg: '#dff3f4', d: 'M9 12h6M9 16h4M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'}};
   const bell = {label: '', color: '#3b4a5c', bg: '#eef2f6', d: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0'};
   const notifRows = s.notifs.map((n) => {

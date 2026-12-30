@@ -30,3 +30,13 @@ test("no text says referral points wait on hold", () => {
     assert.doesNotMatch(JSON.stringify([ui, legal]), hold, lang);
   }
 });
+
+// 29 Dec 2026: the rupee rate is the server's (points_per_rupee; 10 until it sends one), so no text may carry a number of its own for it.
+test("the value of points is the server's number, and points are never called cash", () => {
+  for (const lang of ["te", "en"]) {
+    const { ui, legal } = load(lang);
+    assert.match(ui.ptRate, /\{n\}.*₹1/, lang);
+    assert.doesNotMatch(JSON.stringify([{ ...ui, ptRate: "" }, legal]), /₹\s?\d/, lang);
+    for (const said of [ui.ans10, JSON.stringify(legal.terms)]) assert.match(said, /Points are not cash|పాయింట్లు నగదు కాదు/, lang);
+  }
+});

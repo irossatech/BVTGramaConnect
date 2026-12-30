@@ -49,7 +49,7 @@ export function adaptPost(h: ConsoleHost, p: Post): PostRow {
   const a = p.author;
   const role = RK[a?.role ?? ''] || 'panchayat';
   return {
-    id: p.id, raw: p, cat: p.category ? p.category.key : 'updates', catLabel: p.category ? p.category.name : '',
+    id: p.id, raw: p, cat: p.category ? p.category.key : 'updates', catLabel: p.category ? p.category.name : 'Other',
     titleTe: p.title, titleEn: p.translation ? p.translation.title : '', bodyTe: p.body, bodyEn: p.translation ? p.translation.body : '',
     area: postWhere(h, p), areaName: p.target_area ? p.target_area.name : '', date: h.fmt(p.submitted_at || p.published_at || p.created_at),
     author: a?.name || (p.citizen ? 'Citizen' : '—'), role, status: SK[p.status] || 'Pending',

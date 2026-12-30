@@ -1,8 +1,10 @@
 // Service requests page (sidebar "Services", tab "Citizen requests") and its side panel: requests citizens send
-// from Services in the app. Moved out of Console.tsx unchanged (audit WEB-ARCH-001).
+// from Services in the app, and product requests (sidebar "Products", 29 Dec 2026), which go to the village's
+// Distributor: the same rows and panel from /product-requests/. Moved out of Console.tsx unchanged (audit WEB-ARCH-001).
 // Calls GET/PATCH /service-requests/ and GET /users/ for the assignee list (.claude/api.md).
 import type { Paged, ServiceRequest, ServiceRequestsPage, User } from "../types";
 import { markLoad, LOAD_FAILED, isStatus, sessionEnded, orEmpty, pageCount, pager, PAGE_SIZE, RK, ROLE, type FieldChange, type Tone } from "../model";
+import { rupees } from "../offer";
 import type { ConsoleHost } from "./host";
 
 // Service request: what the citizen is told when it moves to each status.
@@ -14,15 +16,22 @@ const SVC_STATUS: Readonly<Record<string, Tone & {dot: string}>> = {NEW:{label:'
 const OFFICIAL_MOVES = ['NEW', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED'];
 // The service's name comes with every request from the server (service_name, in the console's language); no built-in list.
 
+/** Where a request is read and changed: products have their own address. */
+export const requestPath = (product: boolean) => product ? '/product-requests/' : '/service-requests/';
+const isProduct = (r: ServiceRequest) => r.kind === 'PRODUCT';
+
 // quiet: the once-a-minute refresh (Console.tsx): a failure keeps the list on screen and shows no toast.
 export function loadRequests(h: ConsoleHost, page: number, quiet = false) {
   const s = h.state;
   const latest = h.ticket('reqs');
-  if (!quiet) h.setState(markLoad('reqs', false, {reqLoading: true}));
+  const product = s.page === 'products';
+  // Coming from the other page (Services or Products): its rows go at once, not when the answer is here.
+  const other = s.reqs.some((r) => isProduct(r) !== product);
+  if (!quiet) h.setState(markLoad('reqs', false, {reqLoading: true, reqUnavailable: false, ...(other ? {reqs: [], reqCounts: {}, reqCount: 0} : {})}));
   // contact=0: the rows come without the citizen's phone, email and address (audit WEB-DP-001); openRequestRow reads them.
   // The once-a-minute refresh (quiet) is an automatic check: it must not keep the session alive (BVTGC-72).
-  (quiet ? h.api.getBackground : h.api.get)<ServiceRequestsPage>('/service-requests/', {status: s.reqFilter === 'ALL' ? '' : s.reqFilter, q: s.reqQ, contact: '0', page, page_size: PAGE_SIZE})
-    .then((d) => latest() && h.setState((s) => ({dashAttn: d.status_counts && !s.reqQ.trim() ? {...s.dashAttn, requests: d.status_counts.NEW || 0, inProgress: (d.status_counts.APPROVED || 0) + (d.status_counts.IN_PROGRESS || 0)} : s.dashAttn, reqs: d.results || [], reqCount: d.count || 0, reqCounts: d.status_counts || {}, reqPage: page, reqPages: pageCount(d.count), reqLoading: false, reqUnavailable: false})))
+  (quiet ? h.api.getBackground : h.api.get)<ServiceRequestsPage>(requestPath(product), {status: s.reqFilter === 'ALL' ? '' : s.reqFilter, q: s.reqQ, contact: '0', page, page_size: PAGE_SIZE})
+    .then((d) => latest() && h.setState((s) => ({dashAttn: d.status_counts && !product && !s.reqQ.trim() ? {...s.dashAttn, requests: d.status_counts.NEW || 0, inProgress: (d.status_counts.APPROVED || 0) + (d.status_counts.IN_PROGRESS || 0)} : s.dashAttn, reqs: (d.results || []).map((r) => product ? {...r, kind: 'PRODUCT'} : r), reqCount: d.count || 0, reqCounts: d.status_counts || {}, reqPage: page, reqPages: pageCount(d.count), reqLoading: false, reqUnavailable: false})))
     .catch((e: unknown) => {
       if (!latest()) return;
       // The quiet refresh keeps the list on screen on a failure, except when the session has ended (BVTGC-102).
@@ -37,17 +46,18 @@ export function loadRequests(h: ConsoleHost, page: number, quiet = false) {
 // "Open" in the table: the row has no contact details, so the panel shows the request as the server sends it alone.
 function openRequestRow(h: ConsoleHost, r: ServiceRequest) {
   const latest = h.ticket('rqOpen');
-  h.api.get<ServiceRequest>('/service-requests/' + r.id + '/').then((full) => latest() && openRequest(h, full)).catch((e: unknown) => latest() && h.fail(e));
+  h.api.get<ServiceRequest>(requestPath(isProduct(r)) + r.id + '/').then((full) => latest() && openRequest(h, {...full, kind: r.kind})).catch((e: unknown) => latest() && h.fail(e));
 }
 
 // One request in the side panel; the people it can be assigned to are the active officials of its village (its
-// Village Admin and Panchayat members, as in the app), so no blocked official and no cut-off at 100 (Jira BVTGC-51).
+// Village Admin and Panchayat members, as in the app; for a product, its Distributors), so no blocked official and no cut-off at 100 (Jira BVTGC-51).
 // Also opened from the bell (Console.tsx, openNotif).
 export function openRequest(h: ConsoleHost, r: ServiceRequest) {
-  h.setState({rq: {r}, rqAssignees: []});
+  h.setState({rq: {r}, rqAssignees: (r.assignable_to || []).map((u) => ({id: u.id, label: u.name}))});
+  if (r.assignable_to) return; // a product request says who it may go to; a Distributor cannot read /users/
   if ((r.allowed_actions || []).includes('assign') && r.village) {
     const latest = h.ticket('rqAssignees');
-    h.api.get<Paged<User>>('/users/', {status: 'ACTIVE', level: 'VILLAGE', area_id: r.village.id, page: 1, page_size: 100}).then((d) => latest() && h.state.rq?.r.id === r.id && h.setState({rqAssignees: (d.results || []).map((u) => {
+    h.api.get<Paged<User>>('/users/', {status: 'ACTIVE', level: 'VILLAGE', area_id: r.village.id, page: 1, page_size: 100}).then((d) => latest() && h.state.rq?.r.id === r.id && h.setState({rqAssignees: (d.results || []).filter((u) => (u.role_assignments || []).some((a) => (a.role === 'DISTRIBUTOR') === isProduct(r))).map((u) => {
       const ra = (u.role_assignments || [])[0];
       const role = (ROLE[RK[ra?.role ?? '']] || {label: ''}).label;
       return {id: String(u.id), label: !role || u.name.toLowerCase() === role.toLowerCase() ? u.name : u.name + ' · ' + role};
@@ -61,8 +71,8 @@ function svcAllowed(r: ServiceRequest) {
 }
 
 function patchRequest(h: ConsoleHost, r: ServiceRequest, body: {status?: string; assigned_to?: string | null; note?: string}, msg: string) {
-  return h.api.patch<ServiceRequest | null>('/service-requests/' + r.id + '/', body).then((n) => {
-    h.setState((x) => ({rq: x.rq && {...x.rq, r: n || x.rq.r}}));
+  return h.api.patch<ServiceRequest | null>(requestPath(isProduct(r)) + r.id + '/', body).then((n) => {
+    h.setState((x) => ({rq: x.rq && {...x.rq, r: n ? {...n, kind: r.kind} : x.rq.r}}));
     h.toast(msg);
     loadRequests(h, h.state.reqPage);
   }).catch((e: unknown) => {
@@ -114,9 +124,9 @@ export function requestsView(h: ConsoleHost) {
       return {rowKey: String(r.id), time: h.fmt(r.created_at, false), service: r.service_name || r.service, ref: String(r.id).slice(-6).toUpperCase(), name: r.name,
         place: [r.village && r.village.name, r.mandal && r.mandal.name].filter(Boolean).join(', ') || '—', status: st.label, sbg: st.bg, scolor: st.color, assignee: r.assigned_to ? r.assigned_to.name : 'Not assigned', assigned: !!r.assigned_to, age: Number.isNaN(openD) ? '' : openD < 1 ? 'Open today' : 'Open ' + openD + (openD === 1 ? ' day' : ' days'), late: openD >= 3, open: () => openRequestRow(h, r)};
     }),
-    reqEmpty: !s.reqs.length, reqEmptyText: s.reqLoading ? 'Loading…' : s.reqUnavailable ? 'Requests will show here once the server is updated.' : s.loadFailed.reqs ? LOAD_FAILED : s.reqQ.trim() ? 'No requests match “' + s.reqQ.trim() + '”' : s.reqFilter === 'ALL' ? 'No requests yet' : 'No ' + SVC_STATUS[s.reqFilter].label.toLowerCase() + ' requests',
+    reqEmpty: !s.reqs.length, reqEmptyText: s.reqLoading ? 'Loading…' : s.reqUnavailable ? (s.page === 'products' ? 'Product requests will show here once the server is updated.' : 'Requests will show here once the server is updated.') : s.loadFailed.reqs ? LOAD_FAILED : s.reqQ.trim() ? 'No requests match “' + s.reqQ.trim() + '”' : s.reqFilter === 'ALL' ? 'No requests yet' : 'No ' + SVC_STATUS[s.reqFilter].label.toLowerCase() + ' requests',
     // Says where requests come from, only when the list is truly empty (not while loading or searching).
-    reqEmptyHint: s.reqLoading || s.reqUnavailable || s.loadFailed.reqs || s.reqQ.trim() ? '' : "Citizens send requests from Services in the app. Each goes to their village's Village Admin.", reqPager: pager(s.reqPage, s.reqPages, (p) => loadRequests(h, p)),
+    reqEmptyHint: s.reqLoading || s.reqUnavailable || s.loadFailed.reqs || s.reqQ.trim() ? '' : s.page === 'products' ? "Citizens send requests from Products in the app. Each goes to their village's Distributor." : "Citizens send requests from Services in the app. Each goes to their village's Village Admin.", reqPager: pager(s.reqPage, s.reqPages, (p) => loadRequests(h, p)),
   };
 }
 
@@ -129,7 +139,7 @@ export function requestPanelView(h: ConsoleHost) {
     rq: orEmpty(rq ? (() => {
       const r = rq.r, st = SVC_STATUS[r.status] || SVC_STATUS.NEW, al = r.allowed_actions || [];
       return {service: r.service_name || r.service, ref: String(r.id).slice(-6).toUpperCase(), time: h.fmt(r.created_at, true), statusLabel: st.label, sbg: st.bg, scolor: st.color, name: r.name, mobile: r.phone ? '+91 ' + r.phone : '', tel: r.phone ? 'tel:+91' + r.phone : '', email: r.email || '', mailto: 'mailto:' + (r.email || ''),
-        place: [r.village && r.village.name, r.mandal && r.mandal.name, r.district && r.district.name].filter(Boolean).join(', '), details: r.details || '', address: r.address || '', canAssign: al.includes('assign'), assigned: r.assigned_to ? String(r.assigned_to.id) : ''};
+        place: [r.village && r.village.name, r.mandal && r.mandal.name, r.district && r.district.name].filter(Boolean).join(', '), details: r.details || '', pays: r.price && r.amount != null ? rupees(r.amount) + (r.discount_percent ? ' (' + rupees(r.price) + ' less ' + r.discount_percent + '% subscriber discount)' : '') : r.discount_percent ? r.discount_percent + '% off (subscribed citizen)' : '', address: r.address || '', canAssign: al.includes('assign'), assigned: r.assigned_to ? String(r.assigned_to.id) : ''};
     })() : null),
     rqView: orEmpty(rq ? (() => {
       const r = rq.r, steps = ['NEW', 'APPROVED', 'IN_PROGRESS', 'COMPLETED'], rej = r.status === 'REJECTED', cancelled = r.status === 'CANCELLED';

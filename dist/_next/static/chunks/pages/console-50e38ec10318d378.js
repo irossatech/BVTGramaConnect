@@ -1,4 +1,4 @@
-(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[523],{5135:(t,a,e)=>{"use strict";e.r(a),e.d(a,{default:()=>d});var o=e(7876),s=e(8847),n=e.n(s),r=e(9924);let i=n()(()=>e.e(372).then(e.bind(e,7991)),{loadableGenerated:{webpack:()=>[7991]},ssr:!1}),l=`
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[523],{5135:(t,a,e)=>{"use strict";e.r(a),e.d(a,{default:()=>d});var o=e(7876),s=e(8847),n=e.n(s),r=e(9924);let i=n()(()=>e.e(199).then(e.bind(e,4199)),{loadableGenerated:{webpack:()=>[4199]},ssr:!1}),l=`
 :root{--blue-900:#0D3B7A;--green-600:#1F8A3B;--orange-500:#E9791E;--text-heading:#0A2550;--font-latin:"Rubik","Noto Sans Telugu",sans-serif;--font-telugu:"Nunito Sans","Noto Sans Telugu",sans-serif}
 body{margin:0;background:#F6F8F3;font-family:"Nunito Sans","Noto Sans Telugu",sans-serif;color:#17212e;font-size:14px}
 a{color:#0D3B7A}a:hover{color:#0A2550}

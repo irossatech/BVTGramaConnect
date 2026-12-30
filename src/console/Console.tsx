@@ -42,12 +42,12 @@ const AppShell = React.lazy(() => reloadOnce(() => import("./AppShell")));
 export type View = ReturnType<Component["renderVals"]>;
 
 export default class Component extends React.Component<Props, State> {
-  private static readonly ICON: Readonly<Record<NavKey, string>> = {citizens:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',referrals:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM5 16v-4h14v4M12 8v4',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',bills:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',ads:'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 15l5-5 4 4 3-3 8 8M15.5 9.5h.01',requests:'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',contact:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',numbers:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',dashboard:'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',geography:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',users:'M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5.5L12 2.5l8 3zM12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5zM7.2 18.6a5 5 0 0 1 9.6 0',posts:'M4 4h13a3 3 0 0 1 3 3v12H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm3 4h6M7 12h6M7 16h4M16 8h1M16 12h1',reports:'M3 20h18M6 17V10M11 17V4M16 17v-7M21 17v-4',audit:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8h6m-6 4h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L4.7 11a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z'};
+  private static readonly ICON: Readonly<Record<NavKey, string>> = {citizens:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',referrals:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM5 16v-4h14v4M12 8v4',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',products:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',bills:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',ads:'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 15l5-5 4 4 3-3 8 8M15.5 9.5h.01',requests:'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',contact:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',numbers:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',dashboard:'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',geography:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',users:'M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5.5L12 2.5l8 3zM12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5zM7.2 18.6a5 5 0 0 1 9.6 0',posts:'M4 4h13a3 3 0 0 1 3 3v12H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm3 4h6M7 12h6M7 16h4M16 8h1M16 12h1',reports:'M3 20h18M6 17V10M11 17V4M16 17v-7M21 17v-4',audit:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8h6m-6 4h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L4.7 11a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z'};
   private static readonly LEVEL_OF_ROLE = LEVEL_OF_ROLE;
-  private static readonly PAGES: readonly PageKey[] = ['dashboard','geography','users','posts','requests','bills','ads','reports','audit','contact','numbers','settings','wallet','referrals','citizens'];
+  private static readonly PAGES: readonly PageKey[] = ['dashboard','geography','users','posts','requests','products','bills','ads','reports','audit','contact','numbers','settings','wallet','referrals','citizens'];
   // A page shows when the user has any one of these permissions (BackEnd apps/accounts/role_matrix.py).
   // Citizens & wallet (BVTGC-139): any of the Super Admin's wallet permissions (BackEnd role_matrix; today the Super Admin only).
-  private static readonly NAV_PERM: Readonly<Record<NavKey, readonly string[]>> = {citizens:['accounts.manage_citizen_accounts'],referrals:['wallet.view_wallets'],wallet:['wallet.review_referrals','wallet.view_wallets'],bills:['bills.manage_bills'],services:['service_requests.manage_services'],dashboard:['web_admin.view_dashboard'],geography:['geography.manage_master_data'],users:['accounts.manage_district_admin','accounts.manage_mandal_admin','accounts.manage_village_admin','accounts.manage_panchayat_member','accounts.manage_distributor'],posts:['posts.view_review_queue'],reports:['web_admin.view_reports'],audit:['audit.view_audit_log'],contact:['web_public.manage_contact_messages'],requests:['service_requests.view_service_requests','service_requests.manage_services'],ads:['ads.manage_ad'],numbers:['contacts.manage_contact'],settings:['posts.manage_settings','posts.manage_categories','notifications.manage_templates']};
+  private static readonly NAV_PERM: Readonly<Record<NavKey, readonly string[]>> = {citizens:['accounts.manage_citizen_accounts'],referrals:['wallet.view_wallets'],wallet:['wallet.review_referrals','wallet.view_wallets'],bills:['bills.manage_bills'],products:['service_requests.manage_services'],services:['service_requests.manage_services'],dashboard:['web_admin.view_dashboard'],geography:['geography.manage_master_data'],users:['accounts.manage_district_admin','accounts.manage_mandal_admin','accounts.manage_village_admin','accounts.manage_panchayat_member','accounts.manage_distributor'],posts:['posts.view_review_queue'],reports:['web_admin.view_reports'],audit:['audit.view_audit_log'],contact:['web_public.manage_contact_messages'],requests:['service_requests.view_service_requests','service_requests.manage_services'],ads:['ads.manage_ad'],numbers:['contacts.manage_contact'],settings:['posts.manage_settings','posts.manage_categories','notifications.manage_templates']};
   private static readonly CONSOLE_PERM = 'web_admin.access_web_console';
   private static readonly LOGIN_ERR: Readonly<Record<string, string>> = {invalid_credentials:'Wrong username or password.',not_console_user:'This console is for Super Admins only. Use the mobile app.',account_blocked:'This account is blocked. Contact your administrator.'};
 
@@ -68,7 +68,7 @@ export default class Component extends React.Component<Props, State> {
     geo: [], geoAll: false, geoAllLoading: false, stateRow: null, expanded: {}, geoQ: '', geoForm: null,
     users: [], userCount: 0, userCounts: null, userPage: 1, userPages: 1, usersLoading: false,
     reqs: [], reqCount: 0, reqPage: 1, reqPages: 1, reqLoading: false, reqFilter: 'NEW', svcView: 'requests', ads: [], adsLoading: false, adsUnavailable: false, af: null,
-    svcs: [], svcsLoading: false, svcsUnavailable: false, bills: [], billsLoading: false, billsUnavailable: false, sf: null, reqQ: '', reqCounts: {}, reqUnavailable: false,
+    svcs: [], svcsLoading: false, svcsUnavailable: false, bills: [], billsLoading: false, billsUnavailable: false, prods: [], prodsLoading: false, prodsUnavailable: false, sf: null, reqQ: '', reqCounts: {}, reqUnavailable: false,
     rq: null, cm: null, rqAssignees: [], uf: {role: '', district: '', status: '', q: ''},
     posts: [], postCount: 0, postPage: 1, postPages: 1, postsLoading: false, statusCounts: {}, pendingCount: 0, pf: {district: '', cat: '', source: ''}, statusTab: 'Pending',
     numSel: [], adSel: [], adTab: 'all', postSel: [], userSel: [], blockedPosts: [], blockReasons: {}, citizensServer: null, citizenPosts: [], citizenBlocks: [], bulk: '', cf: null,
@@ -83,7 +83,7 @@ export default class Component extends React.Component<Props, State> {
     nums: [], numCount: 0, numPage: 1, numPages: 1, numLoading: false, numTab: 'AREA', numQ: '', numType: '', numDistrict: '', numRecheck: false, ctypes: [], ctypesAdmin: [], nf: null, tf: null,
     dash: null, dashPeople: null, dashAttn: {}, walletRep: {}, repDays: 30, reports: {summary: null, byArea: null, reviewTime: null, activity: null}, repMore: {top: {}, topType: 'official', hidden: []}, categories: [],
     settings: {escalation: 24, citizenPerDay: 5, srPerDay: 10, adsLimit: 0, adViewSecs: 3, adViewMin: 1, adViewMax: 60, langs: {te: true, en: true}, templates: [],
-      wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, perMonth: 30, perPhone: 3, officialPerMonth: null, officialMultiplier: null, stayOn: true, staySteps: [7, 15, 30, 60, 90, 180].map((days, i) => ({days, points: 20 * 2 ** (i + 1)})), stayMult: '2', stayMax: 2000, stayAdd: '', staySum: null}, walletErr: {}, walletPick: ''},
+      wallet: {known: false, enabled: false, pilot: [], reward: 50, welcome: 20, perMonth: 30, perPhone: 3, officialPost: 50, citizenPost: 10, perRupee: 10, officialPerMonth: null, officialMultiplier: null, stayOn: true, staySteps: [7, 15, 30, 60, 90, 180].map((days, i) => ({days, points: 20 * 2 ** (i + 1)})), stayMult: '2', stayMax: 2000, stayAdd: '', staySum: null}, walletErr: {}, walletPick: ''},
     modal: null, modalText: '', modalText2: '', modalSel: '', modalGen: '', modalFile: null, modalImg: '', toasts: [], imp: null, loadFailed: {}, authBusy: false,
   };
 
@@ -359,12 +359,13 @@ export default class Component extends React.Component<Props, State> {
     if (err?.code === 'contact_details_required') {
       if (this.state.screen === 'contact') return;
       // Inside the grace period (#19) only the wallet answers this: the official chose Later, so it stays closed.
-      if (this.contactDue(this.state.me)) {
+      // From any other call the last day has passed on the server, whatever this computer's clock says.
+      if (this.contactDue(this.state.me) && err.url.includes('/api/v1/wallet/')) {
         this.toast('Confirm your email and mobile number to open your wallet.', '#E9791E');
         return;
       }
       const me = this.state.me;
-      if (me) this.openContact({...me, contact_required: true, email_verified: false, wallet: null});
+      if (me) this.openContact({...me, contact_required: true, contact_due_at: null, email_verified: false, wallet: null});
       this.toast('Confirm your email and mobile number first.', '#E9791E');
       // The cached details may be old (another Super Admin changed the email): fill in the server's current ones,
       // unless typing has started; otherwise Send code would put the old email back.
@@ -373,7 +374,8 @@ export default class Component extends React.Component<Props, State> {
         const ct = this.state.ct;
         if (this.state.screen !== 'contact' || ct.codeStep) return;
         const untouched = ct.email === was.email && ct.mobile === was.mobile;
-        this.setState({me: fresh, ct: untouched ? {...ct, email: fresh.email || '', mobile: fresh.mobile || ''} : ct});
+        const over = fresh.contact_due_at === me?.contact_due_at; // the same last day the server just refused
+        this.setState({me: over ? {...fresh, contact_due_at: null} : fresh, ct: untouched ? {...ct, email: fresh.email || '', mobile: fresh.mobile || ''} : ct});
       }).catch(() => {});
       return;
     }
@@ -405,9 +407,11 @@ export default class Component extends React.Component<Props, State> {
 
   private goPage(p: PageKey) {
     // A New post that is still saving or uploading stays open (Back pressed meanwhile), so it is never left half made.
-    this.setState((s) => ({page: p, menuOpen: false, navOpen: false, panel: null, drawerOpen: false, nf: null, rq: null, cm: null, af: null, cf: s.cf?.saving ? s.cf : null, waOpen: null, waDlg: null}));
+    this.setState((s) => ({page: p, menuOpen: false, navOpen: false, panel: null, drawerOpen: false, nf: null, rq: null, cm: null, af: null, cf: s.cf?.saving ? s.cf : null, waOpen: null, waDlg: null}),
+      // Only once the page has switched: loaders read `state.page` (Services and Products share one), and the old page
+      // there put the citizens' service requests on the Products page (29 Dec 2026).
+      () => this.loadPage(p));
     if (this.scrollEl) this.scrollEl.scrollTop = 0;
-    this.loadPage(p);
   }
 
   private ask(m: ModalSpec) {
@@ -557,7 +561,7 @@ export default class Component extends React.Component<Props, State> {
       // Only while signed in, the tab is visible and the list is closed (an open list is not reshuffled under the cursor).
       if (this.state.screen === 'app' && !this.state.notifOpen && document.visibilityState === 'visible') loadNotifs(this.host, false, true);
       // Service requests: a citizen's new request shows up without reopening the page, while no request is open.
-      if (this.state.screen === 'app' && this.state.page === 'requests' && this.state.svcView === 'requests' && !this.state.rq && document.visibilityState === 'visible') loadRequests(this.host, this.state.reqPage, true);
+      if (this.state.screen === 'app' && (this.state.page === 'requests' || this.state.page === 'products') && this.state.svcView === 'requests' && !this.state.rq && document.visibilityState === 'visible') loadRequests(this.host, this.state.reqPage, true);
     }, 60000);
   }
 
@@ -674,7 +678,7 @@ export default class Component extends React.Component<Props, State> {
       const err = e instanceof ApiError ? e : null;
       if (err?.code === 'code_wrong') {
         const left = Number(err.body.attempts_left);
-        this.ctSet({busy: false, errs: {code: 'Wrong code.' + (Number.isFinite(left) ? ' ' + left + (left === 1 ? ' try' : ' tries') + ' left.' : '')}});
+        this.ctSet({busy: false, errs: {code: left === 0 ? 'Too many wrong codes. Send a new one.' : 'Wrong code.' + (Number.isFinite(left) ? ' ' + left + (left === 1 ? ' try' : ' tries') + ' left.' : '')}});
       } else if (err?.code === 'code_expired') {
         this.ctSet({busy: false, errs: {code: 'This code has expired. Send a new one.'}});
       } else {
@@ -733,7 +737,7 @@ export default class Component extends React.Component<Props, State> {
       ctChange: () => this.ctSet({codeStep: false, code: '', errs: {}}),
       ctSignOut: () => this.logout(),
       ctLater: () => this.contactLater(),
-      ctLaterLabel: this.contactDue(this.state.me) && !ct.codeStep ? 'Later (by ' + this.fmt(this.contactDue(this.state.me), false) + ')' : '',
+      ctLaterLabel: this.contactDue(this.state.me) ? 'Later (by ' + this.fmt(this.contactDue(this.state.me), false) + ')' : '',
     };
   }
 
@@ -836,10 +840,14 @@ export default class Component extends React.Component<Props, State> {
     if (p === 'referrals') loadTree(this.host);
     if (p === 'citizens') loadCitizens(this.host);
     if (p === 'ads') loadAds(this.host);
-    if (p === 'bills') loadServices(this.host, true);
+    if (p === 'bills') loadServices(this.host, 'bills');
     if (p === 'requests') {
       loadRequests(this.host, 1);
       if (this.navOk('services')) loadServices(this.host);
+    }
+    if (p === 'products') {
+      loadRequests(this.host, 1);
+      loadServices(this.host, 'products');
     }
     if (p === 'numbers') {
       loadTypes(this.host);
@@ -1064,7 +1072,7 @@ export default class Component extends React.Component<Props, State> {
     const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password' || s.screen === 'contact', login: s.screen === 'login', changePassword: s.screen === 'change_password', contact: s.screen === 'contact', app: s.screen === 'app'};
     const pg: Partial<Record<PageKey, boolean>> = {};
     pg[s.page] = true;
-    const titles: Readonly<Record<NavKey, string>> = {citizens: 'Citizens', referrals: 'Referral tree', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
+    const titles: Readonly<Record<NavKey, string>> = {citizens: 'Citizens', referrals: 'Referral tree', products: 'Products', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
     // Badges: what waits on someone. Posts: pending; Services: new requests; Contact messages: new messages.
     const badge: Partial<Record<PageKey, number>> = {posts: s.pendingCount, requests: s.dashAttn.requests || 0, contact: s.dashAttn.messages || 0};
     const navItems = C.PAGES.filter((k) => this.navOk(k)).map((k) => {
@@ -1076,7 +1084,7 @@ export default class Component extends React.Component<Props, State> {
     const NAV_GROUPS: readonly {label: string; keys: readonly PageKey[]}[] = [
       {label: '', keys: ['dashboard', 'reports']},
       {label: 'Content', keys: ['posts', 'ads']},
-      {label: 'Citizens', keys: ['citizens', 'requests', 'bills', 'contact', 'numbers', 'wallet']},
+      {label: 'Citizens', keys: ['citizens', 'requests', 'products', 'bills', 'contact', 'numbers', 'wallet']},
       // Referral tree under Admin, after Admin Users (19 Dec 2026): it lists officials.
       {label: 'Admin', keys: ['users', 'referrals', 'geography', 'audit', 'settings']},
     ];

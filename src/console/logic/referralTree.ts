@@ -7,6 +7,7 @@
 //   GET /admin/referrals/?q={code}&referrer_type=official&page_size=100  (the picked official's referrals)
 import type { Paged, ReferralRow, User, OfficialWalletRow } from "../types";
 import { RK, ROLE, sessionEnded, type AdminUser, type FieldChange } from "../model";
+import { pointsWorth } from "../offer";
 import { codeWaiting, referralTone } from "../walletText";
 import { maskLast4 } from "../mask";
 import type { ConsoleHost } from "./host";
@@ -170,7 +171,7 @@ export function treeView(h: ConsoleHost) {
         // The card shows the official's area from the district down (19 Dec 2026): District Admin the district, Mandal
         // Admin district › mandal, village roles district › mandal › village. The Super Admin has none.
         return {key: u.id, n: isMe(u) ? '' : String(i + first), name: u.name, initials: u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase(), place: areaPath(u), path: areaPath(u),
-          points: w ? w.confirmed_points.toLocaleString('en-IN') : '—',
+          points: w ? w.confirmed_points.toLocaleString('en-IN') : '—', worth: w ? pointsWorth(w.confirmed_points, h.state.settings.wallet.perRupee) : '',
           me: isMe(u), on: t.sel?.id === u.id, pick: () => pick(h, u)};
       }),
       // The first 30 names, the rest behind "Show all".
@@ -213,7 +214,7 @@ export function treeView(h: ConsoleHost) {
         ...(sel.added ? [{label: 'Added', value: sel.added + (sel.addedBy ? ' · by ' + sel.addedBy : '')}] : []),
       ], dot: sel.role === 'super' ? SUPER_LOOK.bg : (ROLE[sel.role] || ROLE.system).bg, place,
       // Same layout with or without a wallet: 0 points, no code yet, and "No referrals yet" in the list's place.
-      code: w?.referral_code || '', codeWaiting: t.walletsLoaded ? codeWaiting(w) : 'Loading…', confirmed: w ? w.confirmed_points.toLocaleString('en-IN') : '0',
+      code: w?.referral_code || '', codeWaiting: t.walletsLoaded ? codeWaiting(w) : 'Loading…', confirmed: w ? w.confirmed_points.toLocaleString('en-IN') : '0', worth: pointsWorth(w?.confirmed_points ?? 0, h.state.settings.wallet.perRupee),
       openWallet: w ? () => patch(h, {sel: null}, () => openAccount(h, officialAsAccount(w))) : undefined,
       close: () => patch(h, {sel: null, refs: null}),
       refsText: t.refs === 'loading' ? 'Loading referrals…' : t.refs === 'failed' ? 'Couldn’t load referrals' : '',
