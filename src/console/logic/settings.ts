@@ -328,7 +328,7 @@ function stayView(h: ConsoleHost, w: WalletForm, err: Record<string, string>) {
     })),
     stayEmpty: !w.staySteps.length,
     stayAdd: w.stayAdd,
-    stayAddHint: addErr || (add ? '= ' + activeDaysLabel(add) : ''),
+    stayAddHint: addErr || (add ? activeDaysLabel(add) : ''),
     stayAddBad: !!addErr,
     onStayAdd: (e: FieldChange) => setWallet(h, {stayAdd: e.target.value.replace(/[^0-9]/g, '').slice(0, 4)}),
     // A new step's points: the step before it × the multiplier (the welcome bonus before the first), capped. The others stay.

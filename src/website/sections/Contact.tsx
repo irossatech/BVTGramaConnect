@@ -64,7 +64,7 @@ export default function Contact({ v }: { v: View }) {
           {v.notSent ? <div key="write" style={{display: "flex", flexDirection: "column", gap: "18px"}}>
             <h2 style={h2}>{I(v.t?.formTitle)}</h2>
             {row("name", v.t?.fName, v.t?.errName, <input {...props("name", v.t?.fNamePh)} autoComplete="name" onKeyDown={v.onFieldKey} />)}
-            {row("mobile", v.t?.fMobile, v.t?.errMobile, <input {...props("mobile", v.t?.fMobilePh)} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} onKeyDown={v.onFieldKey} />)}
+            {row("mobile", v.t?.fMobile, v.t?.errMobile, <input {...props("mobile", v.t?.fMobilePh)} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} onKeyDown={v.onFieldKey} />)}
             {row("village", v.t?.fVillage, v.t?.errVillage, <input {...props("village", v.t?.fVillagePh)} autoComplete="address-level2" onKeyDown={v.onFieldKey} />)}
             {row("message", v.t?.fMessage, v.t?.errMessage, <textarea {...props("message", v.t?.fMessagePh)} rows={4} style={{...props("message", "").style, height: "auto", padding: "12px 14px", lineHeight: "1.5", resize: "vertical"}} />)}
             <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{position: "absolute", left: "-10000px", width: "1px", height: "1px", opacity: "0"}} />

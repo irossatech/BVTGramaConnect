@@ -3,6 +3,7 @@
 // Keep render() bound to the same renderVals() keys; map API data into those shapes in the logic.
 import React from "react";
 import { css } from "../shared/dc";
+import { tenDigits } from "../shared/mobile";
 import GC_API, { ApiError } from "./api";
 import Checking from "./screens/Checking";
 import AuthLayout from "./layout/AuthLayout";
@@ -42,7 +43,7 @@ const AppShell = React.lazy(() => reloadOnce(() => import("./AppShell")));
 export type View = ReturnType<Component["renderVals"]>;
 
 export default class Component extends React.Component<Props, State> {
-  private static readonly ICON: Readonly<Record<NavKey, string>> = {citizens:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',referrals:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM5 16v-4h14v4M12 8v4',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',products:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',bills:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',ads:'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 15l5-5 4 4 3-3 8 8M15.5 9.5h.01',requests:'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',contact:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',numbers:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',dashboard:'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',geography:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',users:'M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5.5L12 2.5l8 3zM12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5zM7.2 18.6a5 5 0 0 1 9.6 0',posts:'M4 4h13a3 3 0 0 1 3 3v12H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm3 4h6M7 12h6M7 16h4M16 8h1M16 12h1',reports:'M3 20h18M6 17V10M11 17V4M16 17v-7M21 17v-4',audit:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8h6m-6 4h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L4.7 11a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z'};
+  private static readonly ICON: Readonly<Record<NavKey, string>> = {citizens:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',referrals:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM5 16v-4h14v4M12 8v4',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',products:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',bills:'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1zM8 7h8M8 11h8M12 17.5L8 15h1a4 4 0 0 0 0-8',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',ads:'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM2 15l5-5 4 4 3-3 8 8M15.5 9.5h.01',requests:'M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z',contact:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',numbers:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',dashboard:'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z',geography:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',users:'M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5.5L12 2.5l8 3zM12 12.5a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5zM7.2 18.6a5 5 0 0 1 9.6 0',posts:'M4 4h13a3 3 0 0 1 3 3v12H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm3 4h6M7 12h6M7 16h4M16 8h1M16 12h1',reports:'M3 20h18M6 17V10M11 17V4M16 17v-7M21 17v-4',audit:'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8h6m-6 4h4',settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L14.8 3H9.2l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L4.7 11a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h5.6l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6c.1-.3.1-.7.1-1z'};
   private static readonly LEVEL_OF_ROLE = LEVEL_OF_ROLE;
   private static readonly PAGES: readonly PageKey[] = ['dashboard','geography','users','posts','requests','products','bills','ads','reports','audit','contact','numbers','settings','wallet','referrals','citizens'];
   // A page shows when the user has any one of these permissions (BackEnd apps/accounts/role_matrix.py).
@@ -369,13 +370,13 @@ export default class Component extends React.Component<Props, State> {
       this.toast('Confirm your email and mobile number first.', '#E9791E');
       // The cached details may be old (another Super Admin changed the email): fill in the server's current ones,
       // unless typing has started; otherwise Send code would put the old email back.
-      const was = {email: me?.email || '', mobile: me?.mobile || ''};
+      const was = {email: me?.email || '', mobile: tenDigits(me?.mobile || '')};
       this.api.get<Me>('/me/').then((fresh) => {
         const ct = this.state.ct;
         if (this.state.screen !== 'contact' || ct.codeStep) return;
         const untouched = ct.email === was.email && ct.mobile === was.mobile;
         const over = fresh.contact_due_at === me?.contact_due_at; // the same last day the server just refused
-        this.setState({me: over ? {...fresh, contact_due_at: null} : fresh, ct: untouched ? {...ct, email: fresh.email || '', mobile: fresh.mobile || ''} : ct});
+        this.setState({me: over ? {...fresh, contact_due_at: null} : fresh, ct: untouched ? {...ct, email: fresh.email || '', mobile: tenDigits(fresh.mobile || '')} : ct});
       }).catch(() => {});
       return;
     }
@@ -597,7 +598,7 @@ export default class Component extends React.Component<Props, State> {
     clearInterval(this.notifTimer);
     this.notifTimer = undefined;
     this.setState({me, screen: 'contact', password: '', cpCurrent: '', cpNext: '', cpVoluntary: false, menuOpen: false, notifOpen: false, panel: null, drawerOpen: false,
-      ct: {...EMPTY_CONTACT, email: me.email || '', mobile: me.mobile || ''}});
+      ct: {...EMPTY_CONTACT, email: me.email || '', mobile: tenDigits(me.mobile || '')}});
   }
 
   /** The email step's last day while it is still ahead (`Me.contact_due_at`, backend plan #19), else null. */
@@ -726,7 +727,7 @@ export default class Component extends React.Component<Props, State> {
           const k = name === 'ct-email' ? 'email' : 'mobile';
           const errs = {...this.state.ct.errs};
           delete errs[k];
-          this.ctSet({[k]: value, errs, err: ''});
+          this.ctSet({[k]: k === 'mobile' ? tenDigits(value) : value, errs, err: ''});
         } else if (name === 'ct-code') this.ctSet({code: value.replace(/\D/g, '').slice(0, 6), errs: {}});
       },
       onCtKey: (e: React.KeyboardEvent) => { if (e.key === 'Enter') { if (this.state.ct.codeStep) this.contactVerify(); else this.contactSend(); } },

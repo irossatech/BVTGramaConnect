@@ -188,3 +188,31 @@ test("a product request brings the Distributors it may go to; the users list is 
   openRequest(h, r);
   assert.deepEqual(asked, ["/users/"], "a service request, or an older server");
 });
+
+test("Pending: the post just sent is on top of page 1 and escalated ones end the last page, whatever the server's order", async () => {
+  const { loadPosts } = await import("../src/console/logic/posts.ts");
+  // The server's order: 120 waiting posts oldest first (n1 … n120), then 3 escalated ones.
+  const at = (min) => new Date(Date.UTC(2026, 11, 30, 0, min)).toISOString();
+  const post = (id, min, escalated) => ({ id, status: "PENDING", title: id, body: "b", created_at: at(min), submitted_at: at(min), escalated });
+  const all = [...Array.from({ length: 120 }, (_, i) => post("n" + (i + 1), i + 10, false)), ...[1, 2, 3].map((i) => post("e" + i, i, true))];
+  const h = {
+    state: { statusTab: "Pending", pf: { source: "", district: "", cat: "" }, gsearch: "", loadFailed: {}, blockReasons: {}, blockedPosts: [], citizensServer: [] },
+    setState(p) { Object.assign(this.state, typeof p === "function" ? p(this.state) : p); },
+    ticket: () => () => true, fail(e) { throw e; }, fmt: String, an: (a) => a?.name || "",
+    api: { get: async (path, q) => {
+      if (path !== "/posts/") return { count: 0, results: [] };
+      const rows = q.escalated ? all.filter((p) => p.escalated) : all;
+      return { count: rows.length, results: rows.slice((q.page - 1) * q.page_size, q.page * q.page_size), status_counts: { PENDING: rows.length } };
+    } },
+  };
+  const seen = [];
+  for (let page = 1; page <= 7; page++) {
+    await loadPosts(h, page);
+    seen.push(...h.state.posts.map((p) => p.id));
+  }
+  assert.deepEqual(seen, [...Array.from({ length: 120 }, (_, i) => "n" + (120 - i)), "e1", "e2", "e3"]);
+  assert.deepEqual([h.state.postCount, h.state.postPages, h.state.statusCounts.ESCALATED], [123, 7, 3]);
+  all.splice(-3); // the last page's posts were decided
+  await loadPosts(h, 7);
+  assert.deepEqual([h.state.postPage, h.state.posts.length], [6, 20]);
+});

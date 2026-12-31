@@ -5,6 +5,7 @@
 import type React from "react";
 import type { Area, AreaLevel, OfficialWalletRow, Paged, Post, RoleAssignment, TemporaryPassword, User, UserResponse } from "../types";
 import { areaChain, markLoad, LOAD_FAILED, EMPTY_NU, LEVEL_OF_ROLE, pageCount, pager, PAGE_SIZE, RK, ROLE, type AdminUser, type BulkAction, type FieldChange, type NewUserForm, type Option, type AreaOption } from "../model";
+import { tenDigits } from "../../shared/mobile";
 import { maskLast4, mobileDigits } from "../mask";
 import { ApiError } from "../api";
 import { pointsWorth } from "../offer";
@@ -436,7 +437,7 @@ export function userPanelView(h: ConsoleHost) {
   const s = h.state, R = ROLE;
   const pu = s.panelUser, uw = s.panelUserWallet;
   // Header: name, role and status; Contact: how to reach them and when they last signed in; areas are in Roles.
-  const su = pu ? {name: pu.name, te: pu.te !== pu.name ? pu.te : '', initial: pu.name[0], bg: R[pu.role].bg, roleLabel: R[pu.role].label, rbg: R[pu.role].tbg, rcolor: R[pu.role].tc,
+  const su = pu ? {name: pu.name, te: pu.te !== pu.name ? pu.te : '', initial: pu.name[0]?.toUpperCase() ?? '', bg: R[pu.role].bg, roleLabel: R[pu.role].label, rbg: R[pu.role].tbg, rcolor: R[pu.role].tc,
     active: pu.active, locked: pu.locked,
     // Every row always shows: an empty one says "Not given" (greyed), so nothing seems to be missing.
     // Until GET /users/{id}/ answers, the row's masked mobile and email show, without links (BVTGC-75).
@@ -453,6 +454,8 @@ export function userPanelView(h: ConsoleHost) {
     note: !pu.active ? 'Blocked: they cannot sign in or post until unblocked.' : pu.noRole ? 'No role: they can sign in but cannot do anything until a role is added.' : '',
     noteBad: !pu.active, noRoles: !(pu.ras || []).length,
     posts: s.panelUserPosts.map((p) => postRow(h, p)), noPosts: !s.panelUserPosts.length,
+    // A Distributor cannot post: theirs shows only when an earlier role left some.
+    showPosts: pu.role !== 'distributor' || s.panelUserPosts.length > 0,
     roles: (pu.ras || []).map((ra) => {
       const k = RK[ra.role] || 'panchayat';
       // Reassign area moves the main role's area, so it sits on that role's row.
@@ -478,7 +481,7 @@ export function usersView(h: ConsoleHost) {
   // ("View") shows it, or the email, in full.
   // Area, from the district down to the user's own place (owner, 29 Dec 2026): Guntur › Tenali › Kolakaluru.
   const place = (u: AdminUser) => { const c = areaChain(u.district, u.mandal, u.village); return c.own ? c : {up: [], own: h.an(u.area)}; };
-  const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ' + maskLast4(u.mobileLast4) : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: u.name[0], place: place(u),
+  const userRows = s.users.map((u) => ({rowKey: String(u.id), name: u.name, te: u.nameTe || u.username, mobile: u.mobileLast4 ? '+91 ' + maskLast4(u.mobileLast4) : '—', roleLabel: u.noRole ? 'No role' : R[u.role].label, rbg: u.noRole ? R.system.tbg : R[u.role].tbg, rcolor: u.noRole ? R.system.tc : R[u.role].tc, bg: R[u.role].bg, initial: (u.name[0] || '').toUpperCase(), place: place(u),
     blocked: !u.active, lastLogin: u.last, locked: u.locked, never: u.active && u.last === 'Never', toggleLabel: u.active ? 'Block' : 'Unblock', tcolor: u.active ? '#b3261e' : '#1d7a33',
     // Reassign area is in the user panel (View); the table keeps View and Block / Unblock.
     canToggle: userCan(u, u.active ? 'block' : 'unblock'), view: () => openUser(h, u), toggle: () => toggleUser(h, u),
@@ -534,7 +537,7 @@ export function usersView(h: ConsoleHost) {
       h.setState((st) => {
         const errs = {...st.nu.errs};
         delete errs[name];
-        const n = {...st.nu, errs, [name]: name === 'mobile' ? value.replace(/\D/g, '').slice(0, 10) : value};
+        const n = {...st.nu, errs, [name]: name === 'mobile' ? tenDigits(value) : value};
         if (name === 'role' || name === 'nuD' || name === 'nuM') return {nu: areaPick(h, st.nu, name, value)};
         return {nu: n};
       });

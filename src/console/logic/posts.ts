@@ -29,7 +29,7 @@ export function catStyle(key: string): {whiteSpace: 'nowrap'; background?: strin
 }
 const SAPI: Readonly<Record<string, string>> = {Rejected:'DISCARDED,UNPUBLISHED',Blocked:'BLOCKED',Pending:'PENDING',Escalated:'PENDING',Published:'PUBLISHED',Recheck:'RECHECK',Discarded:'DISCARDED',TakenDown:'UNPUBLISHED'};
 // What each review action says in the post panel's history.
-const HIST: Readonly<Record<string, string>> = {SUBMIT:'Sent in for review',RESUBMIT:'Sent in again after fixing',PUBLISH:'Published',AUTO_PUBLISH:'Published directly (admin post)',RECHECK:'Sent for recheck',DISCARD:'Discarded',UNPUBLISH:'Taken down',BLOCK:'Blocked: the citizen was blocked',UNBLOCK:'Unblocked: the citizen can post again',BLOCK_ENDED:'Block ended: the time was up',ESCALATE:'Escalated: waited past the time limit, sent up a level'};
+const HIST: Readonly<Record<string, string>> = {SUBMIT:'Sent in for review',RESUBMIT:'Sent in again after fixing',PUBLISH:'Published',AUTO_PUBLISH:'Published directly (admin post)',RECHECK:'Sent for recheck',DISCARD:'Discarded',UNPUBLISH:'Taken down',BLOCK:'Citizen blocked',UNBLOCK:'Citizen unblocked',BLOCK_ENDED:'Block ended: the time was up',ESCALATE:'Escalated'};
 // History dots by exact action (a pattern would colour UNPUBLISH like PUBLISH). UNBLOCK and BLOCK_ENDED are written by the
 // server once the backend plan of 2026-11-21 (part 6) is live.
 const HIST_DOT: Readonly<Record<string, string>> = {PUBLISH:'#1F8A3B',AUTO_PUBLISH:'#1F8A3B',RECHECK:'#8f4bb4',DISCARD:'#3b4a5c',UNPUBLISH:'#b3261e',REVERSE:'#0D3B7A',BLOCK:'#7a1f17',UNBLOCK:'#1d7a33',BLOCK_ENDED:'#647182'};
@@ -63,8 +63,26 @@ function postQuery(h: ConsoleHost, page: number): Query {
   return {status: s.statusTab === 'All' ? '' : SAPI[s.statusTab], escalated: s.statusTab === 'Escalated' ? 'true' : '', source: s.pf.source, district: s.pf.district, category: s.pf.cat, q: s.gsearch, page, page_size: PAGE_SIZE};
 }
 
+/** Pending: waiting posts first, newest sent on top (owner, 30 Dec 2026), then escalated ones, longest waiting first. */
+function pendingOrder(a: Post, b: Post): number {
+  const sent = (p: Post) => Date.parse(p.submitted_at || p.created_at);
+  return Number(!!a.escalated) - Number(!!b.escalated) || (a.escalated ? sent(a) - sent(b) : sent(b) - sent(a));
+}
+
+// ponytail: every pending post is loaded, 100 a call, to sort across pages. Once the server lists them in this order
+// (pending-newest-first-backend-plan.md), drop this and ask for one page like the other tabs.
+async function allPending(h: ConsoleHost): Promise<PostsPage> {
+  const get = (page: number) => h.api.get<PostsPage>('/posts/', {...postQuery(h, page), page_size: 100});
+  const first = await get(1);
+  const more = await Promise.all(Array.from({length: Math.max(0, Math.ceil(first.count / 100) - 1)}, (_, i) => get(i + 2)));
+  // By id: a post sent or decided between two calls can show on both pages.
+  const byId = new Map([first, ...more].flatMap((d) => d.results).map((p) => [p.id, p]));
+  return {...first, results: [...byId.values()].sort(pendingOrder)};
+}
+
 export function loadPosts(h: ConsoleHost, page: number): Promise<void> {
   const latest = h.ticket('posts');
+  const pending = h.state.statusTab === 'Pending';
   h.setState(markLoad('posts', false, {postsLoading: true}));
   // status_counts has no escalated number, so the Escalated tab's count is one more small call with the same filters.
   // On the Escalated tab it is the other way round: the server counts with every filter but `status`, escalated
@@ -77,16 +95,16 @@ export function loadPosts(h: ConsoleHost, page: number): Promise<void> {
     : {...postQuery(h, 1), status: 'PENDING', escalated: 'true', page_size: 1}).catch(() => null);
   // Blocked posts with their phone: Posts › Blocked lists one citizen per phone, and its number is theirs. Few, one page.
   loadBlockedCitizens(h);
-  return Promise.all([h.api.get<PostsPage>('/posts/', postQuery(h, page)), side])
+  return Promise.all([pending ? allPending(h) : h.api.get<PostsPage>('/posts/', postQuery(h, page)), side])
     .then(([d, other]) => {
       if (!latest()) return;
       const counts = (onEscalated ? other?.status_counts ?? d.status_counts : d.status_counts) || {};
       const esc = onEscalated ? d.count : other?.count ?? 0;
-      const rows = d.results.map((p) => adaptPost(h, p));
-      // Pending: waiting posts first, then escalated ones (19 Dec 2026), in the browser. ponytail: sorts the page
-      // shown (20 posts); across pages needs the server's order, ask the backend if pages ever mix.
-      if (h.state.statusTab === 'Pending') rows.sort((a, b) => Number(a.escalated) - Number(b.escalated));
-      h.setState({posts: rows, postCount: d.count, postPage: page, postPages: pageCount(d.count), statusCounts: {...counts, ESCALATED: esc}, pendingCount: counts.PENDING || 0, postsLoading: false});
+      const pages = pageCount(d.count);
+      // Pending is cut into pages here; when its last page was just emptied by a decision, the one before it shows.
+      const at = pending ? Math.min(page, pages) : page;
+      const rows = (pending ? d.results.slice((at - 1) * PAGE_SIZE, at * PAGE_SIZE) : d.results).map((p) => adaptPost(h, p));
+      h.setState({posts: rows, postCount: d.count, postPage: at, postPages: pages, statusCounts: {...counts, ESCALATED: esc}, pendingCount: counts.PENDING || 0, postsLoading: false});
     })
     .catch((e: unknown) => {
       if (!latest()) return;
@@ -183,15 +201,19 @@ function urgentPost(h: ConsoleHost, p: PostRow) {
   }).catch((e: unknown) => h.fail(e));
 }
 
+const UP: Readonly<Record<string, string>> = {MANDAL: 'Mandal Admins', DISTRICT: 'District Admins', STATE: 'Super Admins'};
+
 function hist(h: ConsoleHost, a: ReviewAction) {
   const ST = STATUS, R = ROLE;
   const rk = RK[a.actor?.role ?? ''] || 'system';
+  // The server writes the level a waiting post went up to as the comment: said in words, never as a code.
+  const up = a.action === 'ESCALATE' ? UP[a.comment || ''] : undefined;
   const label = a.action === 'REVERSE'
     ? 'Decision changed: ' + (ST[SK[a.from_status ?? '']] || {label: a.from_status}).label + ' → ' + (ST[SK[a.to_status ?? '']] || {label: a.to_status}).label
-    : (HIST[a.action] || a.action);
+    : up ? 'Sent up to the ' + up : (HIST[a.action] || a.action);
   // A citizen's own step (sending the post from the app): no account, role CITIZEN and an empty name.
   const citizen = a.actor?.role === 'CITIZEN';
-  return {who: citizen ? 'A citizen' : (a.actor && a.actor.name) || 'System', role: citizen ? 'Citizen (app)' : rk === 'system' ? 'Automatic' : R[rk].label, action: label, note: a.comment || '', hasNote: !!a.comment, time: h.fmt(a.at),
+  return {who: citizen ? 'A citizen' : (a.actor && a.actor.name) || 'System', role: citizen ? 'Citizen (app)' : rk === 'system' ? 'Automatic' : R[rk].label, action: label, note: up ? '' : a.comment || '', hasNote: !up && !!a.comment, time: h.fmt(a.at),
     dot: HIST_DOT[a.action] || '#E9791E'};
 }
 
@@ -327,7 +349,7 @@ export function postRow(h: ConsoleHost, p: PostRow, withHistory?: boolean) {
   const evs = ev ? (EVENT[ev.kind] || [ev.kind, '#e3f0fb', '#0D3B7A']) : null;
   const evDates = ev ? (h.fmt(ev.start_date + 'T00:00:00+05:30', true).slice(0, 11) + (ev.end_date ? ' – ' + h.fmt(ev.end_date + 'T00:00:00+05:30', true).slice(0, 11) : '')) : '';
   // The post's own language and its translation's, so screen readers and fonts treat Telugu text as Telugu.
-  return {waitText, waitLate: waitH !== null && waitH >= limitH, rowKey: p.id, cat: p.cat, catStyle: catStyle(p.cat), catLabel: p.catLabel, titleTe: p.titleTe, titleEn: p.titleEn, bodyTe: p.bodyTe, bodyEn: p.bodyEn, lang: p.raw?.language || undefined, langEn: p.raw?.translation?.language || undefined, area: p.area, date: p.date, author: p.author, authorRole: cz ? 'Citizen (app)' : rr.label, amobile: '', abg: rr.bg, ainitial: (p.author || '?')[0],
+  return {waitText, waitLate: waitH !== null && waitH >= limitH, rowKey: p.id, cat: p.cat, catStyle: catStyle(p.cat), catLabel: p.catLabel, titleTe: p.titleTe, titleEn: p.titleEn, bodyTe: p.bodyTe, bodyEn: p.bodyEn, lang: p.raw?.language || undefined, langEn: p.raw?.translation?.language || undefined, area: p.area, date: p.date, author: p.author, authorRole: cz ? 'Citizen (app)' : rr.label, amobile: '', abg: rr.bg, ainitial: (p.author || '?')[0].toUpperCase(),
     st: {bg: st.bg, color: st.color, label: st.label, tip: stTip}, hasPhoto: p.media.length > 0, photos: p.media.map((m) => ({src: m.thumb_url || m.url, pos: 'center'})), urgent: !!p.urgent,
     hasEvent: !!ev, eventLabel: evs ? evs[0] + ' · ' + evDates : '', eventBg: evs ? evs[1] : '', eventColor: evs ? evs[2] : '',
     hasVideo: (p.videos || []).length > 0, videos: (p.videos || []).map((v) => ({src: v.url, poster: v.poster_url || v.thumb_url || ''})), rowBg: s.panel && s.panel.type === 'post' && s.panel.id === p.id ? '#f0f6fd' : '#fff',
@@ -356,7 +378,7 @@ export function postsView(h: ConsoleHost) {
     return {label: t.label, count: n, on, line: on ? '#0D3B7A' : 'transparent', color: on ? '#0A2550' : '#647182', cbg: on ? '#0D3B7A' : '#eef2f6', ccolor: on ? '#fff' : '#3b4a5c', go: () => { h.setState({statusTab: t.id}, () => loadPosts(h, 1)); }};
   });
   // Inside Waiting: "Escalated only (n)", the posts waiting past the time limit. The list keeps the order loadPosts
-  // gave it (19 Dec 2026: waiting posts first, then escalated ones).
+  // gave it (30 Dec 2026: waiting posts first, newest on top, then escalated ones).
   const escFilter = {show: waiting, on: s.statusTab === 'Escalated', count: sc.ESCALATED || 0,
     go: () => { h.setState({statusTab: s.statusTab === 'Escalated' ? 'Pending' : 'Escalated'}, () => loadPosts(h, 1)); }};
   const ordered = s.posts;

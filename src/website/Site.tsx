@@ -5,6 +5,7 @@ import React from "react";
 import type { ChangeEvent, MouseEvent } from "react";
 import { I } from "../shared/dc";
 import config from "../shared/config";
+import { tenDigits } from "../shared/mobile";
 import GCApi, { type SiteApiError } from "./api";
 import LOCALES, { FAQS, FAQ_POINTS, type Lang, type Strings } from "./i18n";
 import { istDayMonth } from "./dates";
@@ -803,7 +804,7 @@ export default class Site extends React.Component<Props, State> {
       onField: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         if (!isFormField(name)) return;
-        this.setState((st) => ({ form: { ...st.form, [name]: name === "mobile" ? value.replace(/\D/g, "").slice(0, 10) : value }, formError: false, errs: { ...st.errs, [name]: false } }));
+        this.setState((st) => ({ form: { ...st.form, [name]: name === "mobile" ? tenDigits(value) : value }, formError: false, errs: { ...st.errs, [name]: false } }));
       },
       submitForm,
       // Enter (the keyboard's Go key) in a one-line field sends, as in any form.

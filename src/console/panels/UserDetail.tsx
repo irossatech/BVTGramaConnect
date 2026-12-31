@@ -74,6 +74,7 @@ export default function UserDetail({ v }: { v: View }) {
         </div>
       </> : null}
 
+      {v.su?.showPosts ? <>
       <span style={heading}>Recent posts</span>
       <div style={{display: "flex", flexDirection: "column", gap: "8px", marginTop: "-6px"}}>
         {v.su?.noPosts ? <span style={{fontSize: "13px", color: "#647182", padding: "4px 2px"}}>No posts yet.</span> : null}
@@ -89,6 +90,7 @@ export default function UserDetail({ v }: { v: View }) {
           </React.Fragment>
         ))}
       </div>
+      </> : null}
     </>
   );
 }

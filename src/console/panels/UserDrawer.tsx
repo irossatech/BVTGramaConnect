@@ -38,7 +38,7 @@ export default function UserDrawer({ v }: { v: View }) {
           </label>
           <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>
             <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550"}}>Mobile</span>
-            <input name="mobile" value={val(v.nu?.mobile, "")} onChange={v.onNU} maxLength={10} placeholder="10 digits" inputMode="numeric" required aria-invalid={!!v.nuMobileErr} style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
+            <input name="mobile" value={val(v.nu?.mobile, "")} onChange={v.onNU} maxLength={16} placeholder="10 digits" inputMode="numeric" required aria-invalid={!!v.nuMobileErr} style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A"}} />
             {v.nuMobileErr ? <span role="alert" style={{fontSize: "12px", color: "#b3261e", fontWeight: "600", lineHeight: "1.45"}}>{I(v.nuMobileErr)}</span> : null}
           </label>
           {v.nuEdit ? <div style={{fontSize: "12px", color: "#647182", lineHeight: "1.5"}}>
