@@ -19,17 +19,17 @@ export default function ServiceForm({ v }: { v: View }) {
           <button onClick={v.closeSF} aria-label="Close" style={{width: "36px", height: "36px", border: "0", borderRadius: "50%", background: "#f7f9fb", cursor: "pointer", color: "#3b4a5c", display: "flex", alignItems: "center", justifyContent: "center"}}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg></button>
         </div>
         <div style={{flex: "1", overflow: "auto", padding: "20px 24px", display: "flex", flexDirection: "column", gap: "18px"}}>
-          {/* A product is a plain row on Home, so no tile to preview. */}
+          {/* A product's tile shows its photo and price, so there is no icon to preview. */}
           {v.sf?.product ? null : <div style={{display: "flex", flexDirection: "column", alignItems: "center", gap: "6px"}}>
             <div style={{width: "108px", padding: "14px 8px", borderRadius: "16px", background: "#fff", border: "1px solid #eef2f6", boxShadow: "0 4px 14px rgba(0,64,126,.08)", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px"}}>
-              <span style={{width: "52px", height: "52px", borderRadius: "15px", background: v.sf.tint, color: v.sf.c, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0"}}>{v.sf.img ? <img src={v.sf.img} alt="" style={{height: "28px", maxWidth: "36px"}} /> : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={v.sf.d} /></svg>}</span>
+              <span style={{width: "52px", height: "52px", borderRadius: "15px", background: v.sf.tint, color: v.sf.c, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: "0"}}>{v.sf.img ? <img src={v.sf.img} alt="" style={{height: "28px", maxWidth: "36px"}} /> : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={v.sf.iconPath} /></svg>}</span>
               <span style={{fontSize: "12px", fontWeight: "700", color: "#0A2550", textAlign: "center", lineHeight: "1.3", wordBreak: "break-word"}}>{I(v.sf?.preview)}</span>
             </div>
             <span style={{fontSize: "12px", fontWeight: "600", color: "#647182"}}>How it looks on Home</span>
           </div>}
           <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>
             <span style={{fontSize: "13px", fontWeight: "700", color: "#0A2550"}}>Name in English</span>
-            <input name="en" value={val(v.sf?.en, "")} onChange={v.sf?.onField} placeholder={v.sf?.ph} maxLength={60} style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A", borderColor: v.sf?.err ? "#b3261e" : "#cfd8e3"}} />
+            <input name="en" value={val(v.sf?.en, "")} onChange={v.sf?.onField} placeholder={v.sf?.ph} maxLength={60} aria-invalid={!!v.sf?.err} style={{height: "44px", padding: "0 12px", border: "1px solid #cfd8e3", borderRadius: "10px", fontSize: "14px", outlineColor: "#0D3B7A", borderColor: v.sf?.err ? "#b3261e" : "#cfd8e3"}} />
             {v.sf?.err ? <span role="alert" style={{fontSize: "12px", color: "#b3261e", fontWeight: "700"}}>{I(v.sf.err)}</span> : null}
           </label>
           <label style={{display: "flex", flexDirection: "column", gap: "6px"}}>

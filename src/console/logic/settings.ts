@@ -4,7 +4,7 @@
 import type * as ds from "../ds";
 import { ApiError } from "../api";
 import type { Category, ListOrPage, NotificationTemplate, Settings, StaySummary } from "../types";
-import { rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
+import { focusFirstError, rows, type FieldChange, type SettingsState, type WalletForm } from "../model";
 import { distributorReward, pointsWorth } from "../offer";
 import type { ConsoleHost } from "./host";
 import { activeDaysLabel, fillPoints, mandalPickLabel, multError, multInput, multLiveError, stayTotal, stepPointsError, typedViewSecs, viewRange, viewSecsBad } from "../walletText";
@@ -195,12 +195,16 @@ function setWallet(h: ConsoleHost, x: Partial<WalletForm>, extra: Partial<Settin
   h.setState((s) => ({settings: {...s.settings, wallet: {...s.settings.wallet, ...x}, walletErr: {}, ...extra}}));
 }
 
+/** Marks the wrong wallet fields and goes to the first: Save sits at the end of a long card. */
+const walletWrong = (h: ConsoleHost, walletErr: Record<string, string>) =>
+  h.setState((s) => ({settings: {...s.settings, walletErr}}), () => focusFirstError('[aria-labelledby="set-wallet"]'));
+
 /** The server refused a wallet setting (400 validation_error): its words under each field, and the toast. */
 function walletRefused(h: ConsoleHost, e: unknown) {
   if (e instanceof ApiError && e.status === 400) {
     const err: Record<string, string> = {};
     for (const [k, v] of Object.entries(e.body.fields || {})) err[k] = Array.isArray(v) ? String(v[0] ?? '') : String(v);
-    h.setState((s) => ({settings: {...s.settings, walletErr: err}}));
+    walletWrong(h, err);
   }
   h.fail(e);
 }
@@ -212,26 +216,26 @@ function saveWallet(h: ConsoleHost) {
   const w = h.state.settings.wallet;
   const missing = walletNums(w).filter((n) => w[n.key] === '');
   if (missing.length) {
-    h.setState((s) => ({settings: {...s.settings, walletErr: Object.fromEntries(missing.map((n) => [n.field, 'Enter a number.']))}}));
+    walletWrong(h, Object.fromEntries(missing.map((n) => [n.field, 'Enter a number.'])));
     return;
   }
   if (!w.perRupee) {
-    h.setState((s) => ({settings: {...s.settings, walletErr: {points_per_rupee: 'Enter a number from 1 to 1,000.'}}}));
+    walletWrong(h, {points_per_rupee: 'Enter a number from 1 to 1,000.'});
     return;
   }
   if (w.distributorPoints !== null && (Number(w.distributorPoints) < 1 || Number(w.distributorPoints) > 500)) {
-    h.setState((s) => ({settings: {...s.settings, walletErr: {distributor_referral_points: 'Enter a number from 1 to 500.'}}}));
+    walletWrong(h, {distributor_referral_points: 'Enter a number from 1 to 500.'});
     return;
   }
   // The other points and monthly limits: 0 to 500, checked here so the box says so before saving.
   const over = walletNums(w).filter((n) => LIMIT_500.includes(n.key) && Number(w[n.key]) > 500);
   if (over.length) {
-    h.setState((s) => ({settings: {...s.settings, walletErr: Object.fromEntries(over.map((n) => [n.field, 'Enter a number from 0 to 500.']))}}));
+    walletWrong(h, Object.fromEntries(over.map((n) => [n.field, 'Enter a number from 0 to 500.'])));
     return;
   }
   const stayErr = stayErrors(w);
   if (Object.keys(stayErr).length) {
-    h.setState((s) => ({settings: {...s.settings, walletErr: stayErr}}));
+    walletWrong(h, stayErr);
     return;
   }
   const body: Record<string, unknown> = {wallet_pilot_mandals: w.pilot, stay_bonus_enabled: w.stayOn,

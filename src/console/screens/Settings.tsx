@@ -200,7 +200,7 @@ export default function Settings({ v }: { v: View }) {
             </label>
             <span style={{display: "inline-flex", alignItems: "center", gap: "10px", fontFamily: "'Rubik',sans-serif", fontSize: "16px", fontWeight: "700", color: "#0A2550"}}>
               ₹1 =
-              <input id="set-w-perRupee" type="text" inputMode="numeric" value={val<number | "">(v.walletRate?.value, "")} onChange={v.walletRate?.onChange} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.walletRate?.err ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+              <input id="set-w-perRupee" type="text" inputMode="numeric" value={val<number | "">(v.walletRate?.value, "")} onChange={v.walletRate?.onChange} aria-invalid={!!v.walletRate?.err} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.walletRate?.err ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
               points
             </span>
           </div>
@@ -217,7 +217,7 @@ export default function Settings({ v }: { v: View }) {
                     <span style={help}>{I(_n.help)}</span>
                     {_n.err ? <span style={{...help, color: "#b3261e"}}>{I(_n.err)}</span> : null}
                   </label>
-                  <input id={_n.id} type="text" inputMode="numeric" value={val<number | "">(_n.value, "")} onChange={_n.onChange} style={{...num, width: "80px", height: "40px", border: "1px solid " + (_n.err ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+                  <input id={_n.id} type="text" inputMode="numeric" value={val<number | "">(_n.value, "")} onChange={_n.onChange} aria-invalid={!!_n.err} style={{...num, width: "80px", height: "40px", border: "1px solid " + (_n.err ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
                 </div>
               </React.Fragment>
             ))}
@@ -239,7 +239,7 @@ export default function Settings({ v }: { v: View }) {
                     <span role="cell" style={{flex: "1", minWidth: "0", fontSize: "13.5px", fontWeight: "700", color: "#0A2550"}}>{I(_r.label)}</span>
                     <span role="cell" className="sa-line-acts" style={{fontSize: "12px", color: "#647182", width: "96px", textAlign: "right"}}>{I(_r.reached)}</span>
                     <span role="cell" style={{display: "inline-flex", alignItems: "center", gap: "6px"}}>
-                      <input type="text" inputMode="numeric" aria-label={"Points for " + _r.label} value={val<number | "">(_r.points, "")} onChange={_r.onPoints} style={{...num, width: "80px", height: "34px", border: "1px solid " + (_r.bad ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+                      <input type="text" inputMode="numeric" aria-label={"Points for " + _r.label} value={val<number | "">(_r.points, "")} onChange={_r.onPoints} aria-invalid={!!_r.bad} style={{...num, width: "80px", height: "34px", border: "1px solid " + (_r.bad ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
                       <span style={{fontSize: "12px", color: "#647182"}}>points</span>
                     </span>
                     <button type="button" onClick={_r.remove} aria-label={"Remove the " + _r.label + " step"} style={{width: "28px", height: "28px", border: "0", borderRadius: "50%", background: "transparent", color: "#0D3B7A", cursor: "pointer", fontSize: "14px", lineHeight: "1"}}>✕</button>
@@ -260,7 +260,7 @@ export default function Settings({ v }: { v: View }) {
                   <span style={help}>For Fill points: each step = the one before × this. 1–5.</span>
                   {v.stayErrMult ? <span aria-live="polite" style={{...help, color: "#b3261e"}}>{I(v.stayErrMult)}</span> : null}
                 </label>
-                <input id="set-stay-mult" type="text" inputMode="decimal" value={val(v.stayMult, "")} onChange={v.onStayMult} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMult ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+                <input id="set-stay-mult" type="text" inputMode="decimal" value={val(v.stayMult, "")} onChange={v.onStayMult} aria-invalid={!!v.stayErrMult} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMult ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
               </div>
               <div style={{display: "flex", alignItems: "center", gap: "12px"}}>
                 <label htmlFor="set-stay-max" style={{flex: "1", minWidth: "0"}}>
@@ -268,7 +268,7 @@ export default function Settings({ v }: { v: View }) {
                   <span style={help}>Cap for Fill points. 0 = no cap.</span>
                   {v.stayErrMax ? <span style={{...help, color: "#b3261e"}}>{I(v.stayErrMax)}</span> : null}
                 </label>
-                <input id="set-stay-max" type="text" inputMode="numeric" value={val<number | "">(v.stayMax, "")} onChange={v.onStayMax} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMax ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
+                <input id="set-stay-max" type="text" inputMode="numeric" value={val<number | "">(v.stayMax, "")} onChange={v.onStayMax} aria-invalid={!!v.stayErrMax} style={{...num, width: "80px", height: "40px", border: "1px solid " + (v.stayErrMax ? "#b3261e" : "#cfd8e3"), borderRadius: "10px"}} />
               </div>
             </div>
             <div style={{display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", fontSize: "13px", color: "#0A2550", background: "#f6f9fc", borderRadius: "10px", padding: "10px 12px", lineHeight: "1.5"}}>

@@ -800,6 +800,13 @@ export const rows = <T,>(d: ListOrPage<T>): T[] => (Array.isArray(d) ? d : d.res
 /** The local (blob:) previews the service and ad forms show; New post frees its own. */
 export const blobPreviews = (s: State): string[] => [s.sf?.image, s.af?.preview, s.af?.vpreview].filter((u): u is string => !!u && u.startsWith("blob:"));
 
+/** After a refused save: scrolls the long form or card to its first wrong field and puts the cursor there. */
+export function focusFirstError(within = '[role="dialog"]'): void {
+  const field = document.querySelector<HTMLElement>(within + ' [aria-invalid="true"]');
+  field?.scrollIntoView({block: "center"});
+  field?.focus({preventScroll: true});
+}
+
 /** Opens the browser's file picker and hands over the chosen file. */
 export function pickFile(accept: string, onFile: (file: File) => void): void {
   const input = document.createElement("input");

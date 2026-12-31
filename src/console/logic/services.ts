@@ -4,7 +4,7 @@
 // Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls /admin/services/, /admin/products/ and /admin/bills/ (.claude/api.md).
 import type { Area, CatalogItem, ListOrPage } from "../types";
 import { areasText, areaText, discountError, offerText, priceError } from "../offer";
-import { isStatus, one, orEmpty, pickFile, rows, type CatalogKind, type CatalogSet, type FieldChange, type ServiceForm } from "../model";
+import { focusFirstError, isStatus, one, orEmpty, pickFile, rows, type CatalogKind, type CatalogSet, type FieldChange, type ServiceForm } from "../model";
 import type { ConsoleHost } from "./host";
 
 // ---- services citizens can request (mobile: Super Admin › Services; API: services-catalog-backend-plan.md) ----
@@ -107,7 +107,7 @@ function saveService(h: ConsoleHost) {
   const f = h.state.sf;
   if (!f || f.saving) return;
   if (svcErr(h, f) || priceErr(f) || discErr(f)) {
-    h.setState({sf: {...f, tried: true}});
+    h.setState({sf: {...f, tried: true}}, () => focusFirstError());
     return;
   }
   const c = SETS[f.kind], off = Number(f.discount) || 0, body = {name_en: f.en.trim(), name_te: f.te.trim(), ...(f.kind === 'products' ? {} : {icon: f.icon, color: f.color}), is_active: f.active,
@@ -220,7 +220,7 @@ export function servicesView(h: ConsoleHost) {
         where: chosen.length ? 'Only citizens in: ' + areasText(chosen) : 'Every village. Pick a district, mandal or village to limit it.',
         canAddArea: !!f.d, addArea: () => h.setState((st) => st.sf ? {sf: {...st.sf, areas: allAreas(h, st.sf), d: '', m: '', v: ''}} : null),
         dOpts: opts(s.geo), mOpts: opts(d?.mandals), vOpts: opts(m?.villages), showM: !!d, showV: !!m,
-        phTe: product ? 'ఉదా: వేప నూనె 1 లీ' : 'ఉదా: రేషన్ కార్డు', ph: product ? 'e.g. Neem Oil 1 L' : bill ? 'e.g. Gas Booking' : 'e.g. Ration Card', err: f.tried ? svcErr(h, f) : '', c, tint, img: icon.startsWith('img:') ? icon.slice(4) : '', d: icon.startsWith('img:') ? '' : icon, preview: f.en.trim() || (bill ? 'e.g. Gas Booking' : 'e.g. Ration Card'),
+        phTe: product ? 'ఉదా: వేప నూనె 1 లీ' : 'ఉదా: రేషన్ కార్డు', ph: product ? 'e.g. Neem Oil 1 L' : bill ? 'e.g. Gas Booking' : 'e.g. Ration Card', err: f.tried ? svcErr(h, f) : '', c, tint, img: icon.startsWith('img:') ? icon.slice(4) : '', iconPath: icon.startsWith('img:') ? '' : icon, preview: f.en.trim() || (bill ? 'e.g. Gas Booking' : 'e.g. Ration Card'),
         title: product ? (f.key ? 'Edit product' : 'New product') : bill ? (f.key ? 'Edit bill / recharge' : 'New bill / recharge') : (f.key ? 'Edit service' : 'New service'), saveLabel: f.saving ? 'Saving…' : (f.key ? 'Save' : 'Add'),
         onField: (e: FieldChange) => {
           const {name, value} = e.target;

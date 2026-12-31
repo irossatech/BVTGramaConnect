@@ -4,7 +4,7 @@
 import { viewsText } from "../walletText";
 import { ApiError } from "../api";
 import type { Ad, ListOrPage } from "../types";
-import { imageWidth, isStatus, pickFile, rows, type AdErrors, type AdForm, type AdStatus, type FieldChange, type Tone } from "../model";
+import { focusFirstError, imageWidth, isStatus, pickFile, rows, type AdErrors, type AdForm, type AdStatus, type FieldChange, type Tone } from "../model";
 import type { ConsoleHost } from "./host";
 
 // Home banner ads (docs/api-contract.md section 17): status worked out from the dates and the switch.
@@ -132,7 +132,7 @@ function saveAd(h: ConsoleHost) {
   const f = h.state.af;
   if (!f || f.saving) return;
   if (Object.keys(adErrors(f)).length) {
-    h.setState({af: {...f, tried: true}});
+    h.setState({af: {...f, tried: true}}, () => focusFirstError());
     return;
   }
   const st = h.state.stateRow;

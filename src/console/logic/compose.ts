@@ -5,7 +5,7 @@
 // submits it. Moved out of Console.tsx unchanged (audit WEB-ARCH-001). Calls /posts/ (.claude/api.md).
 import type React from "react";
 import type { Post } from "../types";
-import type { ComposeForm, FieldChange } from "../model";
+import { focusFirstError, type ComposeForm, type FieldChange } from "../model";
 import type { ConsoleHost } from "./host";
 import { newClientRef } from "../clientRef";
 import { loadPosts } from "./posts";
@@ -209,7 +209,7 @@ function saveCompose(h: ConsoleHost) {
   const f = h.state.cf;
   if (!f || f.saving) return;
   if (Object.keys(cfErrors(f)).length) {
-    h.setState({cf: {...f, tried: true}});
+    h.setState({cf: {...f, tried: true}}, () => focusFirstError());
     return;
   }
   const st = h.state.stateRow;
