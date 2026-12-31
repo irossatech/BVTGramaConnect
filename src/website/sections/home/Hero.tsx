@@ -30,9 +30,9 @@ export default function Hero({ v }: { v: View }) {
   return (
     <section className="gc-hero gc-dark m-hero" style={{background: ink}}>
         <div className="gc-hero-photo m-hero-photo">
-          {/* The -2x files are for sharp screens. */}
+          {/* The -2x files are for sharp screens; the 912 px one fits budget phones (720 px wide screens). ?v=2: /assets/ is cached for 30 days. */}
           <picture>
-            <source media="(max-width:819.98px)" srcSet="/assets/village-araku-evening-phone.webp 760w, /assets/village-araku-evening-phone-2x.webp 1240w" sizes="max(103vw, 62vh)" />
+            <source media="(max-width:819.98px)" srcSet="/assets/village-araku-evening-phone.webp?v=2 912w, /assets/village-araku-evening-phone-2x.webp 1240w" sizes="max(103vw, 60vh)" />
             <img src="/assets/village-araku-evening.webp" srcSet="/assets/village-araku-evening.webp 1920w, /assets/village-araku-evening-2x.webp 2880w" sizes="max(103vw, 180vh)" alt={v.t?.heroImgAlt} width="1920" height="1101" fetchPriority="high" />
           </picture>
         </div>

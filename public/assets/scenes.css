@@ -159,7 +159,8 @@
 .gc-mark::before{content:counter(part);display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:currentColor;box-sizing:border-box;-webkit-text-fill-color:#fff;font-family:Rubik,sans-serif}
 .gc-dark .gc-mark{color:#f2dd3d}.m-drum .gc-mark{color:#fff}.gc-dark .gc-mark::before{-webkit-text-fill-color:#0A2550}
 /* 0. The opening (home): the village tree at dusk on the left, the message large on the right, a text in each lower corner.
-   As the page opens, once: the title comes up, the two corners come in from their sides. */
+   As the page opens, once: the title comes up, the two corners come in from their sides.
+   They move but never fade: text hidden at first counts as the page's "largest paint" only once it shows (Lighthouse LCP). */
 .gc-hero{--at:0% 62%;position:relative;overflow:clip;display:flex;flex-direction:column;margin-top:-74px;min-height:min(100vh,1000px);min-height:min(100svh,1000px)}
 .gc-hero-photo{position:absolute;inset:0 -1.5%}
 .gc-hero-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:var(--at)}
@@ -179,12 +180,12 @@
 .gc-hero-corners{flex-direction:column;align-items:stretch;gap:16px}.gc-corner{align-items:center;max-width:none;text-align:center}}
 @media (prefers-reduced-motion:no-preference){
 .gc-hero h1{animation:gc-up .9s var(--ease-out) .15s backwards}
-.gc-corner{--from:-48px;animation:gc-side .9s var(--ease-out) .45s backwards}.gc-corner+.gc-corner{--from:48px;animation-delay:.6s}
+.gc-corner{--from:-48px;animation:gc-side .9s var(--ease-out) .15s backwards}.gc-corner+.gc-corner{--from:48px;animation-delay:.25s}
 .gc-hero .gc-stores a>svg{animation:gc-drop .5s ease-in-out 2s 2;transition:transform .2s var(--ease-out)}
 }
 @media (hover:hover){.gc-hero .gc-stores a:hover>svg{transform:translateY(3px)}}
-@keyframes gc-up{from{opacity:0;transform:translateY(36px)}}
-@keyframes gc-side{from{opacity:0;transform:translateX(var(--from))}}
+@keyframes gc-up{from{transform:translateY(36px)}}
+@keyframes gc-side{from{transform:translateX(var(--from))}}
 @keyframes gc-drop{50%{transform:translateY(4px)}}
 /* 1. Before the app: the drum, the field, the questions, the last date. First as it stands without movement. */
 .gc-missed-view{position:relative;overflow:hidden;padding:96px 0 64px;box-sizing:border-box}
