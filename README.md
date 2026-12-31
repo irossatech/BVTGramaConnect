@@ -223,7 +223,7 @@ Added on 14 Nov 2026 (decisions on the web audit; every finding's status is in `
 - **Post videos at most 60 seconds:** New post refuses a longer video before sending it, and the server answers `400 video_too_long`. Banner ad videos keep any length, at most 60 MB.
 
 Added in November and December 2026 (details: `.claude/conventions.md`, item 10, and `.claude/api.md`):
-- **Citizens, Referral tree and Citizens & wallet:** citizens' and officials' wallet accounts, referrals, points and wallet entries, with their CSV exports.
+- **Citizen accounts, Referral tree and Referrals & points:** citizens' and officials' wallet accounts, referrals, points and wallet entries, with their CSV exports.
 - **Distributor role:** when a Distributor leaves a village, the console asks who takes over their citizens.
 - **Email and mobile number** are required for officials, and confirmed with a code before the wallet opens; **My wallet** is in the profile menu.
 - **Reports:** wallet, referrals by area, top referrers and banners.

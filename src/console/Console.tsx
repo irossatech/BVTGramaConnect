@@ -1073,7 +1073,7 @@ export default class Component extends React.Component<Props, State> {
     const is = {checking: s.screen === 'checking', auth: s.screen === 'login' || s.screen === 'change_password' || s.screen === 'contact', login: s.screen === 'login', changePassword: s.screen === 'change_password', contact: s.screen === 'contact', app: s.screen === 'app'};
     const pg: Partial<Record<PageKey, boolean>> = {};
     pg[s.page] = true;
-    const titles: Readonly<Record<NavKey, string>> = {citizens: 'Citizens', referrals: 'Referral tree', products: 'Products', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Citizens & wallet'};
+    const titles: Readonly<Record<NavKey, string>> = {citizens: 'Citizen accounts', referrals: 'Referral tree', products: 'Products', bills: 'Bills & Recharges', ads: 'Sponsored banners', services: 'Services', requests: 'Services', dashboard: 'Dashboard', geography: 'Geography', users: 'Admin Users', posts: 'Posts', reports: 'Reports', audit: 'Audit log', contact: 'Contact messages', numbers: 'Important numbers', settings: 'Settings', wallet: 'Referrals & points'};
     // Badges: what waits on someone. Posts: pending; Services: new requests; Contact messages: new messages.
     const badge: Partial<Record<PageKey, number>> = {posts: s.pendingCount, requests: s.dashAttn.requests || 0, contact: s.dashAttn.messages || 0};
     const navItems = C.PAGES.filter((k) => this.navOk(k)).map((k) => {
