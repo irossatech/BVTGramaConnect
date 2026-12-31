@@ -16,7 +16,7 @@ const cell = {padding: "11px 16px", color: "#3b4a5c", verticalAlign: "middle"} a
 export default function CitizensWallet({ v }: { v: View }) {
   return (
     <>
-      {list(v.waCards).length > 1 ? <SegmentTabs items={v.waCards} label="Citizens & wallet" /> : null}
+      {list(v.waCards).length > 1 ? <SegmentTabs items={v.waCards} label="Referrals & points" /> : null}
       {v.waIsReferrals ? <Referrals v={v} /> : null}
       {v.waIsEntries ? <Entries v={v} /> : null}
     </>
